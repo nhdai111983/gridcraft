@@ -3,7 +3,7 @@ name = "gridcraft-ui-egui"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "GridCraft egui frontend (Excel-style UI); swappable — nothing below depends on it"
+description = "GridCraft egui frontend (Excel-style UI); swappable â€” nothing below depends on it"
 
 [lints]
 workspace = true
@@ -11,11 +11,11 @@ workspace = true
 [dependencies]
 # The shared capture slot (`craft_ui::capture`) comes from the one craft-libs revision every
 # craft-libs dependency uses (see the root Cargo.toml).
-craft-ui = { git = "https://github.com/storytold/craft-libs", rev = "aa84415bae3b765fef6b7ef42404f66ad1cff9d9" }
+craft-ui = { git = "https://github.com/storytold/craft-libs", rev = "a20dfd1623709b0bd9830106d3a92a1a443902e3" }
 gridcraft-engine = { workspace = true }
 gridcraft-chart = { workspace = true }
 # `monochrome_emoji_fonts` restores the Noto Emoji and emoji-icon faces that 0.37 moved behind
-# this feature. The UI draws ✕, ◀, ↘ and 📋 as text; without these faces the strict kittest
+# this feature. The UI draws âœ•, â—€, â†˜ and ðŸ“‹ as text; without these faces the strict kittest
 # harness (and a host with no symbol font) renders them as tofu.
 egui = { workspace = true, features = ["default_fonts", "monochrome_emoji_fonts"] }
 egui_extras = { workspace = true }
