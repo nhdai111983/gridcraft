@@ -1594,6 +1594,7 @@ fn hundred_percent_stacked_lines_end_each_category_at_its_total() {
     let (north_color, south_color) = ([20, 96, 130, 255], [25, 107, 36, 255]);
     for kind in [ChartKind::LineStacked100, ChartKind::LineStacked100Markers] {
         let d = ChartData {
+            locale: Default::default(),
             category_levels: vec![],
             palette: vec![],
             categories: ["Q1", "Q2", "Q3", "Q4"].iter().map(|s| s.to_string()).collect(),
@@ -2096,6 +2097,7 @@ fn explicit_excel_styles_set_line_stroke_width() {
 
     for kind in [ChartKind::Line, ChartKind::LineMarkers, ChartKind::LineStacked] {
         let data = ChartData {
+            locale: Default::default(),
             categories: ["Jan", "Feb", "Mar", "Apr"].map(String::from).to_vec(),
             category_levels: vec![],
             palette: vec![],
@@ -2136,6 +2138,7 @@ fn narrow_style_9_bars_retain_visible_fill() {
 
     for kind in [ChartKind::ColumnClustered, ChartKind::BarClustered] {
         let data = ChartData {
+            locale: Default::default(),
             categories: categories.clone(),
             category_levels: vec![],
             palette: vec![],

@@ -209,3 +209,32 @@ reason = "Công cụ đóng gói/ký cho kênh nightly của upstream. Fork KHÔ
 path = "crates/xlsx/src/pivot.rs"
 pattern = '^const NS_GC: &str = "https://github\.com/storytold/gridcraft/ns/pivot/2026";$'
 reason = "Định danh định dạng tệp, không phải nhãn: URI xmlns của dấu hiệu Distinct Count ghi trong .xlsx (cùng GUID EXT_GC_DATA_FIELD). Giữ đúng chuỗi của upstream để tệp Nexus Sheet và GridCraft ghi giống hệt nhau ở chỗ này; các bài test định dạng (pivot_tests) ghim đúng chuỗi ấy. Không hiện trong giao diện."
+
+# ---------------------------------------------------------------------------------------------
+# Đồng bộ 2026-12-01
+# ---------------------------------------------------------------------------------------------
+
+[[allow]]
+path = "apps/gridcraft/src/profile_root.rs"
+pattern = '(ArtCraft|GridCraft)'
+reason = "Hàng rào hồ sơ nightly (craft-nightly) chặn CẢ thư mục/bộ cài của GridCraft upstream ngoài thư mục Nexus Sheet, để một hồ sơ nightly không bao giờ trùng dữ liệu của bản ổn định nào trên máy; tên ở đây là đường dẫn được chặn và test của nó, không hiện cho người dùng"
+
+[[allow]]
+path = ".github/workflows/nightly-dispatch.yml"
+pattern = 'GridCraft unsigned nightly'
+reason = "Tên workflow nightly của upstream mà workflow này nghe theo; fork không phát hành kênh nightly (xem mục đồng bộ 2026-11-26)"
+
+[[allow]]
+path = "Cargo.lock"
+pattern = 'github\.com/storytold/vectorcraft\.git'
+reason = "Nguồn build: crate dùng chung lấy từ repo storytold đã duyệt, ghim theo rev; không gọi mạng lúc chạy, người dùng không thấy"
+
+[[allow]]
+path = "xtask/src/parity.rs"
+pattern = 'github\.com/storytold/craft-contrib/blob/main/rfcs/0052-headless-reach\.md'
+reason = "Liên kết tới RFC tiêu chuẩn chung trong tài liệu parity sinh cho người bảo trì (docs/parity-checklist.md), không phát hành"
+
+[[allow]]
+path = "packaging/windows/excel-open-check/{README.md,check.ps1}"
+pattern = '(GridCraft|gridcraft-cli( run)?)'
+reason = "Công cụ kiểm tra nội bộ cho người bảo trì (mở tệp đã lưu trong Excel thật qua COM), không nằm trong bộ cài và không phát hành"

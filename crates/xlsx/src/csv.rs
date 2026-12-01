@@ -332,8 +332,9 @@ pub fn read_csv_with_report(bytes: &[u8], opts: &CsvOptions) -> Result<(Workbook
             // (Excel saves with its list separator and drops the line); else with the CSV default,
             // comma. `sep=;` over `a;b,c` keeps commas: detection would pick them.
             let body = text.get(skip..).unwrap_or_default();
-            wb.csv_delimiter =
-                d.filter(|d| [',', ';', '\t'].contains(d) && sniff_delimiter_in(body, quote, opts.locale) as char == *d).and_then(|d| u8::try_from(d).ok());
+            wb.csv_delimiter = d
+                .filter(|d| [',', ';', '\t'].contains(d) && sniff_delimiter_in(body, quote, opts.locale) as char == *d)
+                .and_then(|d| u8::try_from(d).ok());
             // `sep="`: Excel splits at the quotes, so nothing is quoted.
             (body, d, Some(quote).filter(|q| d != Some(*q)))
         }

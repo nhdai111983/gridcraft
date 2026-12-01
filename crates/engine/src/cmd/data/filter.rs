@@ -721,7 +721,11 @@ fn apply_criteria_range(wb: &mut Workbook, sheet: usize, af_range: RangeRef, cri
     let hide: Option<Vec<(u32, bool)>> = crate::display::with_locale(wb.locale, || {
         let sh = wb.sheet(sheet)?;
         let prepared = PreparedFilter::new(sh, af_range, criteria);
-        Some((prepared.range.start.row.saturating_add(1)..=prepared.range.end.row).map(|row| (row, !prepared.row_passes(wb, sh, row, false))).collect())
+        Some(
+            (prepared.range.start.row.saturating_add(1)..=prepared.range.end.row)
+                .map(|row| (row, !prepared.row_passes(wb, sh, row, false)))
+                .collect(),
+        )
     });
     let Some(hide) = hide else { return };
     let Some(shm) = wb.sheet_mut(sheet) else { return };

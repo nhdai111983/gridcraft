@@ -562,7 +562,9 @@ pub fn save_bytes_as(wb: &Workbook, path: &str, kind: FileKind) -> Result<Vec<u8
         // (`;` in vi-VN, where `,` is the decimal separator).
         FileKind::Csv => wb
             .sheet(sheet)
-            .map(|sh| csv(wb, sh, Some(wb.csv_delimiter.unwrap_or_else(|| u8::try_from(crate::display::locale(wb).list_separator()).unwrap_or(b',')))))
+            .map(|sh| {
+                csv(wb, sh, Some(wb.csv_delimiter.unwrap_or_else(|| u8::try_from(crate::display::locale(wb).list_separator()).unwrap_or(b','))))
+            })
             .transpose()
             .map(Option::unwrap_or_default),
         FileKind::Tsv => wb.sheet(sheet).map(|sh| csv(wb, sh, None)).transpose().map(Option::unwrap_or_default),

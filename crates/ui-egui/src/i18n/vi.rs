@@ -1722,9 +1722,6 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Maximum Change must be a number of 0 or more." => "Mức thay đổi tối đa phải là một số lớn hơn hoặc bằng 0.",
         "Paste Special|Add" => "Cộng",
         "Text to Columns|Comma" => "Dấu phẩy",
-        "This workbook has a PivotTable with a Distinct Count value field. In the .xlsx file it is stored as a plain Count plus a marker that only GridCraft reads, so Excel's Refresh turns it into a plain count." => {
-            "Sổ làm việc này có PivotTable với trường giá trị “Đếm riêng biệt”. Trong tệp .xlsx, trường này được lưu dưới dạng Đếm thông thường cùng một dấu hiệu mà chỉ GridCraft đọc, nên Làm mới trong Excel sẽ biến nó thành đếm thông thường."
-        }
         "100% Stacked Area" => "Miền chồng 100%",
         "Values" => "Giá trị",
         "Move to Row Labels" => "Chuyển tới Nhãn hàng",
