@@ -40,6 +40,7 @@ pub(crate) use home::{font_combo, number_format_params, size_combo};
 use insert::{draw, insert};
 use page_layout::page_layout;
 use review::review;
+pub(crate) use shortcuts::quick_analysis;
 pub use shortcuts::shortcut;
 pub(crate) use title_bar::quick_access;
 pub use title_bar::{MAC_CONTENT_LEFT, MAC_TITLE_BAR, TITLE_LEFT_PAD, title_bar, window_frame};

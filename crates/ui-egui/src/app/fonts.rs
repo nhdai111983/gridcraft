@@ -86,7 +86,7 @@ impl SheetApp {
             return;
         }
         if self.prepared_fonts {
-            ctx.set_fonts(theme::pinned_font_definitions());
+            craft_ui::fonts::load(ctx, theme::pinned_font_definitions());
             theme::apply(ctx, self.ui.dark);
         } else {
             // NexusOffice: `set_fonts` keeps a host window's other editors' families (embedded).

@@ -115,7 +115,7 @@ pub fn options_row(app: &mut crate::SheetApp, ui: &mut egui::Ui) {
     let choices = choices(lang);
     let shown = choices.iter().find(|(r, _)| *r == current).map(|(_, n)| n.clone()).unwrap_or_default();
     // (upstream's combo box, which can grow back while open; egui#5225)
-    craft_ui::ComboBox::from_id_salt("backstage_region")
+    egui::ComboBox::from_id_salt("backstage_region")
         .width(260.0)
         .selected_text(shown)
         .show_ui(ui, |ui| {

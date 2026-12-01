@@ -50,7 +50,7 @@ impl SheetApp {
     pub(super) fn set_fonts(&self, ctx: &egui::Context, defs: egui::FontDefinitions) {
         let defs = with_ui_fallback(defs);
         if !self.embedded {
-            return ctx.set_fonts(defs);
+            return craft_ui::fonts::load(ctx, defs);
         }
         let mut merged = ctx.fonts(|f| f.definitions().clone());
         merged.font_data.extend(defs.font_data);
@@ -60,7 +60,7 @@ impl SheetApp {
             }
         }
         // The host's Proportional faces stay first; ours follow for the letters they lack.
-        ctx.set_fonts(with_ui_fallback(merged));
+        craft_ui::fonts::load(ctx, with_ui_fallback(merged));
     }
 
     /// The grid and the cell editor own Tab, the arrows and Escape, but egui learns that only from
