@@ -427,22 +427,35 @@ pub fn write_csv(sheet: &Sheet, delimiter: u8, cell_text: impl FnMut(CellRef) ->
 
 /// [`write_csv`] with the output cap `limit` (bytes) given.
 pub fn write_csv_limited(sheet: &Sheet, delimiter: u8, limit: usize, cell_text: impl FnMut(CellRef) -> String) -> Result<Vec<u8>, IoError> {
-    write_delimited(sheet, delimiter, limit, true, cell_text)
+    write_delimited(sheet, delimiter, limit, Some(gridcraft_core::Locale::EnUs), cell_text)
+}
+
+/// NexusOffice: [`write_csv`] for a file that is read back in the regional format `locale`: the
+/// `sep=` line is added only when the vi-VN-aware detection ([`sniff_delimiter_in`]) would not
+/// find the delimiter again, so a vi-VN `1,5;24/10/2026` stays as the user wrote it.
+pub fn write_csv_in(
+    sheet: &Sheet,
+    delimiter: u8,
+    locale: gridcraft_core::Locale,
+    cell_text: impl FnMut(CellRef) -> String,
+) -> Result<Vec<u8>, IoError> {
+    write_delimited(sheet, delimiter, MAX_CSV_BYTES, Some(locale), cell_text)
 }
 
 /// The sheet as tab-separated text (`.tsv`, `.txt`), like [`write_csv`] with tabs. Such a file is
 /// read with tabs given, never by detection, so a first cell like `sep=;` stays data without the
 /// `sep=` line a CSV needs: that line would come back as an extra row.
 pub fn write_tsv(sheet: &Sheet, cell_text: impl FnMut(CellRef) -> String) -> Result<Vec<u8>, IoError> {
-    write_delimited(sheet, b'\t', MAX_CSV_BYTES, false, cell_text)
+    write_delimited(sheet, b'\t', MAX_CSV_BYTES, None, cell_text)
 }
 
-/// [`write_csv_limited`], and with `sep_guard` a first row that reads as a `sep=` line gets one.
+/// [`write_csv_limited`], and with `sep_guard` (the regional format the file is read back in) a
+/// first row that reads as a `sep=` line gets one.
 fn write_delimited(
     sheet: &Sheet,
     delimiter: u8,
     limit: usize,
-    sep_guard: bool,
+    sep_guard: Option<gridcraft_core::Locale>,
     mut cell_text: impl FnMut(CellRef) -> String,
 ) -> Result<Vec<u8>, IoError> {
     let delim = if delimiter == 0 { ',' } else { delimiter as char };
@@ -481,7 +494,9 @@ fn write_delimited(
     // Excel's `sep=` line (a lone `sep=;` cell) stays data, and output that detection would read
     // with another delimiter (`a,b;x` once `"a,b"` lost its quotes) keeps its own.
     let first_is_sep = out.split(['\r', '\n']).next().is_some_and(|first| sep_line(first, '"').is_some());
-    if sep_guard && (first_is_sep || sniff_delimiter(&out, '"') != delim as u8) {
+    if let Some(locale) = sep_guard
+        && (first_is_sep || sniff_delimiter_in(&out, '"', locale) != delim as u8)
+    {
         let line = format!("sep={delim}\r\n");
         // The line counts against the cap like the rows.
         if out.len().saturating_add(line.len()) > limit {

@@ -608,7 +608,7 @@ pub fn source_path(path: &str) -> Option<std::path::PathBuf> {
 fn csv(wb: &Workbook, sh: &Sheet, delimiter: Option<u8>) -> Result<Vec<u8>> {
     let text = |c| crate::display::value_text(wb, sh, c);
     match delimiter {
-        Some(d) => gridcraft_xlsx::write_csv(sh, d, text),
+        Some(d) => gridcraft_xlsx::write_csv_in(sh, d, crate::display::locale(wb), text),
         None => gridcraft_xlsx::write_tsv(sh, text),
     }
     .map_err(|e| EngineError::Other(e.to_string()))
