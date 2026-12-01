@@ -751,6 +751,7 @@ fn number_combo(app: &mut SheetApp, ui: &mut Ui, st: &Style) {
 }
 
 fn cf_menu(app: &mut SheetApp, ui: &mut Ui) {
+    let lang = app.ui.language;
     ui.menu_button(tx(ui, "Highlight Cells Rules"), |ui| {
         for (label, op) in [("Greater Than…", "greater"), ("Less Than…", "less"), ("Between…", "between"), ("Equal To…", "equal")] {
             if ui.button(crate::nexus_i18n::t(ui, label)).clicked() {
@@ -804,7 +805,7 @@ fn cf_menu(app: &mut SheetApp, ui: &mut Ui) {
             }
         }
         ui.separator();
-        if ui.button(tx(ui, "More Rules…")).clicked() {
+        if ui.button(lang.tr("More Rules…")).clicked() {
             app.open_dialog("newFormattingRule", json!({"style": "3color"}));
         }
     });
