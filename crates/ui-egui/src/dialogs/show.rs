@@ -17,6 +17,20 @@ use super::{Dialog, Field, Json, Key, Map, RefPick, SheetApp, json, vec2};
 use crate::nexus_i18n::{t, tf};
 use gridcraft_engine::model::PageOrder;
 
+/// Page Setup's margins as the command takes them: inches, none below zero. NexusOffice: a
+/// Vietnamese region shows the margins in centimetres (`unitCm`).
+fn page_setup_margins(d: &Dialog, v: &mut Json) {
+    let cm = v.as_object_mut().and_then(|m| m.remove("unitCm")).and_then(|x| x.as_bool()) == Some(true);
+    let per_inch = if cm { 2.54 } else { 1.0 };
+    // A margin dragged below zero is zero, as the Margins command makes it (Page Setup refuses
+    // negative margins from other callers).
+    for key in ["left", "right", "top", "bottom", "header", "footer"] {
+        if let Some(value) = d.values.get(key).and_then(Json::as_f64) {
+            v[key] = json!((value / per_inch).max(0.0));
+        }
+    }
+}
+
 /// Builds the command params from form values for dialogs that need translation.
 /// The parameters OK sends to the dialog's command: its field values, reshaped per dialog.
 /// Unchanged hyperlink display text is omitted so its number or formula stays intact.
@@ -120,19 +134,7 @@ pub(crate) fn build_params(d: &Dialog) -> Json {
                 }
             }
         }
-        "pageSetup" => {
-            // NexusOffice: a Vietnamese region shows the margins in centimetres (`unitCm`); the
-            // command takes inches.
-            let cm = v.as_object_mut().and_then(|m| m.remove("unitCm")).and_then(|x| x.as_bool()) == Some(true);
-            let per_inch = if cm { 2.54 } else { 1.0 };
-            // A margin dragged below zero is zero, as the Margins command makes it (Page Setup
-            // refuses negative margins from other callers).
-            for key in ["left", "right", "top", "bottom", "header", "footer"] {
-                if let Some(value) = d.values.get(key).and_then(Json::as_f64) {
-                    v[key] = json!((value / per_inch).max(0.0));
-                }
-            }
-        }
+        "pageSetup" => page_setup_margins(d, &mut v),
         // NexusOffice: "tự động" is the Vietnamese spelling of `auto`.
         "forecastSheet" => {
             if let Some(m) = v.as_object_mut()
