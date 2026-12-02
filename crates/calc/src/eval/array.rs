@@ -193,7 +193,8 @@ pub fn binary_values(op: BinOp, x: &Value, y: &Value, sys: gridcraft_core::DateS
 /// `a + b` or `a - b` with Excel's snap to zero (see [`super::Evaluator::value_root`]).
 pub(super) fn binary_scalar_snapped(op: BinOp, a: &Value, b: &Value, sys: gridcraft_core::DateSystem) -> Value {
     match (a, b) {
-        (Value::Error(_), _) | (_, Value::Error(_)) => binary_scalar(op, a, b, sys),
+        // `+` and `-` never compare text, so the collation does not matter.
+        (Value::Error(_), _) | (_, Value::Error(_)) => binary_scalar(op, a, b, sys, gridcraft_core::Collation::default()),
         _ => match (a.to_number_in(sys), b.to_number_in(sys)) {
             (Ok(x), Ok(y)) => Value::number(gridcraft_core::arith::snap_add(x, if op == BinOp::Sub { -y } else { y })),
             (Err(e), _) | (_, Err(e)) => Value::Error(e),

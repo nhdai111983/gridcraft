@@ -229,7 +229,7 @@ fn services() -> Services {
                 ("CSV UTF-8 (.csv)", "csv"),
                 ("Web Page (.html)", "html"),
                 ("PDF (.pdf)", "pdf"),
-                ("GridCraft Workbook (.json)", "json"),
+                ("Nexus Sheet Workbook (.json)", "json"),
             ];
             let ext = path.extension().and_then(std::ffi::OsStr::to_str).map(str::to_ascii_lowercase).filter(|e| TYPES.iter().any(|(_, x)| x == e));
             let ext = ext.unwrap_or_else(|| "xlsx".to_string());

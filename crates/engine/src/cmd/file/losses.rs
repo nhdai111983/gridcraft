@@ -40,7 +40,7 @@ impl SaveLosses {
             list.push_str(&format!(" (and {more} more)"));
         }
         vec![format!(
-            "An .xlsx file can't keep that a sheet is left out of whole-workbook printing. Once the file is opened again, these sheets print with the others: {list}. A GridCraft workbook (.json) keeps it."
+            "An .xlsx file can't keep that a sheet is left out of whole-workbook printing. Once the file is opened again, these sheets print with the others: {list}. A Nexus Sheet workbook (.json) keeps it."
         )]
     }
 }

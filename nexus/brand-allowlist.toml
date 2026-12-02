@@ -238,3 +238,12 @@ reason = "Liên kết tới RFC tiêu chuẩn chung trong tài liệu parity sin
 path = "packaging/windows/excel-open-check/{README.md,check.ps1}"
 pattern = '(GridCraft|gridcraft-cli( run)?)'
 reason = "Công cụ kiểm tra nội bộ cho người bảo trì (mở tệp đã lưu trong Excel thật qua COM), không nằm trong bộ cài và không phát hành"
+
+# ---------------------------------------------------------------------------------------------
+# Đồng bộ 2026-12-02
+# ---------------------------------------------------------------------------------------------
+
+[[allow]]
+path = "crates/dax/{README.md,src/functions/filter.rs,src/functions/information.rs,src/functions/text.rs}"
+pattern = '.*GridCraft.*'
+reason = "Crate DAX mới của upstream (bộ phân tích/đánh giá ngôn ngữ DAX) chưa được crate nào của app dùng nên không vào binary. Tên chỉ nằm trong tài liệu và ví dụ hàm. Khi DAX được nối vào giao diện thì phải đổi nhãn các ví dụ/mô tả này rồi xoá mục này."

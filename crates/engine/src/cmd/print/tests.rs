@@ -1548,7 +1548,7 @@ fn saving_reports_an_excluded_mark_the_format_drops() {
     assert!(s.take_ui_requests().is_empty(), "a programmatic save never asks");
     assert!(s.execute("file.saveAs", json!({"path": at("copy.csv")})).unwrap().get("warnings").is_none());
     assert!(s.execute("file.saveAs", json!({"path": at("kept.json")})).unwrap().get("warnings").is_none());
-    assert!(excluded(&at("kept.json")), "GridCraft's own format keeps it");
+    assert!(excluded(&at("kept.json")), "the app's own format keeps it");
     let _ = std::fs::remove_dir_all(&dir);
 }
 
