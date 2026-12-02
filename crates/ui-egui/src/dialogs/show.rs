@@ -6,6 +6,7 @@ use super::cond_format_rules::manage_rules;
 use super::data::{advanced_filter_form, data_validation_form, sort};
 use super::find::{find, go_to};
 use super::format_cells::format_cells;
+use super::function_arguments::function_arguments;
 use super::insert_function::insert_function;
 use super::names::{name_manager, paste_name};
 use super::paste::{paste_special, paste_special_shortcuts};
@@ -15,6 +16,20 @@ use super::zoom::zoom;
 use super::{Dialog, Field, Json, Key, Map, RefPick, SheetApp, json, vec2};
 use crate::nexus_i18n::{t, tf};
 use gridcraft_engine::model::PageOrder;
+
+/// Page Setup's margins as the command takes them: inches, none below zero. NexusOffice: a
+/// Vietnamese region shows the margins in centimetres (`unitCm`).
+fn page_setup_margins(d: &Dialog, v: &mut Json) {
+    let cm = v.as_object_mut().and_then(|m| m.remove("unitCm")).and_then(|x| x.as_bool()) == Some(true);
+    let per_inch = if cm { 2.54 } else { 1.0 };
+    // A margin dragged below zero is zero, as the Margins command makes it (Page Setup refuses
+    // negative margins from other callers).
+    for key in ["left", "right", "top", "bottom", "header", "footer"] {
+        if let Some(value) = d.values.get(key).and_then(Json::as_f64) {
+            v[key] = json!((value / per_inch).max(0.0));
+        }
+    }
+}
 
 /// Builds the command params from form values for dialogs that need translation.
 /// The parameters OK sends to the dialog's command: its field values, reshaped per dialog.
@@ -57,6 +72,16 @@ pub(crate) fn build_params(d: &Dialog) -> Json {
                     m.remove("dropdown");
                 }
             }
+        }
+        "fromClipboard" => {
+            let delimiter = match d.values.get("separator").and_then(Json::as_str) {
+                Some("semicolon") => ";",
+                Some("tab") => "\t",
+                Some("space") => " ",
+                Some("other") => d.values.get("other").and_then(Json::as_str).unwrap_or_default(),
+                _ => ",",
+            };
+            v = json!({ "text": d.values.get("text"), "delimiter": delimiter, "at": d.values.get("at") });
         }
         "textToColumns" => {
             let mut delims = Vec::new();
@@ -109,19 +134,7 @@ pub(crate) fn build_params(d: &Dialog) -> Json {
                 }
             }
         }
-        "pageSetup" => {
-            // NexusOffice: a Vietnamese region shows the margins in centimetres (`unitCm`); the
-            // command takes inches.
-            let cm = v.as_object_mut().and_then(|m| m.remove("unitCm")).and_then(|x| x.as_bool()) == Some(true);
-            let per_inch = if cm { 2.54 } else { 1.0 };
-            // A margin dragged below zero is zero, as the Margins command makes it (Page Setup
-            // refuses negative margins from other callers).
-            for key in ["left", "right", "top", "bottom", "header", "footer"] {
-                if let Some(value) = d.values.get(key).and_then(Json::as_f64) {
-                    v[key] = json!((value / per_inch).max(0.0));
-                }
-            }
-        }
+        "pageSetup" => page_setup_margins(d, &mut v),
         // NexusOffice: "tự động" is the Vietnamese spelling of `auto`.
         "forecastSheet" => {
             if let Some(m) = v.as_object_mut()
@@ -186,7 +199,8 @@ pub fn show(app: &mut SheetApp, ctx: &egui::Context) {
     let width = match d.name.as_str() {
         "formatCells" => 560.0,
         "about" => 820.0,
-        "insertFunction" | "commandSearch" | "nameManager" | "manageRules" | "newFormattingRule" | "journal" | "agents" | "equation" => 520.0,
+        "insertFunction" | "functionArguments" | "commandSearch" | "nameManager" | "manageRules" | "newFormattingRule" | "journal" | "agents"
+        | "equation" => 520.0,
         "macros" => 480.0,
         "recommendedCharts" => 600.0,
         "analysisToolPak" => 420.0,
@@ -225,6 +239,7 @@ pub fn show(app: &mut SheetApp, ctx: &egui::Context) {
                 "dataValidation" => data_validation_form(app, ui, &mut d, &mut confirm, &mut open),
                 "advancedFilter" => advanced_filter_form(app, ui, &mut d, &mut confirm, &mut open),
                 "insertFunction" => insert_function(app, ui, &mut d, &mut confirm),
+                "functionArguments" => function_arguments(app, ui, &mut d, &mut confirm, &mut open),
                 "find" => find(app, ui, &mut d),
                 "goTo" => go_to(app, ui, &mut d, &mut confirm),
                 "zoom" => zoom(ui, &mut d, &mut confirm, &mut open),
@@ -373,6 +388,24 @@ pub fn show(app: &mut SheetApp, ctx: &egui::Context) {
                         }
                     });
                 }
+                "saveLoss" => {
+                    let lang = app.ui.language;
+                    let pending = d.pending_save();
+                    for loss in pending.iter().flat_map(|p| p.losses.messages()) {
+                        ui.add(egui::Label::new(loss).wrap());
+                    }
+                    ui.horizontal(|ui| {
+                        for (label, answer) in [
+                            ("Cancel", crate::SaveLossAnswer::Cancel),
+                            ("Save Anyway", crate::SaveLossAnswer::Anyway),
+                            ("Save as Nexus Sheet Workbook…", crate::SaveLossAnswer::Json),
+                        ] {
+                            if ui.button(lang.tr(label)).clicked() && pending.clone().is_none_or(|p| app.answer_save_loss(answer, p, ui.ctx())) {
+                                open = false;
+                            }
+                        }
+                    });
+                }
                 "start" => {
                     ui.heading(t(ui, "Start a new workbook"));
                     ui.horizontal_wrapped(|ui| {
@@ -428,6 +461,7 @@ pub fn show(app: &mut SheetApp, ctx: &egui::Context) {
             cancel_solver_options(&mut d);
         } else {
             open = false;
+            super::function_arguments::closed(app, &d);
         }
     }
     if confirm && d.name == "insertPicture" && d.picture_target != app.view_key() {
@@ -635,7 +669,7 @@ pub(super) fn form_fields(app: &SheetApp, ui: &mut egui::Ui, d: &mut Dialog) {
                         };
                         take_first_focus(d, &r);
                         if r.changed() {
-                            d.values.insert(key.into(), json!(s));
+                            d.set_value(key, json!(s));
                         }
                         if let Some(pick) = d.pick.as_mut().filter(|pick| pick.key == key) {
                             track_pick(pick, &r, r.changed());
