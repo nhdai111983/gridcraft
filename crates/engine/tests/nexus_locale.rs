@@ -379,7 +379,10 @@ fn more_entry_points_read_the_regional_format() {
     let sh = s.active().unwrap().wb.active().unwrap().clone();
     assert_eq!(sh.value(CellRef::parse("A2").unwrap()), Value::Number(1.5));
     assert_eq!(sh.value(CellRef::parse("B2").unwrap()), Value::Number(46319.0));
-    let e = s.execute("data.fromTextCsv", json!({"text": "[1,", "locale": "vi-VN"})).unwrap_err().to_string();
+    // Text that is not a JSON array of objects is delimited text since upstream's import rework
+    // (a copied range may start with `[Draft]`), so `[1,` imports; a bad `locale` still errors in
+    // the command's name.
+    let e = s.execute("data.fromTextCsv", json!({"text": "1,5", "locale": "xx-XX"})).unwrap_err().to_string();
     assert!(e.contains("data.fromTextCsv"), "{e}");
 }
 

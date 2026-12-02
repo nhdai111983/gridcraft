@@ -346,6 +346,7 @@ impl<'h> Evaluator<'h> {
             Expr::Binary(op @ (BinOp::Add | BinOp::Sub), a, b) => {
                 // The root skips `eval`, so it must pass `eval`'s guards itself: a name that refers to
                 // itself (directly or through cells) is bounded only by them.
+                let _locale = self.locale_scope();
                 if let Err(x) = self.enter() {
                     return Value::Error(x);
                 }
@@ -444,7 +445,16 @@ impl<'h> Evaluator<'h> {
         RangeRef::new(a.range.start, CellRef::new(r1, c1))
     }
 
+    /// NexusOffice: text ↔ number coercion and criteria follow the workbook's regional format
+    /// while its formulas run (Excel uses the system's), set once at the outermost call and held
+    /// by the caller for the whole evaluation. The scope is per thread: a parallel recalculation
+    /// must enter it in each worker.
+    fn locale_scope(&self) -> Option<gridcraft_core::locale::CoercionScope> {
+        (self.depth == 0).then(|| gridcraft_core::coercion_scope(self.host.workbook().locale))
+    }
+
     pub fn eval(&mut self, e: &Expr) -> Ev {
+        let _locale = self.locale_scope();
         if let Err(x) = self.enter() {
             return err(x);
         }
@@ -467,10 +477,6 @@ impl<'h> Evaluator<'h> {
         if !self.spend(1) {
             return Err(CellError::Calc);
         }
-        // NexusOffice: text ↔ number coercion and criteria follow the workbook's regional format
-        // while its formulas run (Excel uses the system's), set once at the outermost call. The
-        // scope is per thread: a parallel recalculation must enter it in each worker.
-        let _locale = (self.depth == 0).then(|| gridcraft_core::coercion_scope(self.host.workbook().locale));
         self.depth += 1;
         if self.depth > MAX_DEPTH {
             self.depth -= 1;
