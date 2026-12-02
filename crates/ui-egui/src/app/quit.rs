@@ -109,7 +109,13 @@ impl SheetApp {
         if let Some(after) = self.after_save.take()
             && after.close
         {
-            self.close_if_saved(after.quit, ctx);
+            if self.file_dialog_open() {
+                // NexusOffice: a workbook with no file waits for the host's Save As, which closes
+                // it once the file is written.
+                self.close_after_pending_save();
+            } else {
+                self.close_if_saved(after.quit, ctx);
+            }
         }
     }
 
@@ -186,9 +192,18 @@ impl SheetApp {
                     if pending.after.close {
                         self.close_if_saved(pending.after.quit, ctx);
                     }
+                } else if self.ask_file(
+                    crate::FileDialogRequest::Save { name, types: vec!["json".into()] },
+                    crate::file_dialogs::AfterPick::Save { then_close: pending.after.close },
+                ) {
+                    // NexusOffice: the host shows the dialog; the save (and close) happens when its
+                    // answer comes.
                 } else {
-                    // NexusOffice: a workbook with no file waits for the host's Save As.
-                    self.close_after_pending_save();
+                    self.message = Some((
+                        crate::nexus::APP_NAME.into(),
+                        "Saving under another name needs a file picker, which this window doesn't have.".into(),
+                    ));
+                    return false;
                 }
             }
         }
