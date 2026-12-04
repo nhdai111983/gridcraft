@@ -77,6 +77,7 @@ mod merge_center_label;
 mod merged_cells;
 mod more_colors;
 mod native_print;
+mod nexus_ribbon_combos;
 mod nowrap_line_breaks;
 mod number_stored_as_text;
 mod objects;
