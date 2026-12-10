@@ -11,23 +11,8 @@ use std::ffi::OsString;
 use std::path::PathBuf;
 
 fn default_config_dir(platform: &str, env: &impl Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
-    use gridcraft_ui_egui::nexus::{SETTINGS_DIR, SETTINGS_DIR_XDG};
-    config_dir_named(platform, env, SETTINGS_DIR, SETTINGS_DIR_XDG)
-}
-
-/// The platform's settings folder named `dir` (macOS, Windows) or `xdg_dir` (Linux and BSD).
-/// NexusOffice: the folder names come from `nexus`, not this module, so the rename to
-/// "Nexus Sheet" and the legacy "Nexus Sheets" folder share one resolver.
-fn config_dir_named(platform: &str, env: &impl Fn(&str) -> Option<OsString>, dir: &str, xdg_dir: &str) -> Option<PathBuf> {
-    match platform {
-        "macos" => env("HOME").map(|h| PathBuf::from(h).join("Library/Application Support").join(dir)),
-        "windows" => env("APPDATA").map(|a| PathBuf::from(a).join(dir)),
-        _ => env("XDG_CONFIG_HOME")
-            .filter(|v| !v.is_empty())
-            .map(PathBuf::from)
-            .or_else(|| env("HOME").map(|h| PathBuf::from(h).join(".config")))
-            .map(|c| c.join(xdg_dir)),
-    }
+    // Shared with `gridcraft-cli mcp`, which finds the open window's agent connection there.
+    gridcraft_mcp::agents::settings_dir_for(platform, env)
 }
 
 /// NexusOffice: the settings folder before the rename to "Nexus Sheet" (`Nexus Sheets`). Only
@@ -38,7 +23,7 @@ pub fn legacy_config_dir() -> Option<PathBuf> {
     if crate::launch_profile::current().root().is_some() {
         return None;
     }
-    config_dir_named(std::env::consts::OS, &|key| std::env::var_os(key), LEGACY_SETTINGS_DIR, LEGACY_SETTINGS_DIR_XDG)
+    gridcraft_mcp::agents::settings_dir_named(std::env::consts::OS, &|key| std::env::var_os(key), LEGACY_SETTINGS_DIR, LEGACY_SETTINGS_DIR_XDG)
 }
 
 /// The folder the settings and the log files live in.
@@ -86,6 +71,13 @@ mod tests {
             Some(PathBuf::from("/xdg").join("nexus-sheet"))
         );
         assert_eq!(config_dir_for("linux", &env(&[("XDG_CONFIG_HOME", "")]), None), None);
+    }
+
+    /// NexusOffice: the CLI (through `gridcraft_mcp`) and the app's branding name one folder.
+    #[test]
+    fn the_cli_and_the_app_name_the_same_settings_folder() {
+        use gridcraft_ui_egui::nexus;
+        assert_eq!((gridcraft_mcp::agents::SETTINGS_DIR, gridcraft_mcp::agents::SETTINGS_DIR_XDG), (nexus::SETTINGS_DIR, nexus::SETTINGS_DIR_XDG));
     }
 
     #[test]
