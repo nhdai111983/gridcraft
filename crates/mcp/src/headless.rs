@@ -11,7 +11,8 @@ use serde_json::{Value, json};
 use crate::backend::Backend;
 
 /// Error for methods that need a window.
-pub(crate) const NO_UI: &str = "no window in this session: the Nexus Sheet window is not open to AI agents; the workbook tools work without it";
+pub(crate) const NO_UI: &str = "no window in this session: start the app with `nexus-sheet --control 7979` and run the MCP server \
+with `nexus-sheet-cli mcp --connect 7979`";
 
 /// Headless backend: a [`Session`] with one blank workbook to start with.
 pub struct Headless {

@@ -262,3 +262,8 @@ reason = "Nhãn kết nối giả trong test (#[cfg(test)], đồng bộ 10/12),
 path = "{crates/ui-egui/src/framework.rs,crates/ui-egui/src/updates_ui.rs}"
 pattern = '"https://github\.com/storytold/gridcraft/(releases/tag/v[0-9.]+|issues)"'
 reason = "URL bản phát hành giả trong module #[cfg(test)] (đồng bộ 10/12); bản Nexus tắt cập nhật GridCraft"
+
+[[allow]]
+path = "crates/mcp/src/tools.rs"
+pattern = '\.replace\("Documents/ArtCraft/Agents", "Documents"\)'
+reason = "Chính chỗ bỏ tên upstream khỏi mô tả công cụ agent_folders của craft-libs (test nexus_brand khẳng định mô tả công cụ không còn ArtCraft)"

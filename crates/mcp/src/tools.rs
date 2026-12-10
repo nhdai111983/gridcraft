@@ -389,7 +389,7 @@ fn base_tool_definitions() -> Vec<Value> {
         tool(
             "screenshot",
             "Screenshot",
-            "Save a PNG screenshot of the Nexus Sheet window to `path` (inside the agent folders: see agent_folders). Needs the open window, open to AI agents.",
+            "Save a PNG screenshot of the Nexus Sheet window to `path` (inside the agent folders: see agent_folders). Desktop app only (`nexus-sheet-cli mcp --connect 7979`).",
             obj(json!({"path": string("Output PNG path")}), &["path"]),
             true,
         ),
@@ -403,7 +403,14 @@ fn base_tool_definitions() -> Vec<Value> {
             ),
             true,
         ),
-        tool(craft_control::agents::FOLDERS_TOOL, "Agent folders", craft_control::agents::FOLDERS_TOOL_DESCRIPTION, obj(json!({}), &[]), true),
+        // NexusOffice: the shared description names the agent folder's path under upstream's brand.
+        tool(
+            craft_control::agents::FOLDERS_TOOL,
+            "Agent folders",
+            &craft_control::agents::FOLDERS_TOOL_DESCRIPTION.replace("Documents/ArtCraft/Agents", "Documents"),
+            obj(json!({}), &[]),
+            true,
+        ),
     ]
 }
 
