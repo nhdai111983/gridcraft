@@ -64,6 +64,8 @@ pub struct Tokens {
     /// Behind the pages in Page Layout view.
     pub desk: Color32,
     pub gridline: Color32,
+    /// Normal view's dashed page breaks. The grid is white in both themes, so this stays dark.
+    pub page_break: Color32,
     pub header_bg: Color32,
     pub header_text: Color32,
     pub header_line: Color32,
@@ -239,6 +241,7 @@ impl Tokens {
             grid_bg: Color32::WHITE,
             desk: pick(dark, Color32::from_rgb(0xE9, 0xED, 0xF2), Color32::from_rgb(0x02, 0x06, 0x17)), // NexusOffice
             gridline: Color32::from_rgb(0xE2, 0xE8, 0xF0),                                              // NexusOffice
+            page_break: Color32::from_rgb(0x61, 0x61, 0x61),
             header_bg: pick(dark, Color32::from_rgb(0xF8, 0xFA, 0xFC), Color32::from_rgb(0x1E, 0x29, 0x3B)), // NexusOffice
             header_text: pick(dark, Color32::from_rgb(0x47, 0x55, 0x69), Color32::from_rgb(0xCB, 0xD5, 0xE1)), // NexusOffice
             header_line: pick(dark, Color32::from_rgb(0xCB, 0xD5, 0xE1), Color32::from_rgb(0x33, 0x41, 0x55)), // NexusOffice

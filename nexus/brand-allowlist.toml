@@ -247,3 +247,23 @@ reason = "Công cụ kiểm tra nội bộ cho người bảo trì (mở tệp �
 path = "crates/dax/{README.md,src/functions/filter.rs,src/functions/information.rs,src/functions/text.rs}"
 pattern = '.*GridCraft.*'
 reason = "Crate DAX mới của upstream (bộ phân tích/đánh giá ngôn ngữ DAX) chưa được crate nào của app dùng nên không vào binary. Tên chỉ nằm trong tài liệu và ví dụ hàm. Khi DAX được nối vào giao diện thì phải đổi nhãn các ví dụ/mô tả này rồi xoá mục này."
+
+[[allow]]
+path = "Cargo.lock"
+pattern = 'github\.com/storytold/craft-ai-integrations'
+reason = "Nguồn build: thư viện agent của upstream (storytold, ghim rev, đồng bộ 10/12); không vào gói, người dùng không thấy"
+
+[[allow]]
+path = "{crates/mcp/src/agents_tests.rs,crates/ui-egui/src/control/tests.rs}"
+pattern = '"GridCraft test"'
+reason = "Nhãn kết nối giả trong test (#[cfg(test)], đồng bộ 10/12), không phát hành"
+
+[[allow]]
+path = "{crates/ui-egui/src/framework.rs,crates/ui-egui/src/updates_ui.rs}"
+pattern = '"https://github\.com/storytold/gridcraft/(releases/tag/v[0-9.]+|issues)"'
+reason = "URL bản phát hành giả trong module #[cfg(test)] (đồng bộ 10/12); bản Nexus tắt cập nhật GridCraft"
+
+[[allow]]
+path = "crates/mcp/src/tools.rs"
+pattern = '\.replace\("Documents/ArtCraft/Agents", "Documents"\)'
+reason = "Chính chỗ bỏ tên upstream khỏi mô tả công cụ agent_folders của craft-libs (test nexus_brand khẳng định mô tả công cụ không còn ArtCraft)"

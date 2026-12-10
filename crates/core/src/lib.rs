@@ -14,8 +14,8 @@ pub mod region;
 pub mod value;
 
 pub use addr::{
-    CategoryLevels, CellRef, MAX_COLS, MAX_ROWS, RangeRef, category_levels, col_to_letters, letters_to_col, quote_sheet, sheet_needs_quotes,
-    split_areas, split_sheet, unquote_sheet,
+    CategoryLevels, CellRef, MAX_CELL_CHARS, MAX_COLS, MAX_ROWS, RangeRef, category_levels, col_to_letters, letters_to_col, quote_sheet,
+    sheet_needs_quotes, split_areas, split_sheet, unquote_sheet,
 };
 pub use collate::{
     Collation, TextKey, TextProbe, TextSet, canonical, contains_folded, contains_prefolded, ends_with_folded, ends_with_prefolded, fold_key,
