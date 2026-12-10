@@ -157,7 +157,9 @@ mod tests {
             let services = crate::Services { open_url: Some(Box::new(move |url| sink.borrow_mut().push(url.to_owned()))), ..Default::default() };
             let mut app = SheetApp::new(gridcraft_engine::Session::new(), services);
             app.updates_rt.updater = Updater::new(&crate::UPDATE_APP, VERSION).with_pins_path(&pins).with_source(Arc::new(move || answer.clone()));
-            app.run_or_alert("help.checkForUpdates", serde_json::json!({}));
+            // NexusOffice: Help › Check for Updates… names the installer instead of checking
+            // (`start`), so the check this test follows is asked of the runtime directly.
+            app.updates_rt.manual = true;
             let ctx = egui::Context::default();
             crate::framework::install_headless(&ctx);
             app.before_input(&ctx);
