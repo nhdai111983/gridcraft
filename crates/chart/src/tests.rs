@@ -172,6 +172,7 @@ fn pareto_sorts_categories_and_draws_the_cumulative_line() {
         palette: vec![],
         categories: cats.iter().map(|s| s.to_string()).collect(),
         series: vec![series("Count", &vals, [20, 96, 130, 255], ChartKind::Pareto)],
+        locale: Default::default(),
     };
     let prims = render(&c, &d, 640.0, 400.0, &ApproxMeasure);
     let x_of = |label: &str| {
@@ -203,6 +204,7 @@ fn pareto_secondary_axis_is_fixed_at_100_percent() {
         palette: vec![],
         categories: cats.iter().map(|s| s.to_string()).collect(),
         series: vec![series("Count", &vals, [20, 96, 130, 255], ChartKind::Pareto)],
+        locale: Default::default(),
     };
     let prims = render(&c, &d, 640.0, 400.0, &ApproxMeasure);
     // The secondary axis runs 0–100%, so the cumulative line can use the plot's full height.
@@ -251,6 +253,7 @@ fn pareto_bins_numbers_when_there_is_no_category_range() {
         palette: vec![],
         categories: vec![],
         series: vec![series("Values", &[1.0, 1.0, 1.0, 2.0, 2.0, 3.0], [20, 96, 130, 255], ChartKind::Pareto)],
+        locale: Default::default(),
     };
     let prims = render(&c, &d, 640.0, 400.0, &ApproxMeasure);
     assert_eq!(prims.iter().filter(|p| matches!(p, Prim::Circle { r, .. } if *r == 2.0)).count(), 3, "three bins");
@@ -271,6 +274,7 @@ fn pareto_skips_cumulative_line_for_signed_categories() {
         palette: vec![],
         categories: vec!["A".into(), "B".into()],
         series: vec![series("Count", &[10.0, -5.0], [20, 96, 130, 255], ChartKind::Pareto)],
+        locale: Default::default(),
     };
     let prims = render(&c, &d, 640.0, 400.0, &ApproxMeasure);
     // A negative category makes the cumulative percentage meaningless, so no line or markers.
@@ -298,6 +302,7 @@ fn pareto_caps_cumulative_line_and_markers() {
         palette: vec![],
         categories: cats,
         series: vec![series("Count", &vals, [20, 96, 130, 255], ChartKind::Pareto)],
+        locale: Default::default(),
     };
     // Wide enough for markers: they stop at MAX_MARKERS.
     let wide = render(&c, &d, 30_000.0, 400.0, &ApproxMeasure);
@@ -331,6 +336,7 @@ fn pareto_line_falls_back_to_the_second_theme_accent() {
         palette: vec![],
         categories: ["A", "B", "C", "D"].iter().map(|s| s.to_string()).collect(),
         series: vec![series("Count", &[4.0, 3.0, 2.0, 1.0], [20, 96, 130, 255], ChartKind::Pareto)],
+        locale: Default::default(),
     };
     let accent = series_color(&gridcraft_model::Theme::default(), 1);
     assert_ne!(accent, d.series[0].color);

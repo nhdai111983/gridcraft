@@ -269,7 +269,7 @@ fn xsearch(x: &Value, hay: &[Value], match_mode: i64, search_mode: i64, coll: Co
         // numeric zero, so the exact result stands even when it finds nothing: the approximate
         // probes must not fall through to a zero (#4044).
         if matches!(x, Value::Empty) {
-            return Ok(bsearch_exact(x, hay, desc));
+            return Ok(bsearch_exact(x, hay, desc, coll));
         }
         if match_mode == 2 {
             // Wildcards are not supported with binary search: Excel falls back to exact.
