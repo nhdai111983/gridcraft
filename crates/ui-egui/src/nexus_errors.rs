@@ -83,7 +83,7 @@ pub const TEMPLATES: &[&str] = &[
     "Excel 2010 conditional format extension \"{kind}\" was partly skipped (only its solid fill is kept)",
     "Excel 2010 conditional format extension \"{kind}\" was skipped",
     "conditional format type \"{kind}\" is not supported",
-    "an embedded object (SmartArt, OLE…) was skipped ({part}, object {n})",
+    "an embedded object ({kind}) was skipped ({part}, object {n})",
     "grouped shapes are not supported and were skipped ({part}, object {n})",
     "a histogram, waterfall, treemap… chart without its chart part was skipped ({part}, object {n})",
     "chart {target} has no supported plot and was skipped",

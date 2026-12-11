@@ -1905,9 +1905,7 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         }
         "Excel 2010 conditional format extension \"{kind}\" was skipped" => "Đã bỏ qua phần mở rộng định dạng có điều kiện Excel 2010 \"{kind}\".",
         "conditional format type \"{kind}\" is not supported" => "Chưa hỗ trợ kiểu định dạng có điều kiện \"{kind}\".",
-        "an embedded object (SmartArt, OLE…) was skipped ({part}, object {n})" => {
-            "Đã bỏ qua một đối tượng nhúng (SmartArt, OLE…) ({part}, đối tượng {n})."
-        }
+        "an embedded object ({kind}) was skipped ({part}, object {n})" => "Đã bỏ qua một đối tượng nhúng ({kind}) ({part}, đối tượng {n}).",
         "grouped shapes are not supported and were skipped ({part}, object {n})" => "Chưa hỗ trợ nhóm hình, đã bỏ qua ({part}, đối tượng {n}).",
         "a histogram, waterfall, treemap… chart without its chart part was skipped ({part}, object {n})" => {
             "Đã bỏ qua một biểu đồ histogram, thác nước, treemap… thiếu phần dữ liệu biểu đồ ({part}, đối tượng {n})."
