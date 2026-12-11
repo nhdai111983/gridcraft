@@ -113,14 +113,15 @@ impl SheetApp {
             && let Ok(r) = &r
             && r.get("truncated").and_then(Json::as_bool) == Some(true)
         {
-            let scan = "The scan stopped after 100,000 cell visits; some validated cells were not checked for invalid data.";
+            let scan =
+                self.ui.language.tr("The scan stopped after 100,000 cell visits; some validated cells were not checked for invalid data.").to_owned();
             // An open-time warning that is still shown keeps its text and action; the scan note joins it.
             match self.notice.as_mut() {
                 Some(n) => {
-                    n.text = format!("{} {scan}", n.text);
+                    n.text = format!("{} {scan}", crate::nexus_errors::tr_warning(self.ui.language, &n.text));
                     n.kind = NoticeKind::Warning;
                 }
-                None => self.notice = Some(Notice { text: scan.into(), kind: NoticeKind::Warning, action: None }),
+                None => self.notice = Some(Notice { text: scan, kind: NoticeKind::Warning, action: None }),
             }
         }
         r

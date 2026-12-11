@@ -68,7 +68,9 @@ impl SheetApp {
                 action: Some((lang.tr("What this means").into(), "macros".into())),
             });
         } else {
-            let first = msgs.first().copied().unwrap_or_default();
+            // NexusOffice: the reader's warnings are English; the notice is in the interface language.
+            let first = crate::nexus_errors::tr_warning(self.ui.language, msgs.first().copied().unwrap_or_default());
+            let first = first.as_str();
             let text = if msgs.len() == 1 {
                 first.to_string()
             } else {

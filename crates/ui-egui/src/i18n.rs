@@ -255,7 +255,15 @@ impl Language {
         fill(self.tr(template), values)
     }
 
+    /// An error or message for a message box or toast, in this language (NexusOffice: with values,
+    /// lists and file errors, and never raw English in Vietnamese; see [`crate::nexus_errors`]).
     pub(crate) fn tr_error(self, message: &str) -> String {
+        crate::nexus_errors::tr_error(self, message)
+    }
+
+    /// Upstream's `tr_error`: the catalogue row for `message` (without a `command `id`: ` prefix),
+    /// or `message` unchanged.
+    pub(crate) fn tr_error_exact(self, message: &str) -> String {
         let message = if message.starts_with("command `") { crate::clean_error(message) } else { message.to_owned() };
 
         let translated = self.tr(&message);

@@ -177,7 +177,9 @@ impl SheetApp {
         let text = match self.session.active().map(|d| formula_locale::canonical(&text, ed.locale, &d.wb, ed.sheet, ed.cell)) {
             Some(Ok(text)) => text,
             Some(Err(error)) => {
-                self.message = Some((crate::nexus::APP_NAME.into(), error.to_string()));
+                // NexusOffice: worded like the engine's own refusal of a formula, so the message box
+                // shows it in the interface language with the parser's detail (`nexus_errors`).
+                self.message = Some((crate::nexus::APP_NAME.into(), format!("There's a problem with this formula: {error}")));
                 self.editor = Some(ed);
                 self.session.mode = gridcraft_engine::Mode::Edit;
                 return false;
@@ -189,6 +191,9 @@ impl SheetApp {
             && let Some((dv, msg)) =
                 gridcraft_engine::cmd::data::check_validation_in(&d.wb, ed.sheet, ed.cell, &text, i18n::regional_format_of(ed.locale))
         {
+            // NexusOffice: the rule's own message is the workbook's text, shown as it is; only the
+            // default message is translated.
+            let msg = if dv.error_message.is_empty() { msg } else { crate::nexus_errors::verbatim(&msg) };
             if dv.error_style == gridcraft_engine::model::ErrorStyle::Stop {
                 let title = if dv.error_title.is_empty() { crate::nexus::APP_NAME.to_string() } else { dv.error_title.clone() };
                 self.message = Some((title, msg));

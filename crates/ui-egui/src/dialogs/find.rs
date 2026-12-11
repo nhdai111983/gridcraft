@@ -86,14 +86,25 @@ pub(super) fn find(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dialog) {
                 let mut p = base.clone();
                 p["with"] = json!(with);
                 p["all"] = json!(false);
-                let _ = app.run("edit.replace", p);
-                let _ = app.run("edit.find", base.clone());
+                // NexusOffice: a refused replacement (a protected sheet) or no further match is said,
+                // not dropped.
+                let replaced = app.run("edit.replace", p).and_then(|_| app.run("edit.find", base.clone()));
+                if let Err(e) = replaced {
+                    app.message = Some(("Find and Replace".into(), crate::clean_error(&e)));
+                }
             }
         }
         if ui.button(t(ui, "Find All")).clicked() {
             let mut p = base.clone();
             p["all"] = json!(true);
-            d.result = app.run("edit.find", p).ok();
+            // NexusOffice: no match is said, as Find Next says it, rather than showing nothing.
+            match app.run("edit.find", p) {
+                Ok(r) => d.result = Some(r),
+                Err(e) => {
+                    d.result = None;
+                    app.message = Some(("Find and Replace".into(), crate::clean_error(&e)));
+                }
+            }
         }
         if ui.button(t(ui, "Find Next")).clicked() || ui.input(|i| i.key_pressed(Key::Enter)) {
             if let Err(e) = app.run("edit.find", base.clone()) {
@@ -106,7 +117,7 @@ pub(super) fn find(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dialog) {
         && let Some(list) = r["results"].as_array()
     {
         ui.separator();
-        ui.label(format!("{} cell(s) found", list.len()));
+        ui.label(crate::i18n::current(ui.ctx()).tr_fill("{count} cell(s) found", &[("count", &list.len().to_string())]));
         egui::ScrollArea::vertical().max_height(180.0).show(ui, |ui| {
             for item in list {
                 let label = format!(
