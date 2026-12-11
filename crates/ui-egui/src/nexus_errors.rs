@@ -1,0 +1,387 @@
+//! NexusOffice: error and notice text in the interface language.
+//!
+//! The engine's errors and the file readers' warnings are English, and many carry a value (a file
+//! name, a cell, a command id), so the exact catalogue lookup in [`Language::tr`] never matches
+//! them. Message boxes, toasts and the info bar show them through [`tr_error`] and [`tr_warning`],
+//! which try, in order:
+//!
+//! 1. text marked [`verbatim`] (a workbook's own data-validation message), shown as it is;
+//! 2. a list of paragraphs (the import warnings of `file.open`), one paragraph at a time;
+//! 3. a disabled command (`command `id` is not available right now: {reason}`): the reason alone;
+//! 4. the catalogue row for the text itself;
+//! 5. a row for one of [`TEMPLATES`], with its values read back by [`crate::i18n::unfill`];
+//! 6. in Vietnamese, a file-system error (`{path}: … (os error 32)`) by its kind.
+//!
+//! In Vietnamese, text that is still English after that is never shown: the message box says
+//! that the action failed (a notice, that some content was handled differently) and the English
+//! goes to the log. Other languages keep upstream's behaviour: the untranslated English.
+
+use crate::i18n::{Language, brand, unfill};
+
+/// Marks text that is the workbook's own (a data-validation alert's message): never translated,
+/// never replaced. [`tr_error`] and [`tr_warning`] drop the mark.
+const VERBATIM: char = '\u{2063}';
+
+/// `text` marked to be shown as it is (see [`VERBATIM`]).
+pub fn verbatim(text: &str) -> String {
+    format!("{VERBATIM}{text}")
+}
+
+/// Shown in Vietnamese instead of an error that has no translation.
+pub const UNKNOWN_ERROR: &str = "Nexus Sheet couldn't complete this action.";
+/// Shown in Vietnamese instead of an import warning or notice that has no translation.
+pub const UNKNOWN_WARNING: &str = "Some content in the file was handled differently.";
+/// Shown in Vietnamese instead of a question (overwrite, run a macro) that has no translation.
+pub const UNKNOWN_QUESTION: &str = "Nexus Sheet needs your confirmation to go on.";
+
+/// English messages with values in them, as the engine, the file readers and the interface
+/// write them. More specific templates come first: the first one whose shape fits and that the
+/// language translates is used. Each has a row in the catalogue (`i18n/vi.rs`).
+///
+/// Placeholders that hold a message of their own (`detail`, `reason`, `error`) are translated in
+/// turn; `what` is an interface word (Sorting, Filtering); `signature` is a function's syntax,
+/// written with the language's argument separator. Other values (file and sheet names, cells,
+/// counts) are shown as they are.
+pub const TEMPLATES: &[&str] = &[
+    // Protection.
+    "{what} isn't allowed on this protected sheet (Review › Unprotect Sheet).",
+    "The range \"{title}\" needs its password before it can be changed (Review › Allow Edit Ranges).",
+    // Find and Replace.
+    "We couldn't find what you were looking for: {what_text}",
+    "All done. We made {count} replacements.",
+    "{count} cell(s) found",
+    "The replacement makes the text of {cell} too long.",
+    // Formulas: the wrapper, then the parser's details, specific ones first.
+    "There's a problem with this formula: {detail}",
+    "{name} has too few arguments. Use {signature}",
+    "{name} has too many arguments. Use {signature}",
+    "unexpected character `{ch}`",
+    "expected `,` or `)`, found {found}",
+    "expected a reference after the sheet name, found {found}",
+    "expected a number in array, found {found}",
+    "array constants may only contain constants, found {found}",
+    "expected `,`, `;` or `}`, found {found}",
+    "expected {expected}, found {found}",
+    "bad number `{text}`",
+    "number too large `{text}`",
+    "formula is longer than {max} characters",
+    "unexpected `{word}`",
+    "unexpected {token}",
+    // Files.
+    "We can't open '{name}': the encrypted file is damaged ({detail_text}).",
+    "'{name}' uses {scheme} encryption, which Nexus Sheet can't open yet. Remove the password in Excel and try again.",
+    "'{name}' is a legacy binary file but not an Excel workbook (no workbook stream). Nexus Sheet can't open it.",
+    "We can't open '{name}': {detail}",
+    "We can't import '{name}': {detail}",
+    "{name}: unknown file format. Save as .xlsx, .csv, .tsv, .json or .html.",
+    "{path}: only regular files can be opened",
+    "The data is too large to import ({max} cells at most).",
+    "Links of type \"{scheme}:\" aren't opened. Only http, https and mailto links are allowed.",
+    "internal error in `{command}` (the workbook was kept as it was): {detail_text}",
+    // Import warnings.
+    "{count} additional import warnings.",
+    "Excel 2010 conditional format extension \"{kind}\" was partly skipped (only its solid fill is kept)",
+    "Excel 2010 conditional format extension \"{kind}\" was skipped",
+    "conditional format type \"{kind}\" is not supported",
+    "an embedded object ({kind}) was skipped ({part}, object {n})",
+    "grouped shapes are not supported and were skipped ({part}, object {n})",
+    "a histogram, waterfall, treemap… chart without its chart part was skipped ({part}, object {n})",
+    "chart {target} has no supported plot and was skipped",
+    "macros (VBA project) could not be read and were dropped: {detail_text}",
+    "column {col}: every date is ambiguous, so it was read month first ({example})",
+    "column {col}: it holds both day-first and month-first dates ({day} and {month}), so its dates stay text",
+    // Questions and macros.
+    "The question was about “{book}”, which is no longer the active workbook, so nothing was done.",
+    "Run macro '{name}'? It {asks}.",
+    "Macro '{name}' would write over cells that hold data ({cells}). Overwrite them, or move the data out of the way?",
+];
+
+/// Templates whose `{detail}` could not be translated fall back to this shorter form (the same
+/// values without the detail), rather than to [`UNKNOWN_ERROR`].
+const SHORT: &[(&str, &str)] = &[
+    ("There's a problem with this formula: {detail}", "There's a problem with this formula."),
+    ("We can't open '{name}': {detail}", "We can't open '{name}': the file is damaged or isn't a workbook."),
+    ("We can't import '{name}': {detail}", "We can't import '{name}': the file is damaged or isn't a workbook."),
+];
+
+/// What a message box or toast shows for an error or message `message` in `lang`.
+pub fn tr_error(lang: Language, message: &str) -> String {
+    shown(lang, message, UNKNOWN_ERROR)
+}
+
+/// What the info bar shows for a notice or import warning `message` in `lang`.
+pub fn tr_warning(lang: Language, message: &str) -> String {
+    shown(lang, message, UNKNOWN_WARNING)
+}
+
+/// What a question prompt shows for the engine's question `message` in `lang`.
+pub fn tr_question(lang: Language, message: &str) -> String {
+    shown(lang, message, UNKNOWN_QUESTION)
+}
+
+fn shown(lang: Language, message: &str, unknown: &str) -> String {
+    if let Some(text) = message.strip_prefix(VERBATIM) {
+        return text.to_owned();
+    }
+    if lang == Language::En {
+        return lang.tr_error_exact(message);
+    }
+    if message.contains("\n\n") {
+        // Each paragraph on its own; several that can't be translated say so once.
+        let fallback = lang.tr(UNKNOWN_WARNING).to_owned();
+        let mut out: Vec<String> = Vec::new();
+        for paragraph in message.split("\n\n").filter(|p| !p.trim().is_empty()) {
+            let text = shown(lang, paragraph, UNKNOWN_WARNING);
+            if !(text == fallback && out.contains(&fallback)) {
+                out.push(text);
+            }
+        }
+        return out.join("\n\n");
+    }
+    if let Some(text) = translate(lang, message) {
+        return text;
+    }
+    let message = cleaned(message);
+    if lang == Language::Vi && !reads_vietnamese(&message) {
+        log::warn!("no Vietnamese text for the message {message:?}");
+        return lang.tr(unknown).to_owned();
+    }
+    message
+}
+
+/// The engine's prefixes that are not for people: `command `id`: ` and `invalid parameters for
+/// `id`: `.
+fn cleaned(message: &str) -> String {
+    if message.starts_with("command `") || message.starts_with("invalid parameters for `") { crate::clean_error(message) } else { message.to_owned() }
+}
+
+/// `message` in `lang`, or `None` when nothing translates it.
+fn translate(lang: Language, message: &str) -> Option<String> {
+    // A disabled command: only its reason is for people.
+    if let Some(values) = unfill("command `{id}` is not available right now: {reason}", message) {
+        let reason = values.iter().find(|(k, _)| *k == "reason").map(|(_, v)| *v).unwrap_or_default();
+        return translate(lang, reason);
+    }
+    // A question the engine asks a program (`confirm: …`, `approve: …`), without its hint for programs.
+    for prefix in ["confirm: ", "approve: "] {
+        if let Some(rest) = message.strip_prefix(prefix) {
+            let question = rest.split_once(" (run again with").map_or(rest, |(q, _)| q);
+            return translate(lang, question);
+        }
+    }
+    let message = cleaned(message);
+    let message = message.as_str();
+    if let Some(text) = row(lang, message) {
+        return Some(text);
+    }
+    for &template in TEMPLATES {
+        let Some(values) = unfill(template, message) else { continue };
+        if row(lang, template).is_none() {
+            continue;
+        }
+        let mut filled: Vec<(&str, String)> = Vec::with_capacity(values.len());
+        let mut untranslated_detail = false;
+        for (name, value) in values {
+            let text = match name {
+                "detail" | "reason" | "error" => match translate(lang, value) {
+                    Some(text) => text,
+                    None => {
+                        untranslated_detail = true;
+                        value.to_owned()
+                    }
+                },
+                "what" => row(lang, value).unwrap_or_else(|| value.to_owned()),
+                "signature" if lang.formula_locale().list_separator() != ',' => {
+                    value.replace(',', &lang.formula_locale().list_separator().to_string())
+                }
+                _ => value.to_owned(),
+            };
+            filled.push((name, text));
+        }
+        let key = if untranslated_detail {
+            match SHORT.iter().find(|(long, _)| *long == template) {
+                Some(&(_, short)) if row(lang, short).is_some() => short,
+                _ => continue,
+            }
+        } else {
+            template
+        };
+        let pairs: Vec<(&str, &str)> = filled.iter().map(|(k, v)| (*k, v.as_str())).collect();
+        return Some(lang.tr_fill(key, &pairs));
+    }
+    if lang == Language::Vi {
+        return io_error_vi(message);
+    }
+    None
+}
+
+/// The catalogue's row for `key` in `lang`, if it has one.
+fn row(lang: Language, key: &str) -> Option<String> {
+    let label = key.rsplit_once('|').map_or(key, |(_, label)| label);
+    let shown = lang.tr(key);
+    (shown != brand(label)).then(|| shown.to_owned())
+}
+
+/// Whether `text` already reads as Vietnamese (an interface text translated where it was set),
+/// rather than English with, say, a Vietnamese sheet name in it: at least a third of its words
+/// carry a letter that English doesn't use.
+fn reads_vietnamese(text: &str) -> bool {
+    let words: Vec<&str> = text.split_whitespace().filter(|w| w.chars().any(char::is_alphabetic)).collect();
+    let marked = words.iter().filter(|w| w.chars().any(|c| c.is_alphabetic() && !c.is_ascii())).count();
+    !words.is_empty() && marked * 3 >= words.len()
+}
+
+/// A file-system error as the engine reports it (`{path}: {the system's message}`), in
+/// Vietnamese, by its kind: the operating system's message is English on most systems.
+pub fn io_error_vi(message: &str) -> Option<String> {
+    if message.contains("files larger than 2 GB") {
+        return Some("Chưa mở được tệp lớn hơn 2 GB.".into());
+    }
+    let lower = message.to_lowercase();
+    let code = message.split_once("(os error ").and_then(|(_, rest)| rest.split_once(')')).and_then(|(n, _)| n.trim().parse::<i64>().ok());
+    let has = |needles: &[&str]| needles.iter().any(|n| lower.contains(n));
+    let kind = match code {
+        Some(2 | 3) => "missing",
+        Some(5 | 13) => "denied",
+        Some(32 | 33) => "busy",
+        Some(28 | 112) => "full",
+        Some(_) => "other",
+        None if has(&["being used by another process"]) => "busy",
+        None if has(&["access is denied", "permission denied"]) => "denied",
+        None if has(&["no such file", "cannot find the path", "cannot find the file"]) => "missing",
+        None if has(&["no space left", "not enough space"]) => "full",
+        None => return None,
+    };
+    // The path is what comes before the system's message: up to the last ": " ahead of it.
+    let before = message.find("(os error ").map_or(message, |i| message.get(..i).unwrap_or(message));
+    let path = before.rfind(": ").and_then(|i| message.get(..i)).unwrap_or("");
+    // Either separator: a Windows path is reported with `\` whatever system reads the message.
+    let file = path.rsplit(['/', '\\']).next().filter(|n| !n.is_empty());
+    let name = |text: &str| file.map_or_else(|| text.replace(" \"{file}\"", ""), |f| text.replace("{file}", f));
+    Some(match kind {
+        "missing" => name("Không tìm thấy tệp hoặc thư mục \"{file}\"."),
+        "denied" => name(
+            "Không có quyền truy cập \"{file}\": tệp có thể đang mở trong một chương trình khác (như Excel), là tệp chỉ đọc, hoặc thư mục không cho phép ghi.",
+        ),
+        "busy" => name("Tệp \"{file}\" đang được một chương trình khác (như Excel) sử dụng. Hãy đóng tệp đó rồi thử lại."),
+        "full" => name("Ổ đĩa đã đầy, không ghi được tệp \"{file}\"."),
+        _ => {
+            let code = code.map(|c| format!(" (mã lỗi hệ thống {c})")).unwrap_or_default();
+            format!("{}{code}.", name("Không đọc hoặc ghi được tệp \"{file}\""))
+        }
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const VI: Language = Language::Vi;
+
+    /// Vietnamese letters English doesn't use, so a translated text is told from its English.
+    fn has_vietnamese(text: &str) -> bool {
+        text.chars().any(|c| "ăâđêôơưĂÂĐÊÔƠƯ".contains(c) || ('\u{1EA0}'..='\u{1EF9}').contains(&c))
+    }
+
+    #[test]
+    fn raw_engine_errors_are_vietnamese() {
+        for raw in [
+            "command `edit.undo` is not available right now: nothing to undo",
+            "command `edit.pasteSpecial` is not available right now: the clipboard is empty",
+            "The cell or chart you're trying to change is on a protected sheet.",
+            "Sorting isn't allowed on this protected sheet (Review › Unprotect Sheet).",
+            "We couldn't find what you were looking for: doanh thu",
+            "There's a problem with this formula: unexpected character `,`",
+            "ROUND has too few arguments. Use ROUND(number, num_digits)",
+            "invalid parameters for `data.validation`: a list validation needs `formula1`",
+            "A sheet name can't contain any of these characters: : \\ / ? * [ ]",
+            "C:\\Sổ sách\\Báo cáo.xlsx: The process cannot access the file because it is being used by another process. (os error 32)",
+            "/home/a/b.xlsx: Permission denied (os error 13)",
+            "files larger than 2 GB aren't supported",
+            "Something new the catalogue has never seen.",
+        ] {
+            let shown = tr_error(VI, raw);
+            assert!(has_vietnamese(&shown), "{raw:?} => {shown:?}");
+            assert!(!shown.contains('`'), "no code names on screen: {raw:?} => {shown:?}");
+        }
+    }
+
+    #[test]
+    fn values_survive_translation() {
+        let shown = tr_error(VI, "We couldn't find what you were looking for: doanh thu");
+        assert!(shown.contains("doanh thu"), "{shown}");
+        let shown = tr_error(VI, "C:\\Sổ sách\\Báo cáo.xlsx: Access is denied. (os error 5)");
+        assert!(shown.contains("Báo cáo.xlsx") && !shown.contains("C:\\"), "the file's name, not its folder: {shown}");
+        // The function's syntax is written with the separator a Vietnamese formula takes.
+        let shown = tr_error(VI, "ROUND has too few arguments. Use ROUND(number, num_digits)");
+        assert!(shown.contains("ROUND(number; num_digits)"), "{shown}");
+        // The protected action is named in the interface language too.
+        let shown = tr_error(VI, "Filtering isn't allowed on this protected sheet (Review › Unprotect Sheet).");
+        assert!(!shown.contains("Filtering"), "{shown}");
+    }
+
+    #[test]
+    fn an_untranslated_formula_detail_keeps_the_vietnamese_wrapper() {
+        let shown = tr_error(VI, "There's a problem with this formula: something only a new parser says");
+        assert!(has_vietnamese(&shown) && !shown.contains("something only"), "{shown}");
+    }
+
+    #[test]
+    fn import_warnings_are_translated_paragraph_by_paragraph() {
+        let list =
+            "macros (VBA project) were kept but not executed\n\nan unknown warning\n\nanother unknown warning\n\n3 additional import warnings.";
+        let shown = tr_error(VI, list);
+        let paragraphs: Vec<&str> = shown.split("\n\n").collect();
+        assert!(paragraphs.iter().all(|p| has_vietnamese(p)), "{shown}");
+        // The two unknown warnings are said once, not twice.
+        assert!(paragraphs.len() < list.split("\n\n").count(), "{shown}");
+        assert!(shown.contains('3'), "{shown}");
+    }
+
+    #[test]
+    fn text_that_is_already_vietnamese_or_verbatim_stays() {
+        let vi = "Bảng tính có mật khẩu không được tự lưu bản khôi phục.";
+        assert_eq!(tr_error(VI, vi), vi);
+        let own = "Please enter a code from the list";
+        assert_eq!(tr_error(VI, &verbatim(own)), own, "a workbook's own validation message");
+        assert_eq!(tr_warning(VI, &verbatim(own)), own);
+    }
+
+    #[test]
+    fn other_languages_keep_untranslated_english() {
+        assert_eq!(tr_error(Language::En, "nothing to undo"), "nothing to undo");
+        assert_eq!(tr_error(Language::PtBr, "Printer Office: permission denied"), "Printer Office: permission denied");
+        assert_eq!(tr_error(Language::En, "command `x`: Select a chart first."), "Select a chart first.");
+    }
+
+    #[test]
+    fn every_template_has_a_vietnamese_row_with_its_values() {
+        let names = |s: &str| {
+            let mut v: Vec<String> = s.split('{').skip(1).filter_map(|r| r.split_once('}').map(|(n, _)| n.to_string())).collect();
+            v.sort();
+            v
+        };
+        for template in TEMPLATES.iter().chain(SHORT.iter().map(|(_, short)| short)) {
+            let shown = row(VI, template).unwrap_or_else(|| panic!("no Vietnamese row for {template:?}"));
+            // A translation may leave a value out (the parser's token names), never invent one.
+            let english = names(template);
+            assert!(names(&shown).iter().all(|n| english.contains(n)), "{template:?} => {shown:?}");
+        }
+    }
+
+    #[test]
+    fn io_errors_name_the_kind() {
+        let busy = io_error_vi("D:\\a.xlsx: The process cannot access the file because it is being used by another process. (os error 32)");
+        let denied = io_error_vi("D:\\a.xlsx: Access is denied. (os error 5)");
+        let missing = io_error_vi("/x/a.xlsx: No such file or directory (os error 2)");
+        let full = io_error_vi("/x/a.xlsx: No space left on device (os error 28)");
+        let all = [busy, denied, missing, full];
+        assert!(all.iter().all(Option::is_some));
+        for (i, a) in all.iter().enumerate() {
+            for b in all.iter().skip(i + 1) {
+                assert_ne!(a, b, "each kind says something of its own");
+            }
+        }
+        assert_eq!(io_error_vi("Sorting isn't allowed"), None, "not a file error");
+    }
+}

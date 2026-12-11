@@ -197,7 +197,8 @@ pub(crate) fn quick_access(app: &mut SheetApp, ui: &mut Ui, ch: f32, start: bool
             ui.label(lang.tr("Can't Undo"));
         }
         for (i, l) in labels.iter().enumerate() {
-            if ui.button(format!("{} {l}", lang.tr("Undo"))).clicked() {
+            // NexusOffice: the step's name (the command's English label) in the interface language.
+            if ui.button(format!("{} {}", lang.tr("Undo"), lang.tr(l))).clicked() {
                 app.run_or_alert("edit.undo", json!({"steps": i + 1}));
             }
         }

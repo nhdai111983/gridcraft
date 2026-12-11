@@ -1710,6 +1710,277 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Fill Weekdays" => "Điền theo ngày làm việc",
         "Fill Months" => "Điền theo tháng",
         "Fill Years" => "Điền theo năm",
+        // NexusOffice: errors, notices and import warnings (nexus_errors.rs); the templates hold values.
+        "Nexus Sheet couldn't complete this action." => "Nexus Sheet không thực hiện được thao tác này.",
+        "Some content in the file was handled differently." => "Một số nội dung trong tệp được xử lý khác đi.",
+        "nothing to undo" => "Không có gì để hoàn tác.",
+        "nothing to redo" => "Không có gì để làm lại.",
+        "the clipboard is empty" => "Chưa có ô nào được sao chép trong Nexus Sheet.",
+        "there are no comments in this workbook" => "Sổ làm việc này chưa có nhận xét nào.",
+        "There are no comments in this workbook." => "Sổ làm việc này chưa có nhận xét nào.",
+        "no workbook open" => "Chưa mở sổ làm việc nào.",
+        "finish or stop the running action first (automate.stopAction)" => "Hãy hoàn tất hoặc dừng thao tác đang chạy trước.",
+        "Finish or stop the macro first" => "Hãy chạy xong hoặc dừng macro trước.",
+        "select a value cell in a PivotTable" => "Hãy chọn một ô giá trị trong bảng tổng hợp.",
+        "The cell or chart you're trying to change is on a protected sheet." => "Ô hoặc biểu đồ bạn muốn sửa nằm trên trang tính đang được bảo vệ.",
+        "The cell you're trying to change is on a protected sheet." => "Ô bạn muốn sửa nằm trên trang tính đang được bảo vệ.",
+        "You can't change cell protection on a protected sheet. Unprotect it first." => {
+            "Không thể đổi thuộc tính khóa ô trên trang tính đang được bảo vệ. Hãy bỏ bảo vệ trước."
+        }
+        "The cell you are trying to change is on a protected sheet that does not allow selecting it." => {
+            "Ô bạn muốn sửa nằm trên trang tính đang được bảo vệ và không cho phép chọn ô này."
+        }
+        "The sheet is protected with a password. Unprotect it first (Review › Unprotect Sheet)." => {
+            "Trang tính được bảo vệ bằng mật khẩu. Hãy bỏ bảo vệ trước (Xem lại › Bỏ bảo vệ trang tính)."
+        }
+        "The password you supplied is not correct." => "Mật khẩu bạn nhập không đúng.",
+        "The password is incorrect. Check that Caps Lock is off and try again." => "Mật khẩu không đúng. Hãy kiểm tra phím Caps Lock rồi thử lại.",
+        "The workbook is protected and cannot be changed." => "Sổ làm việc đang được bảo vệ, không thể thay đổi.",
+        "Unprotect the sheet to change its edit ranges." => "Hãy bỏ bảo vệ trang tính để thay đổi các vùng được phép sửa.",
+        "Sorting" => "Sắp xếp",
+        "Filtering" => "Lọc",
+        "Formatting rows" => "Định dạng hàng",
+        "Formatting columns" => "Định dạng cột",
+        "{what} isn't allowed on this protected sheet (Review › Unprotect Sheet)." => {
+            "{what} không được phép trên trang tính đang được bảo vệ (Xem lại › Bỏ bảo vệ trang tính)."
+        }
+        "The range \"{title}\" needs its password before it can be changed (Review › Allow Edit Ranges)." => {
+            "Vùng \"{title}\" cần mật khẩu trước khi sửa (Xem lại › Cho phép sửa vùng)."
+        }
+        "A workbook must contain at least one visible worksheet." => "Sổ làm việc phải có ít nhất một trang tính đang hiện.",
+        "No sheets are hidden." => "Không có trang tính nào đang ẩn.",
+        "A sheet name can't be blank." => "Tên trang tính không được để trống.",
+        "A sheet name can't be longer than 31 characters." => "Tên trang tính không được dài quá 31 ký tự.",
+        "A sheet name can't contain any of these characters: : \\ / ? * [ ]" => "Tên trang tính không được chứa các ký tự: : \\ / ? * [ ]",
+        "A sheet name can't begin or end with an apostrophe." => "Tên trang tính không được bắt đầu hoặc kết thúc bằng dấu nháy đơn.",
+        "\"History\" is a reserved name." => "\"History\" là tên dành riêng.",
+        "That name is already taken. Try a different one." => "Tên này đã được dùng. Hãy chọn tên khác.",
+        "To do this, all the merged cells need to be the same size." => "Để làm việc này, các ô gộp phải có cùng kích thước.",
+        "This value doesn't match the data validation restrictions defined for this cell." => {
+            "Giá trị này không khớp với điều kiện xác thực dữ liệu đặt cho ô này."
+        }
+        "a list validation needs `formula1`" => "Danh sách cần có Nguồn: hãy nhập các giá trị hoặc chọn một vùng ô.",
+        "not found" => "Không tìm thấy.",
+        "We couldn't find what you were looking for: {what_text}" => "Không tìm thấy nội dung bạn cần tìm: {what_text}",
+        "The replacement makes the text of {cell} too long." => "Thay thế làm văn bản ô {cell} quá dài.",
+        "The replacements make too much text. Replace in a smaller range." => "Thay thế tạo ra quá nhiều văn bản. Hãy thay trong một vùng nhỏ hơn.",
+        "Reference isn't valid." => "Tham chiếu không hợp lệ.",
+        "No cells were found." => "Không tìm thấy ô nào.",
+        "This action won't work on multiple selections." => "Không thể thực hiện thao tác này với nhiều vùng chọn.",
+        "We looked at all the data next to your selection and didn't see a pattern for filling in values for you." => {
+            "Không tìm thấy quy luật trong dữ liệu bên cạnh vùng chọn để điền nhanh."
+        }
+        "To prevent possible loss of data, Nexus Sheet cannot shift nonblank cells off of the worksheet." => {
+            "Để tránh mất dữ liệu, Nexus Sheet không thể đẩy các ô có dữ liệu ra ngoài trang tính."
+        }
+        "To prevent possible loss of data, columns cannot be shifted off of the worksheet." => {
+            "Để tránh mất dữ liệu, không thể đẩy cột ra ngoài trang tính."
+        }
+        "To prevent possible loss of data, cells can't be pushed off the end of the worksheet." => {
+            "Để tránh mất dữ liệu, không thể đẩy ô ra ngoài cuối trang tính."
+        }
+        "This operation isn't allowed: it would shift cells in a table on your worksheet." => {
+            "Không thể thực hiện: thao tác này sẽ làm xê dịch ô trong một bảng trên trang tính."
+        }
+        "There's no room to the right of the selection for the total." => "Không còn chỗ bên phải vùng chọn để đặt tổng.",
+        "There's no room below the selection for the totals." => "Không còn chỗ bên dưới vùng chọn để đặt tổng.",
+        "Pick up a format first." => "Hãy chọn định dạng cần sao chép trước.",
+        "You can't change part of an array." => "Không thể sửa một phần của mảng.",
+        "Row height must be between 0 and 546 pixels (409.5 points)." => "Chiều cao hàng phải từ 0 đến 546 điểm ảnh (409,5 pt).",
+        "Row height must be between 0 and 409.5 points." => "Chiều cao hàng phải từ 0 đến 409,5 pt.",
+        "Column width must be between 0 and 1800 pixels." => "Độ rộng cột phải từ 0 đến 1800 điểm ảnh.",
+        "Column width must be between 0 and 255 characters." => "Độ rộng cột phải từ 0 đến 255 ký tự.",
+        "The number must be between 1 and 409." => "Số phải nằm trong khoảng 1 đến 409.",
+        "The name that you entered is not valid." => "Tên bạn nhập không hợp lệ.",
+        "The name entered already exists. Enter a unique name." => "Tên này đã tồn tại. Hãy nhập một tên khác.",
+        "There's already data here. Do you want to replace it?" => "Ở đây đã có dữ liệu. Bạn có muốn thay thế không?",
+        "The copy area is the whole sheet; there is no room to insert it." => "Vùng sao chép là cả trang tính nên không còn chỗ để chèn.",
+        "Insert Cut Cells works on whole rows or columns; cut whole rows or columns, or use Paste." => {
+            "Chèn ô đã cắt chỉ dùng cho cả hàng hoặc cả cột: hãy cắt cả hàng hoặc cả cột, hoặc dùng Dán."
+        }
+        "The cut rows or columns can't be inserted inside themselves." => "Không thể chèn các hàng hoặc cột đã cắt vào bên trong chính chúng.",
+        "The copied cells don't fit on the sheet at this position." => "Các ô đã sao chép không vừa trên trang tính ở vị trí này.",
+        "The copied sheet no longer exists." => "Trang tính đã sao chép không còn nữa.",
+        "The cut area can only be pasted as it is: paste it without Transpose or Skip Blanks, into one cell." => {
+            "Vùng đã cắt chỉ dán được nguyên trạng: hãy dán vào một ô, không dùng Hoán đổi hàng/cột hay Bỏ qua ô trống."
+        }
+        "There's no hyperlink in this cell." => "Ô này không có siêu liên kết.",
+        "There's no comment in this cell." => "Ô này không có nhận xét.",
+        "The data has more fields than a sheet has columns." => "Dữ liệu có nhiều trường hơn số cột của trang tính.",
+        "The data has more rows than a sheet has." => "Dữ liệu có nhiều hàng hơn số hàng của trang tính.",
+        "The file is empty." => "Tệp trống.",
+        "Nothing to import." => "Không có gì để nhập.",
+        "The data is too large to import ({max} cells at most)." => "Dữ liệu quá lớn để nhập (tối đa {max} ô).",
+        "The scan stopped after 100,000 cell visits; some validated cells were not checked for invalid data." => {
+            "Đã dừng quét sau 100.000 ô; một số ô có xác thực dữ liệu chưa được kiểm tra."
+        }
+        "Links to network locations aren't opened." => "Không mở liên kết tới vị trí mạng.",
+        "The link contains control characters." => "Liên kết chứa ký tự điều khiển.",
+        "Links of type \"{scheme}:\" aren't opened. Only http, https and mailto links are allowed." => {
+            "Không mở liên kết kiểu \"{scheme}:\". Chỉ cho phép liên kết http, https và mailto."
+        }
+        "Hyperlink" => "Siêu liên kết",
+        "Save Macro" => "Lưu macro",
+        "Assign Action" => "Gán thao tác",
+        "Run Macro" => "Chạy macro",
+        "Hex" => "Mã hex",
+        "Overwrite" => "Ghi đè",
+        "Shift Down" => "Đẩy xuống",
+        "Shift Right" => "Đẩy sang phải",
+        "The question was about “{book}”, which is no longer the active workbook, so nothing was done." => {
+            "Câu hỏi này dành cho “{book}”, sổ đó không còn là sổ đang mở nên chưa làm gì cả."
+        }
+        "Run macro '{name}'? It {asks}." => "Chạy macro '{name}'? Macro này sẽ: {asks}.",
+        "internal error in `{command}` (the workbook was kept as it was): {detail_text}" => {
+            "Đã xảy ra lỗi nội bộ; sổ làm việc được giữ nguyên như trước."
+        }
+        "There's a problem with this formula." => "Công thức này có lỗi.",
+        "There's a problem with this formula: {detail}" => "Công thức này có lỗi: {detail}",
+        "{name} has too few arguments. Use {signature}" => "Hàm {name} thiếu đối số. Cú pháp: {signature}",
+        "{name} has too many arguments. Use {signature}" => "Hàm {name} thừa đối số. Cú pháp: {signature}",
+        "unexpected character `,`" => "Dấu phẩy (,) không dùng để ngăn cách đối số: hãy dùng dấu chấm phẩy (;), ví dụ =SUM(A1;B1).",
+        "unexpected character `{ch}`" => "Ký tự \"{ch}\" không hợp lệ ở đây.",
+        "expected `,` or `)`, found {found}" => "Cần dấu chấm phẩy (;) hoặc dấu đóng ngoặc ở đây.",
+        "expected a reference after the sheet name, found {found}" => "Cần một tham chiếu sau tên trang tính.",
+        "expected a number in array, found {found}" => "Mảng hằng chỉ được chứa giá trị cố định.",
+        "array constants may only contain constants, found {found}" => "Mảng hằng chỉ được chứa giá trị cố định.",
+        "expected `,`, `;` or `}`, found {found}" => "Mảng hằng chưa đúng cú pháp.",
+        "expected {expected}, found {found}" => "Cú pháp công thức chưa đúng.",
+        "bad number `{text}`" => "Số không hợp lệ: {text}",
+        "number too large `{text}`" => "Số quá lớn: {text}",
+        "formula is longer than {max} characters" => "Công thức dài quá {max} ký tự.",
+        "unexpected `{word}`" => "\"{word}\" không hợp lệ ở đây.",
+        "unexpected end of formula" => "Công thức kết thúc giữa chừng: hãy kiểm tra toán tử hoặc đối số còn thiếu.",
+        "unexpected {token}" => "Có thành phần không hợp lệ trong công thức.",
+        "too many arguments" => "Quá nhiều đối số.",
+        "formula is nested too deeply" => "Công thức lồng nhau quá nhiều cấp.",
+        "expected ! after sheet name" => "Cần dấu ! sau tên trang tính.",
+        "unknown error literal" => "Giá trị lỗi không hợp lệ.",
+        "unbalanced [" => "Thiếu dấu ] tương ứng.",
+        "invalid 3-D reference" => "Tham chiếu 3-D không hợp lệ.",
+        "array rows must have the same length" => "Các hàng của mảng hằng phải dài bằng nhau.",
+        "files larger than 2 GB aren't supported" => "Chưa mở được tệp lớn hơn 2 GB.",
+        "We can't open '{name}': the encrypted file is damaged ({detail_text})." => "Không mở được '{name}': tệp mã hóa bị hỏng.",
+        "'{name}' uses {scheme} encryption, which Nexus Sheet can't open yet. Remove the password in Excel and try again." => {
+            "'{name}' dùng kiểu mã hóa {scheme} mà Nexus Sheet chưa mở được. Hãy bỏ mật khẩu trong Excel rồi thử lại."
+        }
+        "'{name}' is a legacy binary file but not an Excel workbook (no workbook stream). Nexus Sheet can't open it." => {
+            "'{name}' là tệp nhị phân cũ nhưng không phải sổ làm việc Excel. Nexus Sheet không mở được tệp này."
+        }
+        "We can't open '{name}': {detail}" => "Không mở được '{name}': {detail}",
+        "We can't open '{name}': the file is damaged or isn't a workbook." => "Không mở được '{name}': tệp bị hỏng hoặc không phải sổ làm việc.",
+        "We can't import '{name}': {detail}" => "Không nhập được '{name}': {detail}",
+        "We can't import '{name}': the file is damaged or isn't a workbook." => "Không nhập được '{name}': tệp bị hỏng hoặc không phải sổ làm việc.",
+        "{name}: unknown file format. Save as .xlsx, .csv, .tsv, .json or .html." => {
+            "\"{name}\": Nexus Sheet không nhận ra loại tệp này. Hãy lưu thành .xlsx, .csv, .tsv, .json hoặc .html."
+        }
+        "{path}: only regular files can be opened" => "\"{path}\" không phải tệp thông thường nên không mở được.",
+        "Excel 97-2003 (.xls) is supported for import only. Save as .xlsx or another supported export format." => {
+            "Chỉ hỗ trợ nhập tệp Excel 97-2003 (.xls). Hãy lưu thành .xlsx hoặc một định dạng xuất được hỗ trợ khác."
+        }
+        "XLSB is supported for data import only. Save as .xlsx or another supported export format." => {
+            "Chỉ hỗ trợ nhập dữ liệu từ XLSB. Hãy lưu thành .xlsx hoặc một định dạng xuất được hỗ trợ khác."
+        }
+        "ODS is supported for data import only. Save as .xlsx or another supported export format." => {
+            "Chỉ hỗ trợ nhập dữ liệu từ ODS. Hãy lưu thành .xlsx hoặc một định dạng xuất được hỗ trợ khác."
+        }
+        "SYLK (.slk) is supported for import only. Save as .xlsx or another supported export format." => {
+            "Chỉ hỗ trợ nhập tệp SYLK (.slk). Hãy lưu thành .xlsx hoặc một định dạng xuất được hỗ trợ khác."
+        }
+        "Excel 5.0/95 workbooks (BIFF5) are not supported; save the file as .xlsx in Excel and try again." => {
+            "Chưa hỗ trợ sổ Excel 5.0/95 (BIFF5); hãy lưu tệp thành .xlsx trong Excel rồi thử lại."
+        }
+        "{count} additional import warnings." => "Và {count} cảnh báo khác khi nhập tệp.",
+        "Imported from an Excel 97-2003 (.xls) workbook: values, formulas, cell formatting, merged cells, column widths, row heights, defined names and data validation were read. Charts, pictures, comments and other features are not imported yet. Save as .xlsx; saving .xls is not supported." => {
+            "Đã nhập từ sổ Excel 97-2003 (.xls): đã đọc giá trị, công thức, định dạng ô, ô gộp, độ rộng cột, chiều cao hàng, tên đã đặt và xác thực dữ liệu. Biểu đồ, hình ảnh, nhận xét và một số tính năng khác chưa được nhập. Hãy lưu thành .xlsx; không hỗ trợ lưu .xls."
+        }
+        "XLSB import: formatting, charts, images, macros and other features are not imported; dates, currency and percentages may display as numbers. Save a new .xlsx file; XLSB saving is not supported." => {
+            "Nhập từ XLSB: chưa nhập định dạng, biểu đồ, hình ảnh, macro và một số tính năng khác; ngày, tiền tệ và phần trăm có thể hiện thành số. Hãy lưu thành tệp .xlsx mới; không hỗ trợ lưu XLSB."
+        }
+        "macros (VBA project) were kept but not executed" => "Đã giữ macro (dự án VBA) nhưng không chạy.",
+        "macros (VBA project) reference a missing part and were dropped" => "Macro (dự án VBA) tham chiếu tới một phần bị thiếu nên đã bị bỏ.",
+        "macros (VBA project) could not be read and were dropped: {detail_text}" => "Không đọc được macro (dự án VBA) nên đã bỏ.",
+        "Excel 2010 conditional format extension \"{kind}\" was partly skipped (only its solid fill is kept)" => {
+            "Phần mở rộng định dạng có điều kiện Excel 2010 \"{kind}\" chỉ được giữ một phần (chỉ giữ màu tô đặc)."
+        }
+        "Excel 2010 conditional format extension \"{kind}\" was skipped" => "Đã bỏ qua phần mở rộng định dạng có điều kiện Excel 2010 \"{kind}\".",
+        "conditional format type \"{kind}\" is not supported" => "Chưa hỗ trợ kiểu định dạng có điều kiện \"{kind}\".",
+        "an embedded object ({kind}) was skipped ({part}, object {n})" => "Đã bỏ qua một đối tượng nhúng ({kind}) ({part}, đối tượng {n}).",
+        "grouped shapes are not supported and were skipped ({part}, object {n})" => "Chưa hỗ trợ nhóm hình, đã bỏ qua ({part}, đối tượng {n}).",
+        "a histogram, waterfall, treemap… chart without its chart part was skipped ({part}, object {n})" => {
+            "Đã bỏ qua một biểu đồ histogram, thác nước, treemap… thiếu phần dữ liệu biểu đồ ({part}, đối tượng {n})."
+        }
+        "chart {target} has no supported plot and was skipped" => "Biểu đồ {target} không có kiểu vẽ được hỗ trợ nên đã bỏ qua.",
+        "a linked (not embedded) picture was skipped" => "Đã bỏ qua một hình ảnh liên kết (không nhúng).",
+        "date filters in AutoFilters are not supported" => "Chưa hỗ trợ lọc theo ngày trong bộ lọc tự động.",
+        "calculated PivotTable fields are not supported" => "Chưa hỗ trợ trường tính toán trong bảng tổng hợp.",
+        "the workbook has no worksheets; added an empty sheet" => "Sổ làm việc không có trang tính nào; đã thêm một trang tính trống.",
+        "column {col}: every date is ambiguous, so it was read month first ({example})" => {
+            "Cột {col}: mọi ngày đều đọc được theo hai cách nên đã đọc theo kiểu tháng trước ({example}). Hãy kiểm tra lại."
+        }
+        "column {col}: it holds both day-first and month-first dates ({day} and {month}), so its dates stay text" => {
+            "Cột {col} có cả ngày viết kiểu ngày trước và tháng trước ({day} và {month}) nên được giữ dạng văn bản."
+        }
+        "Some cell formatting records were shorter than expected; the formatting present was kept." => {
+            "Một số bản ghi định dạng ô ngắn hơn dự kiến; đã giữ phần định dạng đọc được."
+        }
+        "Some number formats were shorter than their declared length; the characters present were kept." => {
+            "Một số định dạng số ngắn hơn độ dài khai báo; đã giữ các ký tự đọc được."
+        }
+        "Chart sheets in .xls files are not imported yet and were skipped." => "Chưa nhập trang biểu đồ trong tệp .xls; đã bỏ qua.",
+        "Excel 4.0 macro sheets were skipped." => "Đã bỏ qua trang macro Excel 4.0.",
+        "VBA modules and other non-worksheet sheets were skipped." => "Đã bỏ qua mô-đun VBA và các trang không phải trang tính.",
+        "Dialog sheets and unreadable sheets were skipped." => "Đã bỏ qua trang hộp thoại và các trang không đọc được.",
+        "Some cells refer to missing shared strings and were left empty." => "Một số ô tham chiếu tới chuỗi dùng chung bị thiếu nên được để trống.",
+        "What-if data tables are not supported; their values were kept." => "Chưa hỗ trợ bảng dữ liệu phân tích giả định; đã giữ giá trị của chúng.",
+        "Some comments or drawing objects in .xls files could not be read and were skipped." => {
+            "Không đọc được một số nhận xét hoặc đối tượng vẽ trong tệp .xls; đã bỏ qua."
+        }
+        "Charts in .xls files are not imported yet." => "Chưa nhập biểu đồ trong tệp .xls.",
+        "Some pictures in .xls files were skipped." => "Đã bỏ qua một số hình ảnh trong tệp .xls.",
+        "Some conditional formatting in .xls files was not imported." => "Chưa nhập một số định dạng có điều kiện trong tệp .xls.",
+        "Some data validation rules in .xls files could not be read and were skipped." => {
+            "Không đọc được một số quy tắc xác thực dữ liệu trong tệp .xls; đã bỏ qua."
+        }
+        "Hyperlinks in .xls files are not imported yet." => "Chưa nhập siêu liên kết trong tệp .xls.",
+        "PivotTables in .xls files are not imported yet; their values were kept." => {
+            "Chưa nhập bảng tổng hợp trong tệp .xls; đã giữ giá trị của chúng."
+        }
+        "Macro names were skipped." => "Đã bỏ qua tên macro.",
+        "Some formulas use syntax Nexus Sheet can't parse yet; their saved results were kept as values." => {
+            "Một số công thức dùng cú pháp Nexus Sheet chưa đọc được; đã giữ kết quả đã lưu dưới dạng giá trị."
+        }
+        "Printer" => "Máy in",
+        "Select a printer" => "Chọn máy in",
+        "Refresh printers" => "Làm mới máy in",
+        "Copies" => "Số bản",
+        "Two-sided printing" => "In hai mặt",
+        "Printer default" => "Mặc định của máy in",
+        "One-sided" => "In một mặt",
+        "Two-sided: long edge" => "Hai mặt: cạnh dài",
+        "Two-sided: short edge" => "Hai mặt: cạnh ngắn",
+        "Grayscale" => "Thang xám",
+        "Finding printers…" => "Đang tìm máy in…",
+        "No printers found. Configure a system printer or export a PDF." => "Không tìm thấy máy in. Hãy thiết lập máy in hệ thống hoặc xuất PDF.",
+        "Printer discovery failed." => "Không tìm được máy in.",
+        "Submitting print job…" => "Đang gửi lệnh in…",
+        "Print job submitted." => "Đã gửi lệnh in.",
+        "Print job submitted: {receipt}" => "Đã gửi lệnh in: {receipt}",
+        "Print failed: {error}" => "Không in được: {error}",
+        "Print failed: the printing worker stopped." => "In thất bại: tiến trình in đã dừng.",
+        "Select an available printer in File > Print before submitting." => "Hãy chọn một máy in trong Tệp › In trước khi in.",
+        "Printing is unavailable here; export a PDF instead." => "Không in được ở đây; hãy xuất PDF.",
+        "A print job is already being submitted." => "Đang gửi một lệnh in khác.",
+        "The print command did not produce a PDF." => "Lệnh in không tạo được tệp PDF.",
+        "Couldn't decode the generated PDF." => "Không đọc được tệp PDF vừa tạo.",
+        "Theme Colors" => "Màu chủ đề",
+        "Standard Colors" => "Màu chuẩn",
+        "Recent Colors" => "Màu gần đây",
+        "More Colors…" => "Màu khác…",
+        "Nexus Sheet needs your confirmation to go on." => "Nexus Sheet cần bạn xác nhận để tiếp tục.",
+        "Macro '{name}' would write over cells that hold data ({cells}). Overwrite them, or move the data out of the way?" => {
+            "Macro '{name}' sẽ ghi đè lên các ô đang có dữ liệu ({cells}). Ghi đè, hay đẩy dữ liệu sang chỗ khác?"
+        }
         _ => return None,
     })
 }

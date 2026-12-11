@@ -407,3 +407,110 @@ fn cell_editor_covers_whole_neighbour_columns() {
     let edge = (1..6).map(|c| geo.x(sh, c)).min_by(|a, b| (a - editor.right()).abs().total_cmp(&(b - editor.right()).abs())).unwrap();
     assert!((editor.right() + 2.0 - edge).abs() <= 1.5, "editor ends at {} not on a column edge ({edge})", editor.right());
 }
+
+// ---------------------------------------------------------------- error popups (NexusOffice)
+
+/// A Vietnamese window on a blank workbook: nothing to undo yet.
+fn blank() -> H {
+    let mut session = Session::new();
+    session.new_workbook();
+    let mut app = SheetApp::new(session, Default::default());
+    app.ui.language = Language::Vi;
+    let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1400.0, 900.0)).with_max_steps(16).build_ui_state(
+        |ui, app: &mut SheetApp| {
+            let ctx = ui.ctx().clone();
+            app.logic(&ctx);
+            app.ui(ui);
+        },
+        app,
+    );
+    h.run_steps(4);
+    h
+}
+
+/// Letters Vietnamese has and English doesn't.
+fn has_vietnamese(text: &str) -> bool {
+    text.chars().any(|c| "ăâđêôơưĂÂĐÊÔƠƯ".contains(c) || ('\u{1EA0}'..='\u{1EF9}').contains(&c))
+}
+
+/// The message box's and the toast's text as the app keeps it (the engine's English), with what
+/// the window shows for it.
+fn shown(h: &H) -> Vec<(String, String)> {
+    let app = h.state();
+    let lang = app.ui.language;
+    let tr = |m: &String| (m.clone(), gridcraft_ui_egui::nexus_errors::tr_error(lang, m));
+    app.message.iter().map(|(_, m)| tr(m)).chain(app.toast.iter().map(|(m, _)| tr(m))).collect()
+}
+
+/// Something is said, and all of it in Vietnamese: not the English it came from, no code names.
+fn said_in_vietnamese(h: &mut H, what: &str) {
+    let said = shown(h);
+    assert!(!said.is_empty(), "{what}: nothing was said");
+    for (english, text) in &said {
+        assert_ne!(english, text, "{what}: shown as the engine wrote it");
+        assert!(has_vietnamese(text) && !text.contains('`'), "{what}: {english:?} => {text:?}");
+    }
+    // The message box really draws it.
+    if h.state().message.is_some() {
+        h.run_steps(2);
+        let (english, text) = &said[0];
+        assert!(h.query_by_label(text).is_some(), "{what}: {text:?} is not on screen");
+        assert!(h.query_by_label(english).is_none(), "{what}: the English is on screen");
+    }
+}
+
+fn clear_said(h: &mut H) {
+    let app = h.state_mut();
+    app.message = None;
+    app.toast = None;
+}
+
+#[test]
+fn undo_and_redo_with_nothing_to_take_back_say_nothing() {
+    let mut h = blank();
+    for (key, m) in [
+        (egui::Key::Z, egui::Modifiers::COMMAND),
+        (egui::Key::Y, egui::Modifiers::COMMAND),
+        (egui::Key::Z, egui::Modifiers::COMMAND | egui::Modifiers::SHIFT),
+    ] {
+        gridcraft_ui_egui::ribbon::shortcut(h.state_mut(), key, m);
+        assert!(shown(&h).is_empty(), "{key:?} {m:?}: {:?}", shown(&h));
+    }
+    // With a step, Ctrl+Z still undoes it.
+    h.state_mut().run("cell.set", json!({"cell": "A1", "input": "1"})).unwrap();
+    gridcraft_ui_egui::ribbon::shortcut(h.state_mut(), egui::Key::Z, egui::Modifiers::COMMAND);
+    let a1 = h.state().session.active().unwrap().wb.active().unwrap().value(gridcraft_engine::core::CellRef::parse("A1").unwrap());
+    assert_eq!(a1, gridcraft_engine::core::Value::Empty, "undone");
+}
+
+#[test]
+fn everyday_errors_are_said_in_vietnamese() {
+    let mut h = blank();
+
+    // A formula written with the English argument separator.
+    h.state_mut().begin_edit(Some("=SUM(A1,B1)".into()), false);
+    assert!(!h.state_mut().commit_edit(0, 0, false, false), "refused");
+    said_in_vietnamese(&mut h, "=SUM(A1,B1)");
+    h.state_mut().editor = None;
+    clear_said(&mut h);
+
+    // Find with no match.
+    h.state_mut().run_or_alert("edit.find", json!({"what": "không có ở đâu"}));
+    said_in_vietnamese(&mut h, "find");
+    clear_said(&mut h);
+
+    // A sheet name with a slash.
+    h.state_mut().run_or_alert("sheet.rename", json!({"sheet": 0, "name": "a/b"}));
+    said_in_vietnamese(&mut h, "rename to a/b");
+    clear_said(&mut h);
+
+    // Paste Values with nothing copied in Nexus Sheet.
+    h.state_mut().run_or_alert("edit.pasteSpecial", json!({"what": "values"}));
+    said_in_vietnamese(&mut h, "paste values");
+    clear_said(&mut h);
+
+    // Typing on a protected sheet.
+    h.state_mut().run("review.protectSheet", json!({})).unwrap();
+    h.state_mut().begin_edit(Some("1".into()), false);
+    said_in_vietnamese(&mut h, "protected sheet");
+}

@@ -48,6 +48,7 @@ pub mod keytips;
 pub mod macro_editor;
 pub mod macro_ui;
 pub mod nexus;
+pub mod nexus_errors;
 pub mod nexus_function_help;
 pub mod nexus_i18n;
 pub mod nexus_object_menu;

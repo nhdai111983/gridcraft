@@ -87,6 +87,15 @@ pub fn shortcut(app: &mut SheetApp, key: Key, m: Modifiers) {
         Key::Backtick => Some(("formulas.showFormulas", json!({}))),
         _ => None,
     };
+    // NexusOffice: Undo and Redo with no step left do nothing, as the Quick Access buttons do,
+    // instead of saying that the command is unavailable.
+    let no_step = |app: &SheetApp, redo: bool| app.session.active().is_some_and(|d| if redo { d.redo.is_empty() } else { d.undo.is_empty() });
+    if let Some((id, _)) = &id
+        && matches!(*id, "edit.undo" | "edit.redo")
+        && no_step(app, *id == "edit.redo")
+    {
+        return;
+    }
     if let Some((id, p)) = id {
         app.run_or_alert(id, p);
         app.grid.ensure_visible = true;
