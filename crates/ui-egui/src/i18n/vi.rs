@@ -1215,6 +1215,9 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Too many cells to paste as links at once." => "Quá nhiều ô để dán dưới dạng liên kết cùng lúc.",
         "Too many separate validation areas to paste at once." => "Quá nhiều vùng xác thực dữ liệu riêng lẻ để dán cùng lúc.",
         "Select data for the chart first." => "Hãy chọn dữ liệu cho biểu đồ trước.",
+        "A table can't overlap another table." => {
+            "Bảng mới không được chồng lên bảng đã có. Hãy chọn vùng nằm ngoài các bảng hiện có, hoặc dùng Chuyển thành vùng cho bảng cũ trước."
+        }
         "The reference isn't valid. Select a cell in a range with labeled columns, or pass `source`." => {
             "Tham chiếu không hợp lệ. Hãy chọn một ô trong vùng dữ liệu có hàng tiêu đề."
         }
