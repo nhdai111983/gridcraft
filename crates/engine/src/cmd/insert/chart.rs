@@ -94,10 +94,24 @@ pub fn series_from_range(sh: &Sheet, r: RangeRef, by_rows: bool) -> Vec<Series> 
     let data = RangeRef::new(CellRef::new(r.start.row + header_row as u32, r.start.col + label_col as u32), r.end);
     let mut out = Vec::new();
     if !by_rows {
-        for c in data.start.col..=data.end.col {
+        // NexusOffice: a column of only text (a name, a unit) has nothing to plot, so it isn't a
+        // series while other columns have values; without a label column, the first text column
+        // labels the categories. A block of only text keeps every column, as before.
+        let column = |c: u32| (data.start.row..=data.end.row).map(move |row| CellRef::new(row, c));
+        let has_value = |c: u32| column(c).any(|cell| !is_text(cell));
+        let has_text = |c: u32| column(c).any(|cell| sh.value(cell).is_text());
+        let all: Vec<u32> = (data.start.col..=data.end.col).collect();
+        let plotted: Vec<u32> = all.iter().copied().filter(|c| has_value(*c)).collect();
+        let (columns, label) = if plotted.is_empty() {
+            (all, label_col.then_some(r.start.col))
+        } else {
+            let first_text = all.iter().copied().find(|c| !has_value(*c) && has_text(*c));
+            (plotted, if label_col { Some(r.start.col) } else { first_text })
+        };
+        for c in columns {
             out.push(Series {
                 name: header_row.then(|| abs1(CellRef::new(r.start.row, c))),
-                categories: label_col.then(|| abs(RangeRef::new(CellRef::new(data.start.row, r.start.col), CellRef::new(data.end.row, r.start.col)))),
+                categories: label.map(|l| abs(RangeRef::new(CellRef::new(data.start.row, l), CellRef::new(data.end.row, l)))),
                 values: abs(RangeRef::new(CellRef::new(data.start.row, c), CellRef::new(data.end.row, c))),
                 bubble_sizes: None,
                 color: None,
@@ -263,7 +277,7 @@ pub fn build_chart(s: &Session, p: &Json) -> Result<(usize, Chart)> {
         if series.len() == 1 {
             series[0].name.as_ref().map(|n| gridcraft_calc::evaluate(&d.wb, sheet, at, n).display())
         } else {
-            Some("Chart Title".into())
+            Some(str_param(p, "defaultTitle").unwrap_or("Chart Title").into())
         }
     });
     let chart = Chart {

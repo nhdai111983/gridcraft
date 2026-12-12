@@ -307,6 +307,14 @@ mod tests {
     }
 
     #[test]
+    fn overlapping_tables_say_what_went_wrong() {
+        // Not the catch-all text: the person learns the new table overlaps an existing one.
+        let generic = tr_error(VI, "Something new the catalogue has never seen.");
+        let shown = tr_error(VI, "A table can't overlap another table.");
+        assert!(has_vietnamese(&shown) && shown != generic, "{shown}");
+    }
+
+    #[test]
     fn values_survive_translation() {
         let shown = tr_error(VI, "We couldn't find what you were looking for: doanh thu");
         assert!(shown.contains("doanh thu"), "{shown}");

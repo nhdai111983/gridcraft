@@ -66,6 +66,8 @@ impl SheetApp {
         {
             return r;
         }
+        // NexusOffice: a chart's placeholder title is in the interface language.
+        let params = self.with_chart_default_title(id, params);
         let before = self.session.active_window();
         let zoom_from = matches!(id, "view.zoom" | "view.zoom100" | "view.zoomToSelection").then(|| crate::grid::Trace::key(self));
         let r = self.session.run(id, params);
@@ -125,6 +127,20 @@ impl SheetApp {
             }
         }
         r
+    }
+
+    /// `params` with the placeholder title a new chart title shows, in the interface language, for
+    /// the commands that add one; other commands' params as they are.
+    pub(crate) fn with_chart_default_title(&self, id: &str, mut params: Json) -> Json {
+        let adds_title =
+            id == "insert.chart" || (id == "chart.addElement" && params.get("element").and_then(Json::as_str).is_none_or(|e| e == "title"));
+        if adds_title
+            && let Some(map) = params.as_object_mut()
+            && !map.contains_key("defaultTitle")
+        {
+            map.insert("defaultTitle".into(), Json::from(self.ui.language.tr("Chart Title")));
+        }
+        params
     }
 
     pub fn run_or_alert(&mut self, id: &str, params: Json) {
