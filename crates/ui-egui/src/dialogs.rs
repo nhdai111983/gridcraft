@@ -409,7 +409,11 @@ impl Dialog {
                 Number { key: "footer", label: "Footer (in):" },
             ]
         };
-        fields.push(Choice { key: "orientation", label: "Orientation", options: vec![("portrait", "Portrait"), ("landscape", "Landscape")] });
+        fields.push(Choice {
+            key: "orientation",
+            label: "Page Layout|Orientation",
+            options: vec![("portrait", "Portrait"), ("landscape", "Landscape")],
+        });
         fields.push(Choice {
             key: "pageOrder",
             label: "Page order",

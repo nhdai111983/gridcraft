@@ -172,6 +172,16 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Wide" => "Rộng",
         "Normal" => "Thường",
         "Portrait" => "Dọc",
+        "Top row" => "Hàng trên cùng",
+        "Left column" => "Cột bên trái",
+        "Bottom row" => "Hàng dưới cùng",
+        "Right column" => "Cột bên phải",
+        "There's a problem with this formula: “{formula}”. At character {position}, use “{separator}” between function arguments." => {
+            "Công thức “{formula}” có lỗi. Ở ký tự thứ {position}, dùng “{separator}” để ngăn cách các đối số của hàm."
+        }
+        "There's a problem with this formula: “{formula}”. Check the formula near character {position}." => {
+            "Công thức “{formula}” có lỗi. Kiểm tra công thức quanh ký tự thứ {position}."
+        }
         "Landscape" => "Ngang",
         "Custom Margins…" => "Lề tùy chỉnh…",
         "Insert\nFunction" => "Chèn\nhàm",
