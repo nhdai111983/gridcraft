@@ -172,6 +172,16 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Wide" => "Rộng",
         "Normal" => "Thường",
         "Portrait" => "Dọc",
+        "Top row" => "Hàng trên cùng",
+        "Left column" => "Cột bên trái",
+        "Bottom row" => "Hàng dưới cùng",
+        "Right column" => "Cột bên phải",
+        "There's a problem with this formula: “{formula}”. At character {position}, use “{separator}” between function arguments." => {
+            "Công thức “{formula}” có lỗi. Ở ký tự thứ {position}, dùng “{separator}” để ngăn cách các đối số của hàm."
+        }
+        "There's a problem with this formula: “{formula}”. Check the formula near character {position}." => {
+            "Công thức “{formula}” có lỗi. Kiểm tra công thức quanh ký tự thứ {position}."
+        }
         "Landscape" => "Ngang",
         "Custom Margins…" => "Lề tùy chỉnh…",
         "Insert\nFunction" => "Chèn\nhàm",
@@ -381,6 +391,7 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Maximize" => "Phóng to",
         "Restore Down" => "Khôi phục",
         "Close" => "Đóng",
+        "Exit" => "Thoát",
         "Options" => "Tùy chọn",
         "Blank workbook" => "Sổ làm việc trống",
         "Recent" => "Gần đây",
@@ -500,6 +511,8 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Formula Builder" => "Trình dựng công thức",
         "Find and Replace" => "Tìm và thay thế",
         "Go To" => "Đi tới",
+        "Visible sheets" => "Các trang tính đang hiện",
+        "Named ranges and recent references" => "Tên vùng và tham chiếu gần đây",
         "Insert Calculated Field" => "Chèn trường tính toán",
         "Go To Special" => "Đi tới đặc biệt",
         "Name Manager" => "Quản lý tên",

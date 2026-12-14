@@ -264,17 +264,28 @@ fn range_source_xml(sheet: &str, r: RangeRef) -> String {
     format!("<worksheetSource ref=\"{}\" sheet=\"{}\"/>", r.a1(), esc_attr(&name))
 }
 
-/// The field among those `keep` accepts that a PivotTable names `name`: the one whose name the
-/// engine reads it as (equal but for ASCII case, like `pivot::Source::col`), else one equal by
-/// [`same`] (the name typed in another case or encoding).
-fn find_field(fields: &[CField], name: &str, keep: impl Fn(&CField) -> bool) -> Option<usize> {
-    fields.iter().position(|f| keep(f) && f.name.eq_ignore_ascii_case(name)).or_else(|| fields.iter().position(|f| keep(f) && same(&f.name, name)))
+/// The database field named `name`: the one whose name the engine reads it as (equal but for
+/// ASCII case, like `pivot::Source::col`; NexusOffice), else one equal by [`same`] (the name typed
+/// in another case or encoding); a name that differs only in its outer spaces (a pivot read from
+/// a file that trimmed its fields) matches when exactly one field does.
+fn find_db_field(fields: &[CField], name: &str) -> Option<usize> {
+    let db = |f: &CField| f.col.is_some();
+    fields
+        .iter()
+        .position(|f| db(f) && f.name.eq_ignore_ascii_case(name))
+        .or_else(|| fields.iter().position(|f| db(f) && same(&f.name, name)))
+        .or_else(|| {
+            let mut trimmed = fields.iter().enumerate().filter(|(_, f)| f.col.is_some() && same(f.name.trim(), name.trim()));
+            let i = trimmed.next().map(|(i, _)| i)?;
+            trimmed.next().is_none().then_some(i)
+        })
 }
 
 fn header_text(v: &Value) -> String {
     match v {
         Value::Empty => String::new(),
-        v => label(v).trim().to_string(),
+        // Excel names the cache field by the header as it is, spaces included.
+        v => Some(label(v)).filter(|t| !t.trim().is_empty()).unwrap_or_default(),
     }
 }
 
@@ -284,7 +295,7 @@ fn cache_fields(sh: &gridcraft_model::Sheet, r: RangeRef) -> Vec<CField> {
     // names are the engine's (`pivot::read_source`): a header repeated but for ASCII case gets a
     // suffix, while headers equal only under `same` (NFC `Tên`, NFD `Tên`; `Ă`, `ă`) stay apart
     // as the engine keeps them, so a PivotTable over either column saves and reopens on it
-    // ([`find_field`] tries that exact name before `same`).
+    // ([`find_db_field`] tries that exact name before `same`).
     let mut taken = std::collections::HashSet::new();
     let mut next_suffix: HashMap<String, usize> = HashMap::new();
     for (k, c) in (r.start.col..=r.end.col).enumerate() {
@@ -315,7 +326,7 @@ fn cache_fields(sh: &gridcraft_model::Sheet, r: RangeRef) -> Vec<CField> {
 }
 
 fn group_cache_fields(fields: &mut Vec<CField>, axis: &[&PivotField], date_system: DateSystem) {
-    let find = |fields: &[CField], name: &str| find_field(fields, name, |f| f.col.is_some());
+    let find = find_db_field;
     let groupable = |f: &CField| {
         let s = &f.stats;
         s.number
@@ -394,7 +405,7 @@ fn build_cache(wb: &Workbook, pt: &PivotTable, pivot_sheet: usize) -> Option<Cac
     }
     let sh = wb.sheet(si)?;
     let mut fields = cache_fields(sh, r);
-    let find = |fields: &[CField], name: &str| find_field(fields, name, |f| f.col.is_some());
+    let find = find_db_field;
 
     // Records (rows that aren't entirely blank), read once.
     let mut rows: Vec<u32> = Vec::new();
@@ -670,7 +681,7 @@ struct PivotTableLayout<'a> {
 }
 
 fn table_xml(pt: &PivotTable, idx: usize, cache_id: u32, c: &Cache, fmt_id: &dyn Fn(&str) -> Option<u32>) -> String {
-    let find_db = |name: &str| find_field(&c.fields, name, |f| f.col.is_some());
+    let find_db = |name: &str| find_db_field(&c.fields, name);
     let row_fields: Vec<usize> = c.axis_map.iter().take(pt.rows.len()).filter_map(|x| *x).collect();
     let column_fields: Vec<usize> = c.axis_map.iter().skip(pt.rows.len()).filter_map(|x| *x).collect();
     // Filters: on an axis field → hidden items there; otherwise a page field.

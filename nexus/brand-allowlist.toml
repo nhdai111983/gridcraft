@@ -267,3 +267,9 @@ reason = "URL bản phát hành giả trong module #[cfg(test)] (đồng bộ 10
 path = "crates/mcp/src/tools.rs"
 pattern = '\.replace\("Documents/ArtCraft/Agents", "Documents"\)'
 reason = "Chính chỗ bỏ tên upstream khỏi mô tả công cụ agent_folders của craft-libs (test nexus_brand khẳng định mô tả công cụ không còn ArtCraft)"
+
+# Đồng bộ upstream 14/12/2026
+[[allow]]
+path = "packaging/macos/package.sh"
+pattern = 'skipped gridcraft-cli --version'
+reason = "Dòng log lúc đóng gói: gridcraft-cli là tên tệp cargo build ra, trước khi đổi tên khi đóng gói"

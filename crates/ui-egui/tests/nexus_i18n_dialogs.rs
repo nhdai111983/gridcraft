@@ -92,6 +92,7 @@ const KEEP: &[&str] = &[
     "html",
     "Tab",
     "Trang",
+    "Ngang",
     "tinh",
     "Excel",
     "Fisher",
