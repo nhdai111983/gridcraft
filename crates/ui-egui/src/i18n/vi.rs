@@ -309,6 +309,20 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Review" => "Xem lại",
         "View" => "Xem",
         "Automate" => "Tự động hóa",
+        // QC bấm khắp nơi 14/12 (NexusOffices #201).
+        "Show matching rows in place" => "Hiện các hàng khớp ngay tại chỗ",
+        "Copy matching rows elsewhere" => "Chép các hàng khớp sang chỗ khác",
+        "Summary columns to right of detail" => "Cột tổng ở bên phải chi tiết",
+        "Display options for this workbook" => "Tùy chọn hiển thị cho sổ làm việc này",
+        "Check shows on the grid what the macro reads and writes. Click a step's gutter to set a breakpoint." => {
+            "Kiểm tra cho thấy trên lưới những ô macro đọc và ghi. Bấm vào lề của một bước để đặt điểm dừng."
+        }
+        "No steps yet. Add Step picks a command, or record one with Automate › Record Macro." => {
+            "Chưa có bước nào. Thêm bước để chọn một lệnh, hoặc ghi lại bằng Tự động hóa › Ghi Macro."
+        }
+        "Select a step to see its settings." => "Chọn một bước để xem thiết lập của bước đó.",
+        "No macros in this workbook" => "Sổ làm việc này chưa có macro",
+        "Cells with data" => "Ô có dữ liệu",
         "Table Design" => "Thiết kế bảng",
         "Chart Design" => "Thiết kế biểu đồ",
         "Ready" => "Sẵn sàng",
