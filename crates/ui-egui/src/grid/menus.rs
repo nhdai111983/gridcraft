@@ -507,6 +507,7 @@ pub(super) fn header_menu(app: &mut SheetApp, ui: &mut egui::Ui, was_open: bool)
                     ("Cut", "edit.cut"),
                     ("Copy", "edit.copy"),
                     ("Paste", "edit.paste"),
+                    ("Paste Special…", "ui:pasteSpecial"),
                     ("-", ""),
                     ("Header Menu|Insert", "home.insertRows"),
                     ("Delete", "home.deleteRows"),
@@ -524,6 +525,7 @@ pub(super) fn header_menu(app: &mut SheetApp, ui: &mut egui::Ui, was_open: bool)
                     ("Cut", "edit.cut"),
                     ("Copy", "edit.copy"),
                     ("Paste", "edit.paste"),
+                    ("Paste Special…", "ui:pasteSpecial"),
                     ("-", ""),
                     ("Header Menu|Insert", "home.insertColumns"),
                     ("Delete", "home.deleteColumns"),
@@ -539,7 +541,7 @@ pub(super) fn header_menu(app: &mut SheetApp, ui: &mut egui::Ui, was_open: bool)
                 ]
             };
             if let Some(item) = insert_copied {
-                items.insert(5, item);
+                items.insert(6, item);
             }
             let lang = crate::i18n::current(ui.ctx());
             for (label, id) in items {
@@ -550,6 +552,7 @@ pub(super) fn header_menu(app: &mut SheetApp, ui: &mut egui::Ui, was_open: bool)
                 if ui.add(egui::Button::new(lang.tr(label)).frame_when_inactive(false).min_size(vec2(180.0, 20.0))).clicked() {
                     close = true;
                     match id {
+                        "ui:pasteSpecial" => app.open_dialog("pasteSpecial", json!({})),
                         "ui:insertPaste" => app.open_dialog("insertPaste", json!({})),
                         "ui:rowHeight" => app.open_dialog("rowHeight", json!({})),
                         "ui:formatCells" => app.open_dialog("formatCells", json!({})),
