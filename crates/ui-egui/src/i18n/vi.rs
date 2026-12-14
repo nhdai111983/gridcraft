@@ -511,6 +511,8 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Formula Builder" => "Trình dựng công thức",
         "Find and Replace" => "Tìm và thay thế",
         "Go To" => "Đi tới",
+        "Visible sheets" => "Các trang tính đang hiện",
+        "Named ranges and recent references" => "Tên vùng và tham chiếu gần đây",
         "Insert Calculated Field" => "Chèn trường tính toán",
         "Go To Special" => "Đi tới đặc biệt",
         "Name Manager" => "Quản lý tên",
