@@ -114,6 +114,15 @@ pub fn content_h(ui: &Ui) -> f32 {
 
 /// Large ribbon button: 32px icon over a one- or two-line label (in the NexusOffice WPS strip, a
 /// 20 px icon over the label on one line).
+/// Names `r` a toggle button that is `on` or off, for buttons that turn something on (Filter,
+/// Merge & Center, Sheet Right-to-Left): a screen reader hears the state, not only the look
+/// (NexusOffices#223). `label` is the English key, as the button's.
+pub fn mark_toggle(ui: &Ui, r: &Response, label: &str, on: bool) {
+    let name = tr(ui, label).split('\n').map(str::trim).collect::<Vec<_>>().join(" ");
+    let enabled = ui.is_enabled();
+    r.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, enabled, on, &name));
+}
+
 pub fn big_button(ui: &mut Ui, icon: Icon, label: &str, tip: &str, dropdown: bool) -> Response {
     let t = Tokens::get(ui.ctx());
     let label = tr(ui, label);
