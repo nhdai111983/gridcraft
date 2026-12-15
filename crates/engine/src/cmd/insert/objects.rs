@@ -196,7 +196,8 @@ pub(super) fn insert_signature_line(s: &mut Session, p: &Json) -> Result<Json> {
         }
     }
     let height = 18.0 * lines.len() as f64 + 12.0;
-    let mut params = json!({"kind": "textBox", "width": 240.0, "height": height, "text": lines.join("\n"), "noLine": true});
+    // No fill: the line goes over the cells where it is put, and must not hide them.
+    let mut params = json!({"kind": "textBox", "width": 240.0, "height": height, "text": lines.join("\n"), "noLine": true, "fill": "none"});
     if let Some(at) = p.get("at") {
         params["at"] = at.clone();
     }

@@ -7693,6 +7693,8 @@ fn a_signature_line_names_its_signer_and_undoes_in_one_step() {
     let at_rule = sh.text.find('✕').unwrap();
     assert!(sh.text.find("Nguyễn Văn A").is_some_and(|i| i > at_rule) && sh.text.find("Giám đốc").is_some_and(|i| i > at_rule), "{:?}", sh.text);
     assert!(sh.format.no_line);
+    // Put over cells that hold data, it must not hide them (it covered a table in hands-on QC).
+    assert!(sh.fill.resolve(&s.doc().unwrap().wb.theme).is_none(), "no fill: {:?}", sh.fill);
     s.execute("edit.undo", json!({})).unwrap();
     assert_eq!(s.doc().unwrap().wb.active().unwrap().shapes.len(), before);
     assert!(s.execute("insert.signatureLine", json!({"signer": 5})).is_err());
