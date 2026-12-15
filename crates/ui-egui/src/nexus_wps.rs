@@ -796,6 +796,22 @@ mod tests {
         assert_eq!(filter(&h), Some(Some(egui::accesskit::Toggled::True)));
     }
 
+    /// NexusOffices#223: sorting changes cells away from the focused button, so the result is
+    /// said in the status bar through a polite live region, in the interface language.
+    #[test]
+    fn sorting_says_its_result_in_a_live_region() {
+        use egui_kittest::kittest::NodeT;
+        let mut h = harness((1600.0, 900.0), crate::i18n::Language::Vi, session(None), |a| {
+            a.run("range.setValues", serde_json::json!({"range": "A1", "values": [["Region", "Qty"], ["West", 5], ["East", 2]]})).unwrap();
+            a.ui.ribbon_tab = "Data".into();
+        });
+        assert!(h.query_by_label("Đã sắp xếp A đến Z").is_none(), "nothing is said before");
+        h.state_mut().run("data.sortAscending", serde_json::json!({})).unwrap();
+        h.run_steps(4);
+        let said = h.get_by_label("Đã sắp xếp A đến Z").accesskit_node().live();
+        assert_eq!(said, egui::accesskit::Live::Polite);
+    }
+
     /// The Quick Access Toolbar keeps working in the top row: Undo and Redo, and Save writes the
     /// workbook; the save state then says so, and its menu holds AutoSave.
     #[test]
