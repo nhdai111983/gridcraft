@@ -1,5 +1,8 @@
-//! Spelling: checks text cells against the system word list (`/usr/share/dict/words` on macOS
-//! and Linux; nothing is bundled) plus a user dictionary kept in the engine preferences.
+//! Spelling: checks text cells with the Craft Apps' proofing (`craft-proof`, whose English
+//! dictionary is embedded, so every system has one) plus a user dictionary kept in the engine
+//! preferences. A cell written in Vietnamese is left unmarked, as Nexus Docs leaves it: there is
+//! no Vietnamese dictionary yet. The thesaurus still reads the system word list
+//! (`/usr/share/dict/words` on macOS and Linux).
 
 use std::collections::HashSet;
 use std::sync::OnceLock;
@@ -42,9 +45,12 @@ fn dictionary() -> &'static HashSet<String> {
 }
 
 fn known(s: &Session, w: &str) -> bool {
+    if s.prefs.user_dictionary.iter().any(|u| u.eq_ignore_ascii_case(w)) || craft_proof::is_correct(w) {
+        return true;
+    }
     let l = w.to_lowercase();
     let dict = dictionary();
-    if dict.contains(&l) || s.prefs.user_dictionary.iter().any(|u| u.eq_ignore_ascii_case(w)) {
+    if dict.contains(&l) {
         return true;
     }
     // Simple inflections the list doesn't spell out.
@@ -103,9 +109,12 @@ fn edits1(w: &str) -> Vec<String> {
 fn suggestions(w: &str) -> Vec<String> {
     let dict = dictionary();
     let l = w.to_lowercase();
-    let mut out: Vec<String> = edits1(&l).into_iter().filter(|c| dict.contains(c)).collect();
-    out.sort();
-    out.dedup();
+    // The proofing dictionary's suggestions first (best first), then the system list's.
+    let mut out: Vec<String> = craft_proof::suggest(w, 6).into_iter().map(|x| x.to_lowercase()).collect();
+    let mut more: Vec<String> = edits1(&l).into_iter().filter(|c| dict.contains(c) && !out.contains(c)).collect();
+    more.sort();
+    more.dedup();
+    out.extend(more);
     out.truncate(6);
     // Keep the original capitalisation.
     let cap = w.chars().next().is_some_and(char::is_uppercase);
@@ -122,9 +131,6 @@ fn suggestions(w: &str) -> Vec<String> {
 }
 
 fn spelling(s: &mut Session, p: &Json) -> Result<Json> {
-    if dictionary().is_empty() {
-        return Err(EngineError::Other("No dictionary is available on this system (Nexus Sheet uses the system word list).".into()));
-    }
     let si = target_sheet(s, p)?;
     let d = s.doc()?;
     let sh = d.wb.sheet(si).ok_or(EngineError::NoDocument)?;
@@ -138,6 +144,10 @@ fn spelling(s: &mut Session, p: &Json) -> Result<Json> {
             continue;
         }
         let Value::Text(t) = &cell.value else { continue };
+        // Vietnamese has no dictionary yet: a cell written in it gets no marks (`Doanh thu`).
+        if craft_proof::vi::looks_vietnamese(t) {
+            continue;
+        }
         for w in t.split(|ch: char| !(ch.is_alphabetic() || ch == '\'')) {
             let w = w.trim_matches('\'');
             if w.chars().count() < 2 || w.chars().all(char::is_uppercase) || !w.is_ascii() {
@@ -188,6 +198,35 @@ fn thesaurus(_: &mut Session, p: &Json) -> Result<Json> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn issues(cells: &[(&str, &str)]) -> Vec<Json> {
+        let mut s = Session::new();
+        s.execute("file.new", json!({})).unwrap();
+        for (cell, text) in cells {
+            s.execute("cell.set", json!({"cell": cell, "input": text})).unwrap();
+        }
+        let out = s.execute("review.spelling", json!({})).unwrap();
+        out["issues"].as_array().cloned().unwrap_or_default()
+    }
+
+    /// #219: the check runs on every system, Windows (which has no system word list) too: a
+    /// misspelt English word is marked with a suggestion, a correct one is not.
+    #[test]
+    fn spelling_marks_a_misspelt_word_on_every_system() {
+        let found = issues(&[("A1", "Please recieve the report"), ("A2", "Quarterly sales")]);
+        assert!(found.iter().any(|i| i["word"] == "recieve" && i["cell"] == "A1"), "{found:?}");
+        let fix = found.iter().find(|i| i["word"] == "recieve").map(|i| i["suggestions"].clone()).unwrap_or_default();
+        assert!(fix.as_array().is_some_and(|a| a.iter().any(|x| x == "receive")), "{fix:?}");
+        assert!(!found.iter().any(|i| i["cell"] == "A2"), "{found:?}");
+    }
+
+    /// #219: a cell written in Vietnamese is not marked as misspelt English, its unaccented
+    /// syllables (`Doanh`, `thu`) included.
+    #[test]
+    fn spelling_leaves_vietnamese_cells_unmarked() {
+        let found = issues(&[("A1", "Doanh thu tháng này của chi nhánh Hà Nội"), ("A2", "Tổng doanh thu")]);
+        assert!(found.is_empty(), "{found:?}");
+    }
 
     #[test]
     fn edits1_is_capped_for_very_long_words() {

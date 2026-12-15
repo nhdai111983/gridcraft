@@ -44,6 +44,9 @@ craft-opc = { git = "https://github.com/storytold/craft-libs", rev = "a20dfd1623
 # turn them into workbooks.
 craft-csv = { git = "https://github.com/storytold/craft-libs", rev = "a20dfd1623709b0bd9830106d3a92a1a443902e3", version = "0.1.0" }
 craft-math = { git = "https://github.com/storytold/craft-libs", rev = "a20dfd1623709b0bd9830106d3a92a1a443902e3", version = "0.1.0" }
+# Review › Spelling checks words with the Craft Apps' proofing (its English dictionary is embedded,
+# so Windows, which has no system word list, has one too), and leaves Vietnamese text unmarked.
+craft-proof = { git = "https://github.com/storytold/craft-libs", rev = "a20dfd1623709b0bd9830106d3a92a1a443902e3", version = "0.1.0" }
 # The native JSON workbook (`.json`, `.scjson`): read, written, and kept newer macros written back.
 craft-gridcraft-format = { git = "https://github.com/storytold/craft-libs", rev = "a20dfd1623709b0bd9830106d3a92a1a443902e3", version = "0.1.0" }
 # Excel 97-2003 (.xls, BIFF8) workbooks; `crates/xlsx/src/xls.rs` maps them onto the model.
