@@ -162,7 +162,8 @@ pub(super) fn insert_shape(s: &mut Session, p: &Json) -> Result<Json> {
         fill,
         line,
         text: str_param(p, "text").unwrap_or("").into(),
-        format: Default::default(),
+        // A signature line's box has no outline.
+        format: gridcraft_model::ShapeFormat { no_line: bool_param(p, "noLine").unwrap_or(false), ..Default::default() },
         rotation: 0.0,
         math: Default::default(),
     };
@@ -175,6 +176,32 @@ pub(super) fn insert_shape(s: &mut Session, p: &Json) -> Result<Json> {
 
 /// A text box holds at most as many characters as a cell.
 const SHAPE_TEXT_MAX_CHARS: usize = 32_767;
+
+/// Longest name, position or email a signature line takes.
+const SIGNATURE_FIELD_MAX_CHARS: usize = 256;
+
+/// A signature line: room to sign above a rule marked with ✕, then the signer's name, position
+/// and email, each on its own line when given. It is a borderless text box, so it prints, saves
+/// to .xlsx and stays editable; it carries no digital signature.
+pub(super) fn insert_signature_line(s: &mut Session, p: &Json) -> Result<Json> {
+    let mut lines = vec![String::new(), String::new(), "✕ ______________________________".to_string()];
+    for key in ["signer", "title", "email"] {
+        let Some(v) = p.get(key) else { continue };
+        let v = v.as_str().ok_or_else(|| bad("insert.signatureLine", format!("`{key}` must be text")))?.trim();
+        if v.chars().nth(SIGNATURE_FIELD_MAX_CHARS).is_some() {
+            return Err(bad("insert.signatureLine", format!("`{key}` is longer than {SIGNATURE_FIELD_MAX_CHARS} characters")));
+        }
+        if !v.is_empty() {
+            lines.push(v.replace(['\r', '\n'], " "));
+        }
+    }
+    let height = 18.0 * lines.len() as f64 + 12.0;
+    let mut params = json!({"kind": "textBox", "width": 240.0, "height": height, "text": lines.join("\n"), "noLine": true});
+    if let Some(at) = p.get("at") {
+        params["at"] = at.clone();
+    }
+    insert_shape(s, &params)
+}
 
 pub(super) fn shape_set_text(s: &mut Session, p: &Json) -> Result<Json> {
     let id =

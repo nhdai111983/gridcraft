@@ -597,6 +597,17 @@ impl Dialog {
                 d.link = Some(url);
                 d
             }
+            "signatureLine" => Dialog::form(
+                "signatureLine",
+                "Signature Line",
+                "insert.signatureLine",
+                vec![
+                    Text { key: "signer", label: "Signer's name:" },
+                    Text { key: "title", label: "Signer's position:" },
+                    Text { key: "email", label: "Signer's email:" },
+                ],
+                json!({}),
+            ),
             "insertLink" => {
                 let mut d = Dialog::form(
                     "insertLink",

@@ -27,7 +27,7 @@ pub use chart::{build_chart, chart_kind, recommend_charts, scatter_x_from_first,
 use chart::{chart_delete, chart_set, chart_switch, insert_chart};
 use cond_format::{add_cf, clear_cf, insert_icon, manage_cf};
 use links::{comment, delete_comment, insert_link, open_link, reply_comment, resolve_comment, show_note};
-use objects::{delete_object, insert_picture, insert_shape, insert_sparkline, move_object, set_anchor_mode, shape_set_text};
+use objects::{delete_object, insert_picture, insert_shape, insert_signature_line, insert_sparkline, move_object, set_anchor_mode, shape_set_text};
 use table::{format_as_table, insert_table, table_convert, table_flag, table_rename, table_style, table_total_fn};
 pub fn specs() -> Vec<CommandSpec> {
     vec![
@@ -157,6 +157,15 @@ pub fn specs() -> Vec<CommandSpec> {
             s,
             &with(p, "kind", json!("textBox"))
         )),
+        cmd!(
+            "insert.signatureLine",
+            "Signature Line",
+            ["Insert", "Text"],
+            None,
+            "{signer?: name, title?: position, email?, at?} → {shape}: a line to sign on, with the signer's name, position and email under it (a text box; the sign itself is drawn or written by hand)",
+            has_doc,
+            insert_signature_line
+        ),
         cmd!("shape.setText", "Edit Text Box", [], None, "{id: textBox id, text: string}", has_doc, shape_set_text),
         cmd!("object.delete", "Delete Object", [], None, "{kind: chart|image|shape|slicer|equation|control, id}", has_doc, delete_object),
         cmd!(

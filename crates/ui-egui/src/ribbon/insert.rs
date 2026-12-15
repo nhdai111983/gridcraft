@@ -239,6 +239,11 @@ pub(super) fn insert(app: &mut SheetApp, ui: &mut Ui) {
             // As in Excel: Page Layout view, editing the header in place (the dialog is under Page Setup).
             crate::paper_view::start_editing(app);
         }
+        let __k = big_button(ui, Icon::Pen, "Signature\nLine", "Signature Line", false);
+        control_keytip(app, ui, &__k, "dialog:signatureLine");
+        if __k.clicked() {
+            app.open_dialog("signatureLine", json!({}));
+        }
         // Symbols: Equation, then Symbol.
     });
     sep(ui);
