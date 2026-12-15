@@ -7722,3 +7722,19 @@ fn show_changes_lists_cell_edits_newest_first() {
     assert!(big["changes"][0]["more"].as_u64().is_some_and(|n| n >= 299), "one entry stands for the large edit: {big}");
     assert!(s.execute("review.showChanges", json!({"range": "not a range"})).is_err());
 }
+
+/// Renaming a table's header (hands-on QC: "Khu vực" typed over as "Vùng") is listed too, though
+/// it recalculates the formulas naming the column.
+#[test]
+fn show_changes_lists_a_renamed_table_header() {
+    let mut s = s();
+    s.execute("range.setValues", json!({"range": "A1", "values": [["Region", "Qty"], ["East", 2]]})).unwrap();
+    s.execute("insert.table", json!({"range": "A1:B2", "header": true})).unwrap();
+    s.execute("cell.set", json!({"cell": "A1", "input": "Area"})).unwrap();
+    let v = s.execute("review.showChanges", json!({"limit": 1})).unwrap();
+    assert_eq!(
+        (v["changes"][0]["cell"].as_str(), v["changes"][0]["old"].as_str(), v["changes"][0]["new"].as_str()),
+        (Some("A1"), Some("Region"), Some("Area")),
+        "{v}"
+    );
+}

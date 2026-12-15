@@ -447,11 +447,14 @@ pub(crate) fn commit<R>(d: &mut DocState, f: impl FnOnce(&mut Ctx) -> Result<R>)
             }
         }
     }
+    // Rows, columns or sheets that moved (`edits`) put other content at a cell's address, so
+    // their cells aren't compared; a structural recalculation alone (a table header renamed, which
+    // rewrites the formulas naming it) still lists the cell that was typed in.
+    if edits.is_empty() {
+        log_changes(d, &wb, &changed);
+    }
     if let Some(log) = d.edits.as_mut() {
         log.extend(edits);
-    }
-    if !structural {
-        log_changes(d, &wb, &changed);
     }
     if changed.len() <= 200_000 {
         fit_rows.extend(changed.iter().map(|(s, c)| (*s, c.row)));
