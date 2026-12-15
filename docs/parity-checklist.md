@@ -4,7 +4,7 @@
 
 Each entry is an Excel ribbon or menu command (feature names only). It counts as implemented when GridCraft registers a command with the same id. This measures breadth only; the overall assessment (depth, fidelity, effort) is in [target-app-parity.md](target-app-parity.md).
 
-**Overall: 284 / 296 commands implemented (95.9%).**
+**Overall: 285 / 296 commands implemented (96.3%).**
 
 | Tab | Implemented | Total | Parity |
 |---|---|---|---|
