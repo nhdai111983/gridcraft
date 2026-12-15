@@ -35,6 +35,11 @@ pub(crate) fn after_command(app: &mut SheetApp, id: &str) {
     }
 }
 
+/// Says `text` (an English catalog key) in the status bar's live region.
+pub(crate) fn say(app: &mut SheetApp, text: &'static str) {
+    app.announcement = Some((text, now_ms()));
+}
+
 /// The status bar's result, while it is recent.
 pub(crate) fn show(app: &SheetApp, ui: &mut egui::Ui, t: &Tokens) {
     let Some((text, at)) = app.announcement else { return };

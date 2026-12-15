@@ -197,6 +197,11 @@ impl SheetApp {
 
     /// UI-only commands (dialogs, view toggles that aren't saved in the file).
     fn run_ui_command(&mut self, id: &str, p: &Json) -> Option<Result<Json, String>> {
+        // NexusOffice: Insert › Screenshot takes a screen clipping (the engine inserts a picture
+        // given as `base64`).
+        if id == "insert.screenshot" && p.get("base64").is_none() {
+            return Some(crate::nexus_screen_clip::start(self));
+        }
         let r = match id {
             "ui.window.minimize" => {
                 self.viewport_commands.push(egui::ViewportCommand::Minimized(true));

@@ -27,7 +27,10 @@ pub use chart::{build_chart, chart_kind, recommend_charts, scatter_x_from_first,
 use chart::{chart_delete, chart_set, chart_switch, insert_chart};
 use cond_format::{add_cf, clear_cf, insert_icon, manage_cf};
 use links::{comment, delete_comment, insert_link, open_link, reply_comment, resolve_comment, show_note};
-use objects::{delete_object, insert_picture, insert_shape, insert_signature_line, insert_sparkline, move_object, set_anchor_mode, shape_set_text};
+use objects::{
+    delete_object, insert_picture, insert_screenshot, insert_shape, insert_signature_line, insert_sparkline, move_object, set_anchor_mode,
+    shape_set_text,
+};
 use table::{format_as_table, insert_table, table_convert, table_flag, table_rename, table_style, table_total_fn};
 pub fn specs() -> Vec<CommandSpec> {
     vec![
@@ -134,6 +137,17 @@ pub fn specs() -> Vec<CommandSpec> {
             "{path? | base64?: \"...\", mime?, at?: \"B2\", width?, height?, alt?, mode?: moveOnly|moveAndSize|absolute, placement?: cell|overCells}",
             has_doc,
             insert_picture
+        ),
+        // NexusOffice: the desktop app takes the picture with the system's screen clipping tool;
+        // here (scripts, agents) the picture is given, as Insert › Pictures takes it.
+        cmd!(
+            "insert.screenshot",
+            "Screenshot",
+            ["Insert", "Illustrations"],
+            None,
+            "{base64: \"...\", mime?, at?: \"B2\", width?, height?, alt?} (the desktop app takes a screen clipping when base64 is left out)",
+            has_doc,
+            insert_screenshot
         ),
         cmd!(
             "insert.shape",
