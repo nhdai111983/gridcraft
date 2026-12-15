@@ -229,6 +229,9 @@ pub struct DocState {
     /// The Distinct Count PivotTable value fields (sheet, pivot, value) an .xlsx save has already
     /// told the user about (#3336), so only a field not yet disclosed raises the notice again.
     pub distinct_disclosed: Vec<(usize, usize, usize)>,
+    /// How many slicers the workbook had when an .xlsx save last told the user that slicers aren't
+    /// kept in that format (NexusOffices#220): only a save with more raises the notice again.
+    pub slicers_disclosed: usize,
 }
 
 static NEXT_UID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
@@ -369,6 +372,7 @@ impl DocState {
             edits: None,
             go_to_recent: vec![],
             distinct_disclosed: vec![],
+            slicers_disclosed: 0,
         }
     }
     pub fn is_dirty(&self) -> bool {
