@@ -1583,8 +1583,8 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Distinct Count" => "Đếm riêng biệt",
         "Summarize by Distinct Count" => "Tóm tắt theo Đếm riêng biệt",
         "A calculated field can't use Distinct Count." => "Trường tính toán không thể dùng Đếm riêng biệt.",
-        "Slicers aren't saved in .xlsx files yet. The file keeps the tables and the filters the slicers set, but the slicers themselves are gone when you open it again. Save as .json (Nexus Sheet workbook) to keep them." => {
-            "Tệp .xlsx chưa lưu được bộ lọc dạng nút. Tệp vẫn giữ bảng và những gì bộ lọc đang lọc, nhưng mở lại thì không còn bộ lọc dạng nút. Muốn giữ chúng, hãy lưu thành .json (sổ làm việc Nexus Sheet)."
+        "Slicers aren't saved in .xlsx files yet. The file keeps the tables and the filters the slicers set, but the slicers themselves are gone when you open it again." => {
+            "Tệp .xlsx chưa lưu được bộ lọc dạng nút. Tệp vẫn giữ bảng và những gì bộ lọc đang lọc, nhưng mở lại thì không còn bộ lọc dạng nút."
         }
         "This workbook has a PivotTable with a Distinct Count value field. In the .xlsx file it is stored as a plain Count plus a marker that only Nexus Sheet reads, so Excel's Refresh turns it into a plain count." => {
             "Sổ làm việc này có PivotTable với trường giá trị “Đếm riêng biệt”. Trong tệp .xlsx, trường này được lưu dưới dạng Đếm thông thường cùng một dấu hiệu mà chỉ Nexus Sheet đọc, nên Làm mới trong Excel sẽ biến nó thành đếm thông thường."
