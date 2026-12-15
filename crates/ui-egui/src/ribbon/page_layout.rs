@@ -160,6 +160,7 @@ pub(super) fn page_layout(app: &mut SheetApp, ui: &mut Ui) {
         });
         let rtl = app.session.active().and_then(|d| d.wb.active()).is_some_and(|s| s.right_to_left);
         let r = big_button(ui, Icon::SheetRtl, "Sheet\nRight-to-Left", "Sheet Right-to-Left", false);
+        crate::widgets::mark_toggle(ui, &r, "Sheet\nRight-to-Left", rtl);
         if rtl {
             let t = Tokens::get(ui.ctx());
             ui.painter().rect_stroke(r.rect, 5.0, egui::Stroke::new(1.0, t.separator), egui::StrokeKind::Inside);

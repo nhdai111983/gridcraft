@@ -29,6 +29,16 @@ pub(super) fn data(app: &mut SheetApp, ui: &mut Ui) {
             app.open_dialog("sort", json!({}));
         }
         let __k = big_button(ui, Icon::Filter, "Filter", "Filter", false);
+        // On while the sheet has an AutoFilter, or the table at the active cell shows its
+        // filter buttons: what clicking it turns off.
+        let filtering = app.session.active().is_some_and(|d| {
+            d.wb.active().is_some_and(|sh| sh.autofilter.is_some() || sh.table_at(d.selection.active).is_some_and(|t| t.filter_button))
+        });
+        if filtering {
+            let t = super::Tokens::get(ui.ctx());
+            ui.painter().rect_stroke(__k.rect, 5.0, egui::Stroke::new(1.0, t.separator), egui::StrokeKind::Inside);
+        }
+        crate::widgets::mark_toggle(ui, &__k, "Filter", filtering);
         control_keytip(app, ui, &__k, "data.filter");
         if __k.clicked() {
             act(app, "data.filter", json!({}));

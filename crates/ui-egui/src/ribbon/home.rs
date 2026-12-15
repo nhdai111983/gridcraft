@@ -313,6 +313,9 @@ pub(super) fn home(app: &mut SheetApp, ui: &mut Ui) {
                     act(app, "home.increaseIndent", json!({}));
                 }
                 let (m, ma) = small_split_button(ui, Icon::Merge, "Merge & Center", "Merge & Center");
+                // On when the active cell is in a merged range: clicking it unmerges.
+                let merged = app.session.active().is_some_and(|d| d.wb.active().is_some_and(|sh| sh.merge_at(d.selection.active).is_some()));
+                crate::widgets::mark_toggle(ui, &m, "Merge & Center", merged);
                 control_keytip(app, ui, &ma, "home.mergeCenter");
                 if m.clicked() {
                     act(app, "home.mergeCenter", json!({}));

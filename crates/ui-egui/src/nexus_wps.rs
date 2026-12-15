@@ -780,6 +780,22 @@ mod tests {
         assert!(h.state().backstage.is_some(), "File opens Backstage");
     }
 
+    /// NexusOffices#223: Filter is a toggle to a screen reader, off and then on once the sheet
+    /// has an AutoFilter; the look alone (a frame) told only sighted users.
+    #[test]
+    fn filter_says_whether_it_is_on() {
+        use egui_kittest::kittest::NodeT;
+        let mut h = harness((1600.0, 900.0), crate::i18n::Language::En, session(None), |a| {
+            a.run("range.setValues", serde_json::json!({"range": "A1", "values": [["Region", "Qty"], ["East", 2], ["West", 5]]})).unwrap();
+            a.ui.ribbon_tab = "Data".into();
+        });
+        let filter = |h: &H| h.query_all_by_label("Filter").next().map(|n| n.accesskit_node().toggled());
+        assert_eq!(filter(&h), Some(Some(egui::accesskit::Toggled::False)));
+        h.state_mut().run("data.filter", serde_json::json!({})).unwrap();
+        h.run_steps(4);
+        assert_eq!(filter(&h), Some(Some(egui::accesskit::Toggled::True)));
+    }
+
     /// The Quick Access Toolbar keeps working in the top row: Undo and Redo, and Save writes the
     /// workbook; the save state then says so, and its menu holds AutoSave.
     #[test]
