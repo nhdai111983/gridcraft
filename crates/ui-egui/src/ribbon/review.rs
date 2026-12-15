@@ -1,4 +1,4 @@
-use super::controls::{act, anchor_keytip, control_keytip, group, menu_items, sep, stack};
+use super::controls::{act, anchor_keytip, control_keytip, group, invoke, menu_items, sep, stack};
 use super::{Icon, SheetApp, Stroke, StrokeKind, Tokens, Ui, big_button, json, small_button};
 
 pub(super) fn review(app: &mut SheetApp, ui: &mut Ui) {
@@ -75,7 +75,7 @@ pub(super) fn review(app: &mut SheetApp, ui: &mut Ui) {
         group(ui, app, "Changes", |ui, app| {
             let __k = big_button(ui, Icon::Clock, "Show\nChanges", "Show Changes", false);
             control_keytip(app, ui, &__k, "review.showChanges");
-            if __k.clicked() {
+            if __k.clicked() || invoke(app, "review.showChanges") {
                 app.grid.pane = Some("changes".into());
             }
         });
