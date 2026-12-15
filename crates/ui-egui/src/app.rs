@@ -78,6 +78,7 @@ impl SheetApp {
             tab_run: None,
             macros: macro_ui::MacroUi::default(),
             started: now_ms(),
+            announcement: None,
             allow_close: false,
             window_controls: false,
             viewport_commands: Vec::new(),

@@ -48,6 +48,7 @@ pub mod keytips;
 pub mod macro_editor;
 pub mod macro_ui;
 pub mod nexus;
+mod nexus_announce;
 pub mod nexus_errors;
 pub mod nexus_function_help;
 pub mod nexus_i18n;
@@ -349,6 +350,8 @@ pub struct SheetApp {
     /// Automate › Macros: relative recording, recent macros, a macro's question.
     pub macros: macro_ui::MacroUi,
     pub started: f64,
+    /// The last result said in the status bar's live region and when (`nexus_announce`).
+    pub(crate) announcement: Option<(&'static str, f64)>,
     /// Every unsaved workbook has been answered for quitting (or `app.quit` asked): the next
     /// window close goes through.
     pub allow_close: bool,

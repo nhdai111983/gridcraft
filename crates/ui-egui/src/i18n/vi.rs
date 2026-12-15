@@ -1145,6 +1145,15 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
             "Khóa ô hoặc ẩn công thức chỉ có tác dụng khi trang tính được bảo vệ (Xem lại › Bảo vệ trang tính)."
         }
         "Macros preserved (not executed)" => "Macro được giữ nguyên (không chạy)",
+        "Sorted A to Z" => "Đã sắp xếp A đến Z",
+        "Sorted Z to A" => "Đã sắp xếp Z đến A",
+        "Filter reapplied" => "Đã áp dụng lại bộ lọc",
+        "Filter cleared" => "Đã xóa bộ lọc",
+        "Grouped" => "Đã nhóm",
+        "Ungrouped" => "Đã bỏ nhóm",
+        "Detail shown" => "Đã hiện chi tiết",
+        "Detail hidden" => "Đã ẩn chi tiết",
+        "Names created from the selection" => "Đã tạo tên từ vùng chọn",
         "Manage Rules…" => "Quản lý quy tắc…",
         "More Borders…" => "Thêm kiểu viền…",
         "More Functions…" => "Thêm hàm…",
