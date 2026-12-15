@@ -392,12 +392,18 @@ pub struct Ctx<'a> {
 }
 
 pub(crate) fn edit<R>(s: &mut Session, f: impl FnOnce(&mut Ctx) -> Result<R>) -> Result<R> {
+    let author = s.prefs.user_name.clone();
     let d = s.doc_mut()?;
-    commit(d, |cx| {
+    let r = commit(d, |cx| {
         let r = f(cx)?;
         crate::tables::sync_headers(cx);
         Ok(r)
-    })
+    });
+    // The entries this edit added are the last ones without an author.
+    for e in d.changes.iter_mut().rev().take_while(|e| e.author.is_empty()) {
+        e.author = author.clone();
+    }
+    r
 }
 
 fn wall_clock() -> std::time::Duration {
@@ -443,6 +449,9 @@ pub(crate) fn commit<R>(d: &mut DocState, f: impl FnOnce(&mut Ctx) -> Result<R>)
     }
     if let Some(log) = d.edits.as_mut() {
         log.extend(edits);
+    }
+    if !structural {
+        log_changes(d, &wb, &changed);
     }
     if changed.len() <= 200_000 {
         fit_rows.extend(changed.iter().map(|(s, c)| (*s, c.row)));
@@ -596,6 +605,42 @@ fn displayed_updates(
 /// The most cells a dry run's touch log keeps; a footprint whose log is full may be missing writes
 /// that kept a cell's value, so a shift is refused then.
 pub(crate) const TOUCH_LOG_LIMIT: usize = 1_000_000;
+
+/// NexusOffice: notes what each changed cell held before and after, for Review › Show Changes.
+/// An edit of more than [`crate::CHANGE_CELLS_PER_EDIT`] cells is one entry for its first cell
+/// with the count of the others. The author is filled in by [`edit`], which knows the session.
+fn log_changes(d: &mut DocState, after: &Workbook, changed: &[Key]) {
+    let at_ms = gridcraft_core::date::unix_now_ms().unwrap_or(0.0);
+    let differs = |(si, c): &&Key| {
+        let old = d.wb.sheet(*si).map(|sh| sh.input_text(*c)).unwrap_or_default();
+        let new = after.sheet(*si).map(|sh| sh.input_text(*c)).unwrap_or_default();
+        (old != new).then_some((old, new))
+    };
+    let mut entries: Vec<crate::CellChange> = Vec::new();
+    let mut extra = 0usize;
+    for key in changed {
+        let Some((old, new)) = differs(&key) else { continue };
+        if entries.len() >= crate::CHANGE_CELLS_PER_EDIT.max(1) {
+            extra += 1;
+            continue;
+        }
+        let Some(sheet) = after.sheet(key.0).map(|sh| sh.name.clone()) else { continue };
+        entries.push(crate::CellChange { sheet, cell: key.1, old, new, at_ms, author: String::new(), more: 0 });
+    }
+    if extra > 0 {
+        // Too many to list: the first cell stands for the whole edit.
+        entries.truncate(1);
+        if let Some(e) = entries.first_mut() {
+            e.more = crate::CHANGE_CELLS_PER_EDIT.saturating_sub(1) + extra;
+        }
+    }
+    for e in entries {
+        if d.changes.len() >= crate::CHANGE_LOG_LIMIT {
+            d.changes.pop_front();
+        }
+        d.changes.push_back(e);
+    }
+}
 
 /// Excel's message for an edit of a locked cell on a protected sheet.
 pub(crate) const PROTECTED: &str = "The cell or chart you're trying to change is on a protected sheet.";

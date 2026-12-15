@@ -7699,3 +7699,26 @@ fn a_signature_line_names_its_signer_and_undoes_in_one_step() {
     assert_eq!(s.doc().unwrap().wb.active().unwrap().shapes.len(), before);
     assert!(s.execute("insert.signatureLine", json!({"signer": 5})).is_err());
 }
+
+/// Review › Show Changes lists each cell edit, newest first, with what the cell held before and
+/// after and who made it; a range narrows the list, and a large edit is one entry with a count.
+#[test]
+fn show_changes_lists_cell_edits_newest_first() {
+    let mut s = s();
+    s.prefs.user_name = "Lan".into();
+    s.execute("cell.set", json!({"cell": "B2", "input": "10"})).unwrap();
+    s.execute("cell.set", json!({"cell": "B2", "input": "12"})).unwrap();
+    s.execute("cell.set", json!({"cell": "D9", "input": "=B2*2"})).unwrap();
+    let v = s.execute("review.showChanges", json!({})).unwrap();
+    let list = v["changes"].as_array().unwrap();
+    assert_eq!(list.len(), 3, "{v}");
+    assert_eq!((list[0]["cell"].as_str(), list[0]["new"].as_str()), (Some("D9"), Some("=B2*2")), "newest first");
+    assert_eq!((list[1]["old"].as_str(), list[1]["new"].as_str(), list[1]["author"].as_str()), (Some("10"), Some("12"), Some("Lan")));
+    let in_b = s.execute("review.showChanges", json!({"range": "A1:C5"})).unwrap();
+    assert!(in_b["changes"].as_array().unwrap().iter().all(|c| c["cell"] == "B2"), "{in_b}");
+    let values: Vec<Vec<serde_json::Value>> = (0..300).map(|i| vec![json!(i)]).collect();
+    s.execute("range.setValues", json!({"range": "F1", "values": values})).unwrap();
+    let big = s.execute("review.showChanges", json!({"limit": 1})).unwrap();
+    assert!(big["changes"][0]["more"].as_u64().is_some_and(|n| n >= 299), "one entry stands for the large edit: {big}");
+    assert!(s.execute("review.showChanges", json!({"range": "not a range"})).is_err());
+}

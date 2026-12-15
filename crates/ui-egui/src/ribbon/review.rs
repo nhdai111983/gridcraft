@@ -69,6 +69,18 @@ pub(super) fn review(app: &mut SheetApp, ui: &mut Ui) {
         });
     });
     sep(ui);
+    // NexusOffice: Review › Show Changes, in the WPS strip (what NexusOffice ships; it folds
+    // groups that don't fit). Upstream's ribbon reaches it through the command search.
+    if crate::nexus_wps::compact(ui) {
+        group(ui, app, "Changes", |ui, app| {
+            let __k = big_button(ui, Icon::Clock, "Show\nChanges", "Show Changes", false);
+            control_keytip(app, ui, &__k, "review.showChanges");
+            if __k.clicked() {
+                app.grid.pane = Some("changes".into());
+            }
+        });
+        sep(ui);
+    }
     group(ui, app, "Protect", |ui, app| {
         let protected = app.active_sheet_protected();
         let __k = big_button(ui, Icon::Lock, if protected { "Unprotect\nSheet" } else { "Protect\nSheet" }, "Protect Sheet", false);

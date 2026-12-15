@@ -186,6 +186,26 @@ pub enum Mode {
     Point,
 }
 
+/// Most cell edits Review › Show Changes keeps for a workbook.
+pub const CHANGE_LOG_LIMIT: usize = 2_000;
+/// An edit that changes more cells than this at once (a paste of a large range, a sort) is kept
+/// as one entry for its first cell, with the count, rather than cell by cell.
+pub const CHANGE_CELLS_PER_EDIT: usize = 200;
+
+/// One edit Review › Show Changes lists: which cell, what it held before and after (as the
+/// formula bar shows it), when (Unix milliseconds) and who.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CellChange {
+    pub sheet: String,
+    pub cell: CellRef,
+    pub old: String,
+    pub new: String,
+    pub at_ms: f64,
+    pub author: String,
+    /// Cells the same edit changed besides this one (a large paste or fill), 0 when none.
+    pub more: usize,
+}
+
 #[derive(Clone, Debug)]
 pub struct DocState {
     pub wb: Arc<Workbook>,
@@ -223,6 +243,10 @@ pub struct DocState {
     /// While a macro step runs: the structural edits its command made (the sheet's name, the
     /// edit), so the macro's inputs, output and Repeat ranges follow their cells as formulas do.
     pub edits: Option<Vec<(String, gridcraft_formula::adjust::Edit)>>,
+    /// NexusOffice: Review › Show Changes — the cell edits made since the workbook was opened,
+    /// oldest first, at most [`CHANGE_LOG_LIMIT`] (the oldest go first). Kept in memory only: the
+    /// .xlsx format has no place for them, so the list starts again when the file is reopened.
+    pub changes: std::collections::VecDeque<CellChange>,
     /// The references `edit.goTo` with `record: true` went to in this document, newest first,
     /// without names, each area written with its sheet (`Sheet1!B14:C22,Sheet1!F19:G30`).
     pub go_to_recent: Vec<String>,
@@ -371,6 +395,7 @@ impl DocState {
             touched: None,
             edits: None,
             go_to_recent: vec![],
+            changes: std::collections::VecDeque::new(),
             distinct_disclosed: vec![],
             slicers_disclosed: 0,
         }
