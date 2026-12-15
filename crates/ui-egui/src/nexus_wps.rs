@@ -809,7 +809,7 @@ mod tests {
         h.state_mut().run("data.sortAscending", serde_json::json!({})).unwrap();
         h.run_steps(4);
         let said = h.get_by_label("Đã sắp xếp A đến Z").accesskit_node().live();
-        assert_eq!(said, Some(egui::accesskit::Live::Polite));
+        assert_eq!(said, egui::accesskit::Live::Polite);
     }
 
     /// The Quick Access Toolbar keeps working in the top row: Undo and Redo, and Save writes the
