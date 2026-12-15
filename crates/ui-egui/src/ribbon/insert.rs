@@ -239,6 +239,16 @@ pub(super) fn insert(app: &mut SheetApp, ui: &mut Ui) {
             // As in Excel: Page Layout view, editing the header in place (the dialog is under Page Setup).
             crate::paper_view::start_editing(app);
         }
+        // NexusOffice ships the WPS strip, which folds groups that don't fit into its "…" panel.
+        // Upstream's ribbon is already as wide as 1400 px allows (Equation must stay in view), so
+        // there the signature line is reached through the command (`insert.signatureLine`).
+        if crate::nexus_wps::compact(ui) {
+            let __k = big_button(ui, Icon::Pen, "Signature\nLine", "Signature Line", false);
+            control_keytip(app, ui, &__k, "dialog:signatureLine");
+            if __k.clicked() {
+                app.open_dialog("signatureLine", json!({}));
+            }
+        }
         // Symbols: Equation, then Symbol.
     });
     sep(ui);

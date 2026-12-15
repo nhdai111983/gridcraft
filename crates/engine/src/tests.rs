@@ -7681,3 +7681,19 @@ fn saving_slicers_as_xlsx_says_they_are_not_kept() {
     assert_eq!(notices(&mut s), 0, "told once for the same slicers");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Insert ▸ Signature Line: a box to sign in, with the signer's name and position under the rule,
+/// no outline, added in one undo step; a field that is not text is refused.
+#[test]
+fn a_signature_line_names_its_signer_and_undoes_in_one_step() {
+    let mut s = s();
+    let before = s.doc().unwrap().wb.active().unwrap().shapes.len();
+    s.execute("insert.signatureLine", json!({"signer": "Nguyễn Văn A", "title": "Giám đốc"})).unwrap();
+    let sh = s.doc().unwrap().wb.active().unwrap().shapes.last().unwrap().clone();
+    let at_rule = sh.text.find('✕').unwrap();
+    assert!(sh.text.find("Nguyễn Văn A").is_some_and(|i| i > at_rule) && sh.text.find("Giám đốc").is_some_and(|i| i > at_rule), "{:?}", sh.text);
+    assert!(sh.format.no_line);
+    s.execute("edit.undo", json!({})).unwrap();
+    assert_eq!(s.doc().unwrap().wb.active().unwrap().shapes.len(), before);
+    assert!(s.execute("insert.signatureLine", json!({"signer": 5})).is_err());
+}
