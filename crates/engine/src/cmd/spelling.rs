@@ -148,9 +148,16 @@ fn spelling(s: &mut Session, p: &Json) -> Result<Json> {
         if craft_proof::vi::looks_vietnamese(t) {
             continue;
         }
+        // A short label whose only accents are ones French or Spanish share (`Ghi chú`,
+        // `Ngày giao`) isn't caught above; in a cell with Vietnamese accents, an unaccented word
+        // shaped like a Vietnamese syllable (`Ghi`, `giao`) is taken as one.
+        let accented = t.chars().any(vietnamese_accented);
         for w in t.split(|ch: char| !(ch.is_alphabetic() || ch == '\'')) {
             let w = w.trim_matches('\'');
             if w.chars().count() < 2 || w.chars().all(char::is_uppercase) || !w.is_ascii() {
+                continue;
+            }
+            if accented && vietnamese_syllable(w) {
                 continue;
             }
             if !known(s, w) {
@@ -162,6 +169,29 @@ fn spelling(s: &mut Session, p: &Json) -> Result<Json> {
         }
     }
     Ok(json!({"issues": issues, "done": issues.is_empty()}))
+}
+
+/// A letter with an accent the Vietnamese alphabet uses (`à ú ê đ ă`…), shared with other
+/// languages or not.
+fn vietnamese_accented(c: char) -> bool {
+    let c = c.to_lowercase().next().unwrap_or(c);
+    "àáảãạăằắẳẵặâầấẩẫậđèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵ".contains(c)
+}
+
+/// Is the unaccented ASCII `w` shaped like a Vietnamese syllable: an onset (`ngh`, `gi`, `tr`…)
+/// then a rhyme Vietnamese writes without accents (`ao`, `anh`, `ương` doesn't qualify)?
+fn vietnamese_syllable(w: &str) -> bool {
+    const ONSETS: [&str; 27] = [
+        "ngh", "ng", "nh", "ch", "gh", "gi", "kh", "ph", "qu", "th", "tr", "b", "c", "d", "g", "h", "k", "l", "m", "n", "p", "r", "s", "t", "v", "x",
+        "",
+    ];
+    const RHYMES: [&str; 64] = [
+        "a", "ai", "ao", "au", "ay", "ac", "ach", "am", "an", "ang", "anh", "ap", "at", "e", "em", "en", "eo", "ep", "et", "i", "ia", "ich", "im",
+        "in", "inh", "ip", "it", "iu", "o", "oa", "oac", "oach", "oai", "oan", "oang", "oanh", "oat", "oay", "oc", "oe", "oen", "oet", "oi", "om",
+        "on", "ong", "op", "ot", "u", "ua", "uc", "ui", "um", "un", "ung", "up", "ut", "uy", "uych", "uyn", "uynh", "uyt", "y", "ynh",
+    ];
+    let w = w.to_ascii_lowercase();
+    ONSETS.iter().any(|o| w.strip_prefix(o).is_some_and(|r| RHYMES.contains(&r)))
 }
 
 fn add_word(s: &mut Session, p: &Json) -> Result<Json> {
@@ -226,6 +256,15 @@ mod tests {
     fn spelling_leaves_vietnamese_cells_unmarked() {
         let found = issues(&[("A1", "Doanh thu tháng này của chi nhánh Hà Nội"), ("A2", "Tổng doanh thu")]);
         assert!(found.is_empty(), "{found:?}");
+    }
+
+    /// A short Vietnamese label whose accents French or Spanish share too (`Ghi chú`, `Ngày giao`)
+    /// gets no marks, while English misspellings in the same sheet still do.
+    #[test]
+    fn spelling_leaves_short_vietnamese_labels_unmarked() {
+        let found = issues(&[("A1", "Ghi chú"), ("A2", "Ngày giao"), ("A3", "Teh goods recieved")]);
+        assert!(!found.iter().any(|i| i["cell"] == "A1" || i["cell"] == "A2"), "{found:?}");
+        assert!(found.iter().any(|i| i["word"] == "Teh") && found.iter().any(|i| i["word"] == "recieved"), "{found:?}");
     }
 
     #[test]
