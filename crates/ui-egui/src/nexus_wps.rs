@@ -812,6 +812,24 @@ mod tests {
         assert_eq!(said, egui::accesskit::Live::Polite);
     }
 
+    /// Review › Show Changes opens the Changes pane, which lists a cell edit with its content
+    /// before and after; clicking it goes to the cell.
+    #[test]
+    fn show_changes_lists_an_edit_and_goes_to_its_cell() {
+        let mut h = harness((1600.0, 900.0), crate::i18n::Language::En, session(None), |a| {
+            a.run("cell.set", serde_json::json!({"cell": "C4", "input": "Doanh thu"})).unwrap();
+            a.run("cell.set", serde_json::json!({"cell": "C4", "input": "Doanh số"})).unwrap();
+            a.run("edit.goTo", serde_json::json!({"reference": "A1"})).unwrap();
+            a.ui.ribbon_tab = "Review".into();
+        });
+        h.get_by_label("Show Changes").click();
+        h.run_steps(4);
+        assert!(h.query_all_by_label_contains("Doanh thu → Doanh số").next().is_some(), "the edit is listed with its content before and after");
+        h.query_all_by_label_contains("Doanh thu → Doanh số").next().unwrap().click();
+        h.run_steps(4);
+        assert_eq!(h.state().session.active().unwrap().selection.active.a1(), "C4");
+    }
+
     /// The Quick Access Toolbar keeps working in the top row: Undo and Redo, and Save writes the
     /// workbook; the save state then says so, and its menu holds AutoSave.
     #[test]

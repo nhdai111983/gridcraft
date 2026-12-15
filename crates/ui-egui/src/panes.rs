@@ -30,6 +30,7 @@ pub fn show(app: &mut SheetApp, ui: &mut Ui) {
                 "watch" => "Watch Window",
                 "selection" => "Pane|Selection",
                 "formatChart" => "Format Chart Area",
+                "changes" => "Changes",
                 _ => "",
             };
             ui.label(egui::RichText::new(crate::nexus_i18n::t(ui, title)).font(theme::ui_bold(15.0)));
@@ -48,6 +49,7 @@ pub fn show(app: &mut SheetApp, ui: &mut Ui) {
             "watch" => watch(app, ui),
             "selection" => selection(app, ui),
             "formatChart" => format_chart(app, ui),
+            "changes" => changes(app, ui),
             _ => {}
         });
     });
@@ -137,6 +139,44 @@ fn watch(app: &mut SheetApp, ui: &mut Ui) {
             ui.end_row();
         }
     });
+}
+
+/// NexusOffice: Review › Show Changes — the cell edits since the workbook was opened, newest
+/// first: where, who, how long ago, and the cell's content before and after. A row goes to its
+/// cell. The list lives in memory: the .xlsx format keeps no edit history, which the pane says.
+fn changes(app: &mut SheetApp, ui: &mut Ui) {
+    let t = Tokens::get(ui.ctx());
+    ui.label(egui::RichText::new(tx(ui, "Cell edits since the workbook was opened. They are not saved in the file.")).small().color(t.text_dim));
+    ui.add_space(6.0);
+    let v = app.session.run("review.showChanges", json!({"limit": 500})).unwrap_or(Json::Null);
+    let list = v["changes"].as_array().cloned().unwrap_or_default();
+    if list.is_empty() {
+        ui.label(tx(ui, "No changes yet."));
+        return;
+    }
+    let now = crate::clock::now_ms();
+    for c in list {
+        let sheet = c["sheet"].as_str().unwrap_or("");
+        let cell = c["cell"].as_str().unwrap_or("");
+        let mins = ((now - c["atMs"].as_f64().unwrap_or(now)) / 60_000.0).max(0.0) as u64;
+        let when = match mins {
+            0 => tx(ui, "just now").to_string(),
+            m if m < 60 => crate::nexus_i18n::tf(ui, "{} min ago", &[&m.to_string()]),
+            m => crate::nexus_i18n::tf(ui, "{} h ago", &[&(m / 60).to_string()]),
+        };
+        let shown = |s: &str| if s.is_empty() { tx(ui, "(empty)").to_string() } else { s.chars().take(80).collect() };
+        let head = format!("{sheet}!{cell} · {} · {when}", c["author"].as_str().unwrap_or(""));
+        let mut body = format!("{} → {}", shown(c["old"].as_str().unwrap_or("")), shown(c["new"].as_str().unwrap_or("")));
+        if let Some(more) = c["more"].as_u64().filter(|n| *n > 0) {
+            body.push_str(&format!("  ({})", crate::nexus_i18n::tf(ui, "and {} more cells", &[&more.to_string()])));
+        }
+        let r = ui.add(egui::Button::new(egui::RichText::new(format!("{head}\n{body}"))).frame(false).wrap());
+        if r.clicked() {
+            let target = format!("{}!{cell}", gridcraft_engine::formula::quote_sheet(sheet));
+            app.run_or_alert("edit.goTo", json!({"reference": target}));
+        }
+        ui.separator();
+    }
 }
 
 /// Lists the sheet's objects and dispatches select, bring-forward, send-backward and delete.

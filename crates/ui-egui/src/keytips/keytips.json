@@ -2248,11 +2248,10 @@
   },
   {
    "seq": "RG",
-   "kind": "command",
+   "kind": "control",
    "target": "review.showChanges",
-   "pending": true,
    "excel": "Track Changes",
-   "note": "reserved until the command lands"
+   "note": "NexusOffice: Show Changes opens the Changes pane (WPS strip)"
   },
   {
    "seq": "RL",

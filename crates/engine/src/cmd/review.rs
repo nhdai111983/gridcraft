@@ -53,6 +53,15 @@ pub fn specs() -> Vec<CommandSpec> {
             s.comments_pane = bool_param(p, "on").unwrap_or(!s.comments_pane);
             Ok(json!({"on": s.comments_pane}))
         }),
+        cmd!(
+            query "review.showChanges",
+            "Show Changes",
+            ["Review", "Changes"],
+            None,
+            "{sheet?: name, range?: \"A1:C9\", limit?: 500} → {changes: [{sheet, cell, old, new, atMs, author, more}] newest first, kept, max} (cell edits since the workbook was opened)",
+            has_doc,
+            show_changes
+        ),
         cmd!(query "review.showAllNotes", "Show All Notes", ["Review", "Notes"], None, "{on?: bool}", has_doc, |s, p| {
             s.show_all_notes = bool_param(p, "on").unwrap_or(!s.show_all_notes);
             Ok(json!({"on": s.show_all_notes}))
@@ -331,6 +340,35 @@ fn protect_workbook(s: &mut Session, p: &Json) -> Result<Json> {
         cx.wb.structure_password = password.clone();
         Ok(json!({"on": on}))
     })
+}
+
+/// Review › Show Changes: the cell edits made since the workbook was opened, newest first,
+/// optionally on one sheet or within one range of it. Kept in memory only (`DocState::changes`).
+fn show_changes(s: &mut Session, p: &Json) -> Result<Json> {
+    let d = s.doc()?;
+    let sheet = str_param(p, "sheet");
+    let range = match str_param(p, "range") {
+        Some(r) => {
+            let (on, body) = gridcraft_core::split_sheet(r);
+            let rr = gridcraft_core::RangeRef::parse(body).ok_or_else(|| bad("review.showChanges", format!("`{r}` is not a range")))?;
+            Some((on, rr))
+        }
+        None => None,
+    };
+    let limit = p.get("limit").and_then(Json::as_u64).map_or(500, |n| n.min(crate::CHANGE_LOG_LIMIT as u64) as usize);
+    let changes: Vec<Json> = d
+        .changes
+        .iter()
+        .rev()
+        .filter(|c| sheet.is_none_or(|n| c.sheet.eq_ignore_ascii_case(n)))
+        .filter(|c| match &range {
+            Some((on, rr)) => on.as_deref().is_none_or(|n| c.sheet.eq_ignore_ascii_case(n)) && rr.contains(c.cell),
+            None => true,
+        })
+        .take(limit)
+        .map(|c| json!({"sheet": c.sheet, "cell": c.cell.a1(), "old": c.old, "new": c.new, "atMs": c.at_ms, "author": c.author, "more": c.more}))
+        .collect();
+    Ok(json!({"changes": changes, "kept": d.changes.len(), "max": crate::CHANGE_LOG_LIMIT}))
 }
 
 fn stats(s: &mut Session, _: &Json) -> Result<Json> {

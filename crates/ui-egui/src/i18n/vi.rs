@@ -1151,6 +1151,19 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         }
         "Macros preserved (not executed)" => "Macro được giữ nguyên (không chạy)",
         "Sorted A to Z" => "Đã sắp xếp A đến Z",
+        "Changes" => "Thay đổi",
+        "Show\nChanges" => "Hiện\nthay đổi",
+        "Show Changes" => "Hiện các thay đổi",
+        "Cell edits since the workbook was opened. They are not saved in the file." => {
+            "Các lần sửa ô từ khi mở sổ làm việc. Danh sách này không được lưu vào tệp."
+        }
+        "No changes yet." => "Chưa có thay đổi nào.",
+        "just now" => "vừa xong",
+        "{} min ago" => "{} phút trước",
+        "{} h ago" => "{} giờ trước",
+        "(empty)" => "(trống)",
+        "and {} more cells" => "và {} ô khác",
+
         "Sorted Z to A" => "Đã sắp xếp Z đến A",
         "Filter reapplied" => "Đã áp dụng lại bộ lọc",
         "Filter cleared" => "Đã xóa bộ lọc",
