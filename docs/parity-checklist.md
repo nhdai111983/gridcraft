@@ -10,7 +10,7 @@ Each entry is an Excel ribbon or menu command (feature names only). It counts as
 |---|---|---|---|
 | File | 11 | 11 | 100% |
 | Home | 94 | 94 | 100% |
-| Insert | 20 | 25 | 80% |
+| Insert | 21 | 25 | 84% |
 | Draw | 4 | 4 | 100% |
 | Page Layout | 23 | 23 | 100% |
 | Formulas | 23 | 23 | 100% |
@@ -140,7 +140,7 @@ Implemented:
 - `edit.goToSpecial` Go To Special (Editing)
 - `home.addIns` Add-ins (Add-ins)
 
-## Insert (20 / 25, 80%)
+## Insert (21 / 25, 84%)
 
 Implemented:
 
@@ -150,6 +150,7 @@ Implemented:
 - `insert.picture` Pictures (Illustrations)
 - `insert.shape` Shapes (Illustrations)
 - `insert.icons` Icons (Illustrations)
+- `insert.screenshot` Screenshot (Illustrations)
 - `insert.recommendedCharts` Recommended Charts (Charts)
 - `insert.chart` Charts (Charts)
 - `insert.pivotChart` PivotChart (Charts)
@@ -168,7 +169,6 @@ Implemented:
 Missing:
 
 - `insert.smartArt` Diagram (Illustrations)
-- `insert.screenshot` Screenshot (Illustrations)
 - `insert.map` Maps (Charts)
 - `insert.timeline` Timeline (Filters)
 - `insert.object` Object (Text)

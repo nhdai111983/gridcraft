@@ -1247,11 +1247,10 @@
   },
   {
    "seq": "NSC",
-   "kind": "command",
+   "kind": "control",
    "target": "insert.screenshot",
-   "pending": true,
    "excel": "Screenshot Menu",
-   "note": "Screenshot; reserved until the command lands"
+   "note": "NexusOffice: opens the Pictures menu, which holds Screen Clipping"
   },
   {
    "seq": "NSD",

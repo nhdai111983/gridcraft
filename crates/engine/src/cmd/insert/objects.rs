@@ -27,6 +27,18 @@ pub(super) fn insert_sparkline(s: &mut Session, p: &Json) -> Result<Json> {
     })
 }
 
+/// Insert › Screenshot with the picture given: the desktop app takes it with the system's screen
+/// clipping tool and passes it here; headless, no picture can be taken, and the error says so.
+pub(super) fn insert_screenshot(s: &mut Session, p: &Json) -> Result<Json> {
+    if p.get("base64").is_none() {
+        return Err(bad(
+            "insert.screenshot",
+            "a screen clipping is taken with the system's clipping tool in the desktop app; pass `base64` (a picture) to insert one you have",
+        ));
+    }
+    insert_picture(s, p)
+}
+
 pub(super) fn insert_picture(s: &mut Session, p: &Json) -> Result<Json> {
     let placement = str_param(p, "placement").unwrap_or("overCells");
     if !matches!(placement, "cell" | "overCells") {

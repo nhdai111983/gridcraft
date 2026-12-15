@@ -1324,10 +1324,8 @@ fn keytip_nsb_() {
 fn keytip_nsc_() {
     let mut h = harness(blank());
     sequence(&mut h, "NSC", false);
-    assert!(h.state().dialog.is_none(), "NSC must not open a dialog");
-    assert!(h.state().message.is_none(), "NSC must not open a message box");
-    assert!(h.state().toast.is_none(), "NSC must not raise a toast");
-    assert!(h.state().session.journal.is_empty(), "NSC must not journal");
+    assert!(h.state().message.is_none() && h.state().toast.is_none(), "NSC must route to its control without an error box");
+    assert_eq!(h.state().keytips.prefix(), None);
 }
 
 #[test]

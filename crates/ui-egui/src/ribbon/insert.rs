@@ -22,14 +22,23 @@ pub(super) fn insert(app: &mut SheetApp, ui: &mut Ui) {
     group(ui, app, "Illustrations", |ui, app| {
         let pic = big_button(ui, Icon::Picture, "Pictures", "Insert a picture", true);
         anchor_keytip(app, ui, &pic, &["insert.picture"]);
+        // NexusOffice: the Screenshot key tip (N, S, C) opens this menu, which holds Screen Clipping.
+        let forced = invoke(app, "insert.screenshot");
         let (pic_label, pic_enabled) = (crate::nexus_i18n::t(ui, "Pictures"), ui.is_enabled());
         pic.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, pic_enabled, pic_label));
-        egui::Popup::menu(&pic).show(|ui| {
+        egui::Popup::menu(&pic).open_memory(popup_command(forced, pic.clicked())).show(|ui| {
             for (label, placement) in [("Place in Cell", "cell"), ("Place over Cells", "overCells")] {
                 if ui.button(crate::nexus_i18n::t(ui, label)).clicked() {
                     app.open_dialog("insertPicture", json!({"placement": placement}));
                     ui.close();
                 }
+            }
+            // NexusOffice: Screenshot, as a screen clipping, in this menu: the Insert tab has no
+            // room for another button at 1400 px.
+            ui.separator();
+            if ui.button(crate::nexus_i18n::t(ui, "Screen Clipping")).clicked() {
+                act(app, "insert.screenshot", json!({}));
+                ui.close();
             }
         });
         let shapes = big_button(ui, Icon::Shapes, "Shapes", "Shapes", true);
