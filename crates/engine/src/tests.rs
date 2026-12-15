@@ -7657,3 +7657,27 @@ fn history_charges_the_storage_of_empty_comment_replies() {
     // 500 replies of no text are still 500 elements.
     assert!(crate::sheet_text_bytes(&sheet) >= 500 * std::mem::size_of::<(String, String)>());
 }
+
+/// NexusOffices#220: slicers aren't written to .xlsx, so saving a workbook with one as .xlsx says
+/// so (once for the slicers it has); a workbook without slicers, or a .json save, says nothing.
+#[test]
+fn saving_slicers_as_xlsx_says_they_are_not_kept() {
+    let dir = std::env::temp_dir().join(format!("gc-slicer-notice-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = |name: &str| dir.join(name).to_string_lossy().into_owned();
+    let notices =
+        |s: &mut Session| s.take_ui_requests().into_iter().filter(|q| matches!(q, crate::UiRequest::Message(m) if m.contains("Slicers"))).count();
+    let mut s = s();
+    s.execute("range.setValues", json!({"range": "A1", "values": [["Region", "Qty"], ["East", 2], ["West", 5]]})).unwrap();
+    s.execute("insert.table", json!({"range": "A1:B3", "name": "Sales"})).unwrap();
+    s.execute("file.save", json!({"path": path("plain.xlsx")})).unwrap();
+    assert_eq!(notices(&mut s), 0, "no slicer, no notice");
+    s.execute("insert.slicer", json!({"table": "Sales", "column": "Region", "at": "D2"})).unwrap();
+    s.execute("file.save", json!({"path": path("json.json")})).unwrap();
+    assert_eq!(notices(&mut s), 0, "the native format keeps slicers");
+    s.execute("file.save", json!({"path": path("slicer.xlsx")})).unwrap();
+    assert_eq!(notices(&mut s), 1, "an .xlsx save says slicers aren't kept");
+    s.execute("file.save", json!({"path": path("slicer.xlsx")})).unwrap();
+    assert_eq!(notices(&mut s), 0, "told once for the same slicers");
+    let _ = std::fs::remove_dir_all(&dir);
+}

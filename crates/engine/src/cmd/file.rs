@@ -149,6 +149,12 @@ fn save(s: &mut Session, p: &Json) -> Result<Json> {
     if kind == Some(crate::io::FileKind::Xlsx) {
         d.distinct_disclosed = distinct;
     }
+    // Slicers aren't written to .xlsx yet: say so instead of dropping them silently.
+    let slicers: usize = wb.sheets.iter().map(|sh| sh.slicers.len()).sum();
+    let slicer_notice = kind == Some(crate::io::FileKind::Xlsx) && slicers > d.slicers_disclosed;
+    if kind == Some(crate::io::FileKind::Xlsx) {
+        d.slicers_disclosed = slicers;
+    }
     // Only a full-fidelity format clears the dirty flag and becomes the document's file.
     if matches!(kind, Some(crate::io::FileKind::Xlsx | crate::io::FileKind::Json)) {
         // The new file is the workbook's own now, so `CELL("filename")` reports it (#1489). Set
@@ -164,12 +170,19 @@ fn save(s: &mut Session, p: &Json) -> Result<Json> {
     if distinct_notice {
         s.ui_requests.push(crate::UiRequest::Message(DISTINCT_COUNT_NOTICE.into()));
     }
+    if slicer_notice {
+        s.ui_requests.push(crate::UiRequest::Message(SLICER_NOTICE.into()));
+    }
     Ok(json!({"path": path, "bytes": bytes.len()}))
 }
 
 /// Shown when a workbook with a Distinct Count PivotTable value field is saved as .xlsx for the first time (#3336): the
 /// file stores a plain Count that only GridCraft's private marker turns back into Distinct Count.
 const DISTINCT_COUNT_NOTICE: &str = "This workbook has a PivotTable with a Distinct Count value field. In the .xlsx file it is stored as a plain Count plus a marker that only Nexus Sheet reads, so Excel's Refresh turns it into a plain count.";
+
+/// Shown when a workbook with slicers is saved as .xlsx (NexusOffices#220): the file keeps the
+/// tables and the filters the slicers set, but not the slicers themselves.
+const SLICER_NOTICE: &str = "Slicers aren't saved in .xlsx files yet. The file keeps the tables and the filters the slicers set, but the slicers themselves are gone when you open it again. Save as .json (Nexus Sheet workbook) to keep them.";
 
 /// Every Distinct Count value field of the workbook, as (sheet, pivot, value) positions.
 fn distinct_count_fields(wb: &gridcraft_model::Workbook) -> Vec<(usize, usize, usize)> {
