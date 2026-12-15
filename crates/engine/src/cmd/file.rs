@@ -182,7 +182,7 @@ const DISTINCT_COUNT_NOTICE: &str = "This workbook has a PivotTable with a Disti
 
 /// Shown when a workbook with slicers is saved as .xlsx (NexusOffices#220): the file keeps the
 /// tables and the filters the slicers set, but not the slicers themselves.
-const SLICER_NOTICE: &str = "Slicers aren't saved in .xlsx files yet. The file keeps the tables and the filters the slicers set, but the slicers themselves are gone when you open it again. Save as .json (Nexus Sheet workbook) to keep them.";
+const SLICER_NOTICE: &str = "Slicers aren't saved in .xlsx files yet. The file keeps the tables and the filters the slicers set, but the slicers themselves are gone when you open it again.";
 
 /// Every Distinct Count value field of the workbook, as (sheet, pivot, value) positions.
 fn distinct_count_fields(wb: &gridcraft_model::Workbook) -> Vec<(usize, usize, usize)> {
