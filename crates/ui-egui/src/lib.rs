@@ -56,6 +56,7 @@ pub mod nexus_object_menu;
 pub mod nexus_region;
 pub mod nexus_reports;
 pub mod nexus_save_prompt;
+mod nexus_screen_clip;
 pub mod nexus_toolbar;
 pub mod nexus_wps;
 pub mod objects;
@@ -352,6 +353,8 @@ pub struct SheetApp {
     pub started: f64,
     /// The last result said in the status bar's live region and when (`nexus_announce`).
     pub(crate) announcement: Option<(&'static str, f64)>,
+    /// Insert › Screenshot: a screen clipping being taken (`nexus_screen_clip`).
+    pub(crate) screen_clip: Option<nexus_screen_clip::Waiting>,
     /// Every unsaved workbook has been answered for quitting (or `app.quit` asked): the next
     /// window close goes through.
     pub allow_close: bool,

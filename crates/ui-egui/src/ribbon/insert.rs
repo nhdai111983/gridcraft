@@ -31,6 +31,13 @@ pub(super) fn insert(app: &mut SheetApp, ui: &mut Ui) {
                     ui.close();
                 }
             }
+            // NexusOffice: Screenshot, as a screen clipping, in this menu: the Insert tab has no
+            // room for another button at 1400 px.
+            ui.separator();
+            if ui.button(crate::nexus_i18n::t(ui, "Screen Clipping")).clicked() {
+                act(app, "insert.screenshot", json!({}));
+                ui.close();
+            }
         });
         let shapes = big_button(ui, Icon::Shapes, "Shapes", "Shapes", true);
         anchor_keytip(app, ui, &shapes, &["insert.shape"]);
