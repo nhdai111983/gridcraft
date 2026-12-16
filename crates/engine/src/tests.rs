@@ -7726,6 +7726,19 @@ fn a_diagram_is_drawn_as_shapes_that_survive_xlsx_and_undo_in_one_step() {
     assert_eq!(turned(back), turned(&shapes), "and the arrows' turns");
     s.execute("edit.undo", json!({})).unwrap();
     assert_eq!(s.doc().unwrap().wb.active().unwrap().shapes.len(), before, "one undo step");
+    // A second diagram at the same active cell goes below the first instead of on top of it.
+    s.execute("selection.set", json!({"cell": "C3"})).unwrap();
+    let first = s.execute("insert.smartArt", json!({"kind": "list"})).unwrap()["shapes"].as_array().unwrap().len();
+    let second = s.execute("insert.smartArt", json!({"kind": "list"})).unwrap()["shapes"].as_array().unwrap().len();
+    let sh = s.doc().unwrap().wb.active().unwrap().clone();
+    let n = sh.shapes.len();
+    let bottom = |list: &[gridcraft_model::Shape]| {
+        list.iter().map(|x| sh.row_top(x.anchor.cell.row) + f64::from(x.anchor.dy) + f64::from(x.anchor.height)).fold(0.0, f64::max)
+    };
+    let top = |list: &[gridcraft_model::Shape]| list.iter().map(|x| sh.row_top(x.anchor.cell.row) + f64::from(x.anchor.dy)).fold(f64::MAX, f64::min);
+    assert!(top(&sh.shapes[n - second..]) >= bottom(&sh.shapes[n - second - first..n - second]), "the second list is below the first");
+    s.execute("edit.undo", json!({})).unwrap();
+    s.execute("edit.undo", json!({})).unwrap();
     for wrong in
         [json!({"kind": "spiral"}), json!({"items": []}), json!({"items": "a;b"}), json!({"kind": "matrix", "items": ["1", "2", "3", "4", "5"]})]
     {

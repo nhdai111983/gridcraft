@@ -127,6 +127,32 @@ fn place(sheet: &Sheet, x: f64, y: f64) -> (CellRef, f32, f32) {
     (CellRef::new(row, col), (x - sheet.col_left(col)).max(0.0) as f32, (y - sheet.row_top(row)).max(0.0) as f32)
 }
 
+/// Where a diagram put at the active cell starts so that it covers no shape already on the sheet
+/// (a second diagram inserted at the same cell went on top of the first): moved down below the
+/// shapes it would cover, a few times at most.
+fn below_shapes(sheet: &Sheet, pieces: &[Piece], x0: f64, y0: f64) -> f64 {
+    let w = pieces.iter().map(|p| p.x + p.w).fold(0.0, f64::max);
+    let h = pieces.iter().map(|p| p.y + p.h).fold(0.0, f64::max);
+    let rects: Vec<(f64, f64, f64, f64)> = sheet
+        .shapes
+        .iter()
+        .map(|sh| {
+            let a = &sh.anchor;
+            let (x, y) = (sheet.col_left(a.cell.col) + f64::from(a.dx), sheet.row_top(a.cell.row) + f64::from(a.dy));
+            (x, y, x + f64::from(a.width), y + f64::from(a.height.max(1.0)))
+        })
+        .collect();
+    let mut y = y0;
+    for _ in 0..64 {
+        let hit = rects.iter().filter(|r| r.0 < x0 + w && x0 < r.2 && r.1 < y + h && y < r.3).map(|r| r.3).fold(f64::NAN, f64::max);
+        if hit.is_nan() {
+            break;
+        }
+        y = hit + 12.0;
+    }
+    y
+}
+
 pub(super) fn insert_smart_art(s: &mut Session, p: &Json) -> Result<Json> {
     let kind = p.get("kind").and_then(Json::as_str).unwrap_or("list");
     let items: Vec<String> = match p.get("items") {
@@ -151,10 +177,14 @@ pub(super) fn insert_smart_art(s: &mut Session, p: &Json) -> Result<Json> {
     }
     let pieces = layout(kind, &items).map_err(|e| bad(CMD, e))?;
     let d = s.doc()?;
-    let at = cell_param(s, p, "at")?.unwrap_or(d.selection.active);
+    let given = cell_param(s, p, "at")?;
+    let at = given.unwrap_or(d.selection.active);
     let sheet_ix = d.wb.active_sheet();
     let sheet = d.wb.active().ok_or_else(|| bad(CMD, "no active sheet"))?;
-    let (x0, y0) = (sheet.col_left(at.col), sheet.row_top(at.row));
+    let (x0, mut y0) = (sheet.col_left(at.col), sheet.row_top(at.row));
+    if given.is_none() {
+        y0 = below_shapes(sheet, &pieces, x0, y0);
+    }
     let first = d.wb.next_object_id();
     let shapes: Vec<Shape> = pieces
         .into_iter()
