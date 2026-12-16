@@ -221,6 +221,7 @@ fn dialogs() -> Vec<(&'static str, Json)> {
         "watch",
         "pasteSpecial",
         "sparkline",
+        "diagram",
         "pivotCalculatedField",
         "saveCopy",
         "formatCells",
@@ -513,4 +514,30 @@ fn everyday_errors_are_said_in_vietnamese() {
     h.state_mut().run("review.protectSheet", json!({})).unwrap();
     h.state_mut().begin_edit(Some("1".into()), false);
     said_in_vietnamese(&mut h, "protected sheet");
+}
+
+/// NexusOffice: Insert › Shapes › Diagram… opens with Vietnamese sample items; OK draws them as
+/// shapes, and the items typed one per `;` are the shapes' text.
+#[test]
+fn the_diagram_dialog_draws_the_items_it_lists() {
+    use gridcraft_ui_egui::control::{Outcome, handle};
+    let mut h = harness();
+    let before = h.state().session.active().unwrap().wb.active().unwrap().shapes.len();
+    let ctx = h.ctx.clone();
+    for (method, params) in [
+        ("ui.dialog", json!({"name": "diagram"})),
+        ("ui.dialog.set", json!({"field": "kind", "value": "process"})),
+        ("ui.dialog.set", json!({"field": "itemsText", "value": "Nhận hàng; Kiểm tra ;; Nhập kho"})),
+        ("ui.dialog.confirm", json!({})),
+    ] {
+        match handle(h.state_mut(), &ctx, method, &params) {
+            Outcome::Done(v) => assert_eq!(v["ok"], json!(true), "{method}: {v}"),
+            Outcome::Screenshot { .. } => panic!("{method} took a screenshot"),
+        }
+    }
+    h.run_steps(2);
+    assert!(h.state().dialog.is_none(), "OK closed the dialog");
+    let shapes = h.state().session.active().unwrap().wb.active().unwrap().shapes.clone();
+    let texts: Vec<&str> = shapes[before..].iter().map(|s| s.text.as_str()).filter(|t| !t.is_empty()).collect();
+    assert_eq!(texts, ["Nhận hàng", "Kiểm tra", "Nhập kho"], "empty items are skipped");
 }

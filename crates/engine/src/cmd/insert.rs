@@ -18,6 +18,7 @@ use super::{
 use crate::selection::current_region;
 mod chart;
 mod cond_format;
+mod diagram;
 mod links;
 mod objects;
 mod table;
@@ -179,6 +180,15 @@ pub fn specs() -> Vec<CommandSpec> {
             "{signer?: name, title?: position, email?, at?} → {shape}: a line to sign on, with the signer's name, position and email under it (a text box; the sign itself is drawn or written by hand)",
             has_doc,
             insert_signature_line
+        ),
+        cmd!(
+            "insert.smartArt",
+            "Diagram",
+            ["Insert", "Illustrations"],
+            None,
+            "{kind?: list|process|cycle|hierarchy (the first item heads it)|pyramid|matrix (at most 4 items), items?: [text] (1–12), at?} → {shapes: [ids], note}: the diagram drawn as ordinary shapes, each editable; there is no outline pane",
+            has_doc,
+            diagram::insert_smart_art
         ),
         cmd!("shape.setText", "Edit Text Box", [], None, "{id: textBox id, text: string}", has_doc, shape_set_text),
         cmd!("object.delete", "Delete Object", [], None, "{kind: chart|image|shape|slicer|equation|control, id}", has_doc, delete_object),
