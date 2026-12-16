@@ -1292,9 +1292,9 @@
    "seq": "NST",
    "kind": "command",
    "target": "insert.timeline",
-   "pending": true,
+   "pending": false,
    "excel": "Timeline",
-   "note": "insert.timeline missing (gap #8); reserved until the command lands"
+   "note": ""
   },
   {
    "seq": "NSZ",

@@ -1328,6 +1328,10 @@ pub struct Slicer {
     pub selected: Option<Vec<String>>,
     /// Number of button columns in the layout (Excel default 1).
     pub columns: u32,
+    /// NexusOffice: a date timeline. The tiles are the months of the column's dates (`MM/YYYY`,
+    /// oldest first), a selection is a run of months, and the filter is that run's date range.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub months: bool,
 }
 
 /// Work counters for growth tests here and in other crates (`test-support`; never in a shipped

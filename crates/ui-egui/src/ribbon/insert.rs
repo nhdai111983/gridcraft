@@ -181,6 +181,13 @@ pub(super) fn insert(app: &mut SheetApp, ui: &mut Ui) {
         if big_button(ui, Icon::Filter, "Slicer", "Insert a slicer to filter a table", false).clicked() {
             act(app, "insert.slicer", json!({}));
         }
+        // NexusOffice: a slicer of months over a date column. Upstream's ribbon is as wide as
+        // 1400 px allows, so it shows on the WPS strip, which folds groups that don't fit.
+        if crate::nexus_wps::compact(ui)
+            && big_button(ui, Icon::Calendar, "Timeline", "Insert a timeline to filter a table by months", false).clicked()
+        {
+            act(app, "insert.timeline", json!({}));
+        }
     });
     sep(ui);
     group(ui, app, "Sparklines", |ui, app| {

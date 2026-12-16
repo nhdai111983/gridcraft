@@ -4,13 +4,13 @@
 
 Each entry is an Excel ribbon or menu command (feature names only). It counts as implemented when GridCraft registers a command with the same id. This measures breadth only; the overall assessment (depth, fidelity, effort) is in [target-app-parity.md](target-app-parity.md).
 
-**Overall: 286 / 296 commands implemented (96.6%).**
+**Overall: 287 / 296 commands implemented (97.0%).**
 
 | Tab | Implemented | Total | Parity |
 |---|---|---|---|
 | File | 11 | 11 | 100% |
 | Home | 94 | 94 | 100% |
-| Insert | 22 | 25 | 88% |
+| Insert | 23 | 25 | 92% |
 | Draw | 4 | 4 | 100% |
 | Page Layout | 23 | 23 | 100% |
 | Formulas | 23 | 23 | 100% |
@@ -140,7 +140,7 @@ Implemented:
 - `edit.goToSpecial` Go To Special (Editing)
 - `home.addIns` Add-ins (Add-ins)
 
-## Insert (22 / 25, 88%)
+## Insert (23 / 25, 92%)
 
 Implemented:
 
@@ -157,6 +157,7 @@ Implemented:
 - `insert.pivotChart` PivotChart (Charts)
 - `insert.sparkline` Sparklines (Sparklines)
 - `insert.slicer` Slicer (Filters)
+- `insert.timeline` Timeline (Filters)
 - `insert.link` Link (Links)
 - `review.newComment` Comment (Comments)
 - `insert.textBox` Text Box (Text)
@@ -170,7 +171,6 @@ Implemented:
 Missing:
 
 - `insert.map` Maps (Charts)
-- `insert.timeline` Timeline (Filters)
 - `insert.object` Object (Text)
 
 ## Draw (4 / 4, 100%)
