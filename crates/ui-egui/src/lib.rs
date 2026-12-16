@@ -58,6 +58,7 @@ pub mod nexus_reports;
 pub mod nexus_save_prompt;
 mod nexus_screen_clip;
 pub mod nexus_toolbar;
+pub mod nexus_web_data;
 pub mod nexus_wps;
 pub mod objects;
 pub mod outline;
@@ -355,6 +356,8 @@ pub struct SheetApp {
     pub(crate) announcement: Option<(&'static str, f64)>,
     /// Insert › Screenshot: a screen clipping being taken (`nexus_screen_clip`).
     pub(crate) screen_clip: Option<nexus_screen_clip::Waiting>,
+    /// Data › From Web: a page being fetched (`nexus_web_data`).
+    pub(crate) web_data: Option<nexus_web_data::Pending>,
     /// Every unsaved workbook has been answered for quitting (or `app.quit` asked): the next
     /// window close goes through.
     pub allow_close: bool,

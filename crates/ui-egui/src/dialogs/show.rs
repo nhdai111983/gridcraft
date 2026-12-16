@@ -77,6 +77,10 @@ pub(crate) fn build_params(d: &Dialog) -> Json {
             v["delimiters"] = Json::Array(delims);
         }
         "diagram" => diagram_items(d, &mut v),
+        "fromWeb" => {
+            let table = v.get("table").and_then(Json::as_f64).filter(|n| *n >= 1.0).map(|n| n.round() as u64);
+            v["table"] = table.map_or(Json::Null, |n| json!(n));
+        }
         "removeDuplicates" | "subtotal" => {
             if let Some(t) = d.values.get("columnsText").and_then(Json::as_str).filter(|t| !t.trim().is_empty()) {
                 v["columns"] = Json::Array(t.split(',').map(|c| json!(c.trim().to_ascii_uppercase())).collect());

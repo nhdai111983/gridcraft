@@ -237,6 +237,7 @@ fn services() -> Services {
         open_url: Some(Box::new(|url: &str| open_with_system(url))),
         printers: Some(print::discover()),
         print_native: Some(print::submit()),
+        fetch_page: Some(gridcraft_ui_egui::nexus_web_data::fetcher()),
         ..Default::default()
     }
 }
