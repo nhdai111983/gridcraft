@@ -57,6 +57,13 @@ pub(super) fn insert(app: &mut SheetApp, ui: &mut Ui) {
                     act(app, "insert.shape", json!({"kind": kind}));
                 }
             }
+            // NexusOffice: a list, process, cycle… drawn as shapes, in this menu: the Insert tab
+            // has no room for another button at 1400 px.
+            ui.separator();
+            if ui.button(crate::nexus_i18n::t(ui, "Diagram…")).clicked() {
+                app.open_dialog("diagram", json!({}));
+                ui.close();
+            }
         });
         let icn = big_button(ui, Icon::Theme, "Icons", "Insert an icon", true);
         anchor_keytip(app, ui, &icn, &["insert.icons"]);

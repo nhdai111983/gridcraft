@@ -67,6 +67,14 @@ pub(crate) fn build_params(d: &Dialog) -> Json {
             }
             v["delimiters"] = Json::Array(delims);
         }
+        // NexusOffice: Insert › Diagram's items, one per `;`.
+        "diagram" => {
+            let text = d.values.get("itemsText").and_then(Json::as_str).unwrap_or_default();
+            v["items"] = Json::Array(text.split(';').map(str::trim).filter(|t| !t.is_empty()).map(|t| json!(t)).collect());
+            if let Some(m) = v.as_object_mut() {
+                m.remove("itemsText");
+            }
+        }
         "removeDuplicates" | "subtotal" => {
             if let Some(t) = d.values.get("columnsText").and_then(Json::as_str).filter(|t| !t.trim().is_empty()) {
                 v["columns"] = Json::Array(t.split(',').map(|c| json!(c.trim().to_ascii_uppercase())).collect());

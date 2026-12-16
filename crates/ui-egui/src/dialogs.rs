@@ -597,6 +597,34 @@ impl Dialog {
                 d.link = Some(url);
                 d
             }
+            // NexusOffice: Insert › Diagram, drawn as shapes.
+            "diagram" => {
+                let sample = ["Step 1", "Step 2", "Step 3"].map(|w| lang.tr(w).to_string()).join("; ");
+                let mut d = Dialog::form(
+                    "diagram",
+                    "Diagram",
+                    "insert.smartArt",
+                    vec![
+                        Choice {
+                            key: "kind",
+                            label: "Type",
+                            options: vec![
+                                ("list", "List"),
+                                ("process", "Process"),
+                                ("cycle", "Cycle"),
+                                ("hierarchy", "Hierarchy"),
+                                ("pyramid", "Pyramid"),
+                                ("matrix", "Matrix"),
+                            ],
+                        },
+                        Text { key: "itemsText", label: "Items (separate with ;):" },
+                        Note("The diagram is drawn as shapes you can edit one by one.".into()),
+                    ],
+                    json!({"kind": p("kind").as_str().unwrap_or("list"), "itemsText": sample}),
+                );
+                d.title = "Diagram".into();
+                d
+            }
             "signatureLine" => Dialog::form(
                 "signatureLine",
                 "Signature Line",

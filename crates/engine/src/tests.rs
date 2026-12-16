@@ -7700,6 +7700,40 @@ fn a_signature_line_names_its_signer_and_undoes_in_one_step() {
     assert!(s.execute("insert.signatureLine", json!({"signer": 5})).is_err());
 }
 
+/// NexusOffice: Insert › Diagram draws its items as shapes beside the active cell, in one undo
+/// step; the shapes (the cycle's turned arrows too) come back from a saved .xlsx; nonsense is
+/// refused and adds nothing.
+#[test]
+fn a_diagram_is_drawn_as_shapes_that_survive_xlsx_and_undo_in_one_step() {
+    let mut s = s();
+    let before = s.doc().unwrap().wb.active().unwrap().shapes.len();
+    let v =
+        s.execute("insert.smartArt", json!({"kind": "cycle", "items": ["Lập kế hoạch", "Thực hiện", "Kiểm tra", "Điều chỉnh"], "at": "C3"})).unwrap();
+    let ids = v["shapes"].as_array().unwrap().len();
+    let shapes = s.doc().unwrap().wb.active().unwrap().shapes.clone();
+    assert_eq!(shapes.len(), before + ids);
+    let new = &shapes[before..];
+    assert!(new.iter().any(|sh| sh.text == "Kiểm tra"));
+    let arrows: Vec<_> = new.iter().filter(|sh| sh.kind == gridcraft_model::ShapeKind::Arrow).collect();
+    assert_eq!(arrows.len(), 4, "an arrow from each step to the next, and back to the first");
+    assert!(arrows.iter().filter(|sh| sh.rotation.abs() > 1.0).count() >= 3, "turned round the circle");
+    let at = gridcraft_core::CellRef::parse("C3").unwrap();
+    assert!(new.iter().all(|sh| sh.anchor.cell.row >= at.row && sh.anchor.cell.col >= at.col), "drawn from the active cell down and right");
+    let (reopened, _) = gridcraft_xlsx::read_xlsx(&gridcraft_xlsx::write_xlsx(&s.doc().unwrap().wb).unwrap()).unwrap();
+    let back = &reopened.sheets[reopened.active_sheet()].shapes;
+    assert_eq!(back.len(), shapes.len(), "a saved .xlsx keeps every shape");
+    let turned = |list: &[gridcraft_model::Shape]| list.iter().filter(|sh| sh.rotation.abs() > 1.0).count();
+    assert_eq!(turned(back), turned(&shapes), "and the arrows' turns");
+    s.execute("edit.undo", json!({})).unwrap();
+    assert_eq!(s.doc().unwrap().wb.active().unwrap().shapes.len(), before, "one undo step");
+    for wrong in
+        [json!({"kind": "spiral"}), json!({"items": []}), json!({"items": "a;b"}), json!({"kind": "matrix", "items": ["1", "2", "3", "4", "5"]})]
+    {
+        assert!(s.execute("insert.smartArt", wrong.clone()).is_err(), "{wrong}");
+    }
+    assert_eq!(s.doc().unwrap().wb.active().unwrap().shapes.len(), before, "a refused diagram adds nothing");
+}
+
 /// Review › Show Changes lists each cell edit, newest first, with what the cell held before and
 /// after and who made it; a range narrows the list, and a large edit is one entry with a count.
 #[test]
