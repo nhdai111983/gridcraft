@@ -56,6 +56,9 @@ pub struct Services {
     /// forward). Not asked when this window holds only an untouched blank workbook, which the
     /// opened one replaces as upstream does.
     pub open_document: Option<OpenUrl>,
+    /// NexusOffice: Data › From Web fetches the typed address here (the desktop sets
+    /// [`crate::nexus_web_data::fetcher`]); without it the web app says it can't.
+    pub fetch_page: Option<crate::nexus_web_data::FetchPage>,
 }
 
 /// Shared queue of files read asynchronously (browser file picker, drag and drop).

@@ -1898,9 +1898,9 @@
    "seq": "AFW",
    "kind": "command",
    "target": "data.fromWeb",
-   "pending": true,
+   "pending": false,
    "excel": "Get External Data: From Web",
-   "note": "reserved until the command lands"
+   "note": ""
   },
   {
    "seq": "AG",

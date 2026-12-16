@@ -105,6 +105,41 @@ pub(crate) fn table_cells(html: &str, max_rows: usize, max_cols: usize) -> Vec<V
     grid.rows
 }
 
+/// Most tables a web page import looks at.
+const MAX_TABLES: usize = 500;
+
+/// NexusOffice (Data › From Web): every table in a web page, in page order, each read no further
+/// than `max_rows` × `max_cols`. A table inside another is read on its own; the outer one stops
+/// where the inner one starts. Tables without a cell are left out.
+pub(crate) fn tables(html: &str, max_rows: usize, max_cols: usize) -> Vec<Vec<Vec<HtmlCell>>> {
+    let mut out = Vec::new();
+    if html.len() > MAX_HTML {
+        return out;
+    }
+    let mut from = 0;
+    while out.len() < MAX_TABLES {
+        let Some(rest) = html.get(from..) else { break };
+        let Some(at) = find_ci(rest, "<table") else { break };
+        let start = from + at;
+        let after = html.get(start + 6..).unwrap_or_default();
+        from = start + 6;
+        // `<table>` or `<table attrs>`, not `<tablefoo>`.
+        if !after.starts_with(|c: char| c == '>' || c == '/' || c.is_ascii_whitespace()) {
+            continue;
+        }
+        // Up to this table's first closing tag: an empty table never runs on into the next one.
+        let end = find_ci(after, "</table")
+            .map(|e| start + 6 + e)
+            .and_then(|close| html.get(close..).and_then(|t| t.find('>')).map(|gt| close + gt + 1))
+            .unwrap_or(html.len());
+        let rows = table_cells(html.get(start..end).unwrap_or_default(), max_rows, max_cols);
+        if rows.iter().any(|r| !r.is_empty()) {
+            out.push(rows);
+        }
+    }
+    out
+}
+
 /// A `colspan`/`rowspan` attribute: at least 1, at most `max` (the sheet's extent), so a hostile
 /// "999999999999" is clamped before anything is expanded.
 fn span(attrs: &str, name: &str, max: usize) -> usize {

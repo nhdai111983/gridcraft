@@ -222,6 +222,21 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Advanced" => "Nâng cao",
         "Advanced Filter" => "Lọc nâng cao",
         "Get Data\n(Text/CSV)" => "Lấy dữ liệu\n(Text/CSV)",
+        "From\nWeb" => "Từ\nweb",
+        "From Web" => "Từ web",
+        "Import a table from a web page" => "Nhập một bảng từ trang web",
+        "Web address:" => "Địa chỉ web:",
+        "Table number (0 = the largest):" => "Số thứ tự bảng (0 = bảng lớn nhất):",
+        "The table goes on a new sheet. Only the page itself is read: nothing is signed in." => {
+            "Bảng được đưa vào một trang tính mới. Chỉ đọc chính trang web đó, không đăng nhập gì."
+        }
+        "Type a web address that starts with http:// or https://." => "Hãy gõ địa chỉ web bắt đầu bằng http:// hoặc https://.",
+        "Getting a page from the web needs the desktop app." => "Lấy trang từ web chỉ dùng được trong ứng dụng máy tính.",
+        "Getting the page…" => "Đang lấy trang…",
+        "The web table is on a new sheet." => "Bảng từ web đã nằm trên một trang tính mới.",
+        "Couldn't get data from the web:" => "Không lấy được dữ liệu từ web:",
+        "The page has no table to import." => "Trang này không có bảng nào để nhập.",
+        "The page is too large to import." => "Trang quá lớn để nhập.",
         "Remove\nDuplicates" => "Loại bỏ\ntrùng lặp",
         "Data\nValidation" => "Xác thực\ndữ liệu",
         "Data Validation" => "Xác thực dữ liệu",

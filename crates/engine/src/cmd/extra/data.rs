@@ -52,6 +52,61 @@ pub(super) fn get_data(s: &mut Session, p: &Json) -> Result<Json> {
     from_csv_as(s, p, "data.getData")
 }
 
+/// NexusOffice: `data.fromWeb`. A table of a web page into a new sheet, as a table. The page
+/// comes as `html` (the desktop app fetches the address typed in its dialog) or a saved page's
+/// `path`; the engine itself never goes on the network. `table` picks one of the page's tables
+/// (1 = the first); without it the largest is taken, which on most pages is the data and not the
+/// navigation.
+pub(super) fn from_web(s: &mut Session, p: &Json) -> Result<Json> {
+    const CMD: &str = "data.fromWeb";
+    let html = if let Some(h) = str_param(p, "html") {
+        h.to_string()
+    } else if let Some(path) = str_param(p, "path") {
+        gridcraft_xlsx::decode_text(&crate::io::read_file(path)?)
+    } else if str_param(p, "url").is_some() {
+        return Err(bad(CMD, "Getting a page from the web needs the desktop app; pass the page as `html` or a saved page's `path`."));
+    } else {
+        s.ui_requests.push(crate::UiRequest::Dialog("fromWeb".into(), json!({})));
+        return ok();
+    };
+    let found = crate::clip_html::tables(&html, gridcraft_core::MAX_ROWS as usize, gridcraft_core::MAX_COLS as usize);
+    if found.is_empty() {
+        return Err(EngineError::Other("The page has no table to import.".into()));
+    }
+    let size = |t: &Vec<Vec<crate::clip_html::HtmlCell>>| t.iter().map(Vec::len).sum::<usize>();
+    let pick = match p.get("table") {
+        None | Some(Json::Null) => found.iter().enumerate().max_by_key(|(i, t)| (size(t), std::cmp::Reverse(*i))).map_or(0, |(i, _)| i),
+        Some(v) => match v.as_u64().and_then(|n| usize::try_from(n).ok()) {
+            Some(n) if (1..=found.len()).contains(&n) => n - 1,
+            _ => return Err(bad(CMD, format!("`table` must be from 1 to {}", found.len()))),
+        },
+    };
+    let rows = found.get(pick).ok_or_else(|| bad(CMD, "no such table"))?;
+    // Through the CSV reader, like an opened web page: numbers, dates and text read the same way.
+    let mut text = String::new();
+    for row in rows {
+        let fields: Vec<String> = row
+            .iter()
+            .map(|cell| {
+                let field = cell.num.map_or_else(|| crate::clip_html::normalized(&cell.text), gridcraft_core::number_to_text);
+                if field.contains(['\t', '\n', '\r', '"']) { format!("\"{}\"", field.replace('"', "\"\"")) } else { field }
+            })
+            .collect();
+        text.push_str(&fields.join("\t"));
+        text.push('\n');
+    }
+    let mut args = json!({"text": text, "delimiter": "\t"});
+    for key in ["sheet", "locale"] {
+        if let Some(v) = p.get(key) {
+            args[key] = v.clone();
+        }
+    }
+    let mut r = from_csv_as(s, &args, CMD)?;
+    r["table"] = json!(pick + 1);
+    r["tables"] = json!(found.len());
+    Ok(r)
+}
+
 fn from_csv(s: &mut Session, p: &Json) -> Result<Json> {
     from_csv_as(s, p, "data.fromTableRange")
 }
@@ -209,5 +264,35 @@ mod tests {
         // Small imports still work.
         let out = s.execute("data.getData", json!({"text": r#"[{"a": 1}, {"b": 2}]"#})).unwrap();
         assert_eq!((out["rows"].as_u64(), out["cols"].as_u64()), (Some(3), Some(2)), "{out}");
+    }
+
+    /// A web page's data table lands in a new sheet as a table, not its navigation table; the
+    /// cells keep numbers as numbers and the page's letters.
+    #[test]
+    fn from_web_imports_the_largest_table_of_a_page() {
+        let mut s = s();
+        let page = r#"<html><body>
+            <table class=nav><tr><td>Home</td><td>About</td></tr></table>
+            <table></table>
+            <TABLE border=1>
+              <tr><th>Tỉnh</th><th>Dân số</th></tr>
+              <tr><td>Hà Nội</td><td>8400000</td></tr>
+              <tr><td>Đà Nẵng &amp; Quảng Nam</td><td>2700000</td></tr>
+            </TABLE></body></html>"#;
+        let sheets = s.doc().unwrap().wb.sheets.len();
+        let out = s.execute("data.fromWeb", json!({"html": page})).unwrap();
+        assert_eq!((out["rows"].as_u64(), out["cols"].as_u64(), out["tables"].as_u64()), (Some(3), Some(2), Some(2)), "{out}");
+        let d = s.doc().unwrap();
+        assert_eq!(d.wb.sheets.len(), sheets + 1, "a new sheet");
+        let sh = d.wb.active().unwrap();
+        assert_eq!(sh.value(gridcraft_core::CellRef::new(2, 0)).display(), "Đà Nẵng & Quảng Nam");
+        assert!(matches!(sh.value(gridcraft_core::CellRef::new(1, 1)), gridcraft_core::Value::Number(_)), "numbers stay numbers");
+        assert_eq!(sh.tables.len(), 1, "imported as a table");
+        // A chosen table, and refusals that say why.
+        let nav = s.execute("data.fromWeb", json!({"html": page, "table": 1})).unwrap();
+        assert_eq!(nav["rows"].as_u64(), Some(1), "{nav}");
+        assert!(s.execute("data.fromWeb", json!({"html": page, "table": 3})).is_err());
+        assert!(s.execute("data.fromWeb", json!({"html": "<p>no tables</p>"})).is_err());
+        assert!(s.execute("data.fromWeb", json!({"url": "https://example.com"})).is_err(), "the engine never fetches");
     }
 }

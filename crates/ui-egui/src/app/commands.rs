@@ -202,6 +202,10 @@ impl SheetApp {
         if id == "insert.screenshot" && p.get("base64").is_none() {
             return Some(crate::nexus_screen_clip::start(self));
         }
+        // NexusOffice: Data › From Web with an address: the host fetches the page first.
+        if id == "data.fromWeb" && p.get("url").is_some() && p.get("html").is_none() && p.get("path").is_none() {
+            return Some(crate::nexus_web_data::start(self, p));
+        }
         let r = match id {
             "ui.window.minimize" => {
                 self.viewport_commands.push(egui::ViewportCommand::Minimized(true));

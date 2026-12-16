@@ -625,6 +625,18 @@ impl Dialog {
                 d.title = "Diagram".into();
                 d
             }
+            // NexusOffice: Data › From Web. The table number 0 takes the page's largest table.
+            "fromWeb" => Dialog::form(
+                "fromWeb",
+                "From Web",
+                "data.fromWeb",
+                vec![
+                    Text { key: "url", label: "Web address:" },
+                    Number { key: "table", label: "Table number (0 = the largest):" },
+                    Note("The table goes on a new sheet. Only the page itself is read: nothing is signed in.".into()),
+                ],
+                json!({"url": p("url").as_str().unwrap_or("https://"), "table": 0}),
+            ),
             "signatureLine" => Dialog::form(
                 "signatureLine",
                 "Signature Line",

@@ -8,6 +8,11 @@ pub(super) fn data(app: &mut SheetApp, ui: &mut Ui) {
         if gd.clicked() {
             app.open_dialog("open", json!({}));
         }
+        let web = big_button(ui, Icon::Link, "From\nWeb", "Import a table from a web page", false);
+        control_keytip(app, ui, &web, "data.fromWeb");
+        if web.clicked() {
+            app.open_dialog("fromWeb", json!({}));
+        }
     });
     sep(ui);
     group(ui, app, "Sort & Filter", |ui, app| {

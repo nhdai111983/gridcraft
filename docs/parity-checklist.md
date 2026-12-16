@@ -4,7 +4,7 @@
 
 Each entry is an Excel ribbon or menu command (feature names only). It counts as implemented when GridCraft registers a command with the same id. This measures breadth only; the overall assessment (depth, fidelity, effort) is in [target-app-parity.md](target-app-parity.md).
 
-**Overall: 287 / 296 commands implemented (97.0%).**
+**Overall: 288 / 296 commands implemented (97.3%).**
 
 | Tab | Implemented | Total | Parity |
 |---|---|---|---|
@@ -14,7 +14,7 @@ Each entry is an Excel ribbon or menu command (feature names only). It counts as
 | Draw | 4 | 4 | 100% |
 | Page Layout | 23 | 23 | 100% |
 | Formulas | 23 | 23 | 100% |
-| Data | 23 | 28 | 82% |
+| Data | 24 | 28 | 86% |
 | Review | 16 | 18 | 89% |
 | View | 21 | 21 | 100% |
 | Automate | 4 | 4 | 100% |
@@ -238,12 +238,13 @@ Implemented:
 - `formulas.calculateNow` Calculate Now (Calculation)
 - `formulas.calculateSheet` Calculate Sheet (Calculation)
 
-## Data (23 / 28, 82%)
+## Data (24 / 28, 86%)
 
 Implemented:
 
 - `data.getData` Get Data (Get & Transform Data)
 - `data.fromTextCsv` From Text/CSV (Get & Transform Data)
+- `data.fromWeb` From Web (Get & Transform Data)
 - `data.fromTableRange` From Table/Range (Get & Transform Data)
 - `data.refreshAll` Refresh All (Queries & Connections)
 - `data.queriesConnections` Queries & Connections (Queries & Connections)
@@ -268,7 +269,6 @@ Implemented:
 
 Missing:
 
-- `data.fromWeb` From Web (Get & Transform Data)
 - `data.stocks` Stocks (Data Types)
 - `data.geography` Geography (Data Types)
 - `data.relationships` Relationships (Data Tools)

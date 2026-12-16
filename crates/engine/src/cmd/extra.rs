@@ -23,7 +23,7 @@ mod window;
 pub(crate) use cells::is_checkbox_cell;
 use cells::{background, checkbox, draw_border, new_cell_style, recently_used, theme_colors, theme_fonts, toggle_checkbox, use_in_formula};
 use chart::{add_element, change_colors, format_series, move_chart, quick_layout, select_data, set_values_range};
-use data::{from_table_range, from_text_csv, get_data, queries, table_resize};
+use data::{from_table_range, from_text_csv, from_web, get_data, queries, table_resize};
 use objects::{align, arrange, rotate, selection_pane, shape_fill, shape_outline};
 pub(crate) use scripts::has_scripts;
 use scripts::{all_scripts, delete_script, new_script, record, run_script, stop_action, trust_scripts};
@@ -210,6 +210,15 @@ pub fn specs() -> Vec<CommandSpec> {
             "{path | text, delimiter?: \",\", sheet?: new sheet name, locale?: \"vi-VN\" (values and, with no delimiter, the separator)} → imports into a new sheet as a table",
             has_doc,
             from_text_csv
+        ),
+        cmd!(
+            "data.fromWeb",
+            "From Web",
+            ["Data", "Get & Transform Data"],
+            None,
+            "{html | path, table?: 1-based (default: the largest), sheet?, locale?} → a table of a web page into a new sheet as a table",
+            has_doc,
+            from_web
         ),
         cmd!(
             "data.getData",
