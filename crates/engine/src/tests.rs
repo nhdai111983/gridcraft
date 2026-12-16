@@ -7734,6 +7734,41 @@ fn a_diagram_is_drawn_as_shapes_that_survive_xlsx_and_undo_in_one_step() {
     assert_eq!(s.doc().unwrap().wb.active().unwrap().shapes.len(), before, "a refused diagram adds nothing");
 }
 
+/// NexusOffice: Insert › Timeline over a table's date column: one tile per month, oldest first; a
+/// click shows that month's rows, Ctrl+click stretches the run, clicking the only month shown
+/// shows everything again; the filter (a date range) survives a save as .xlsx.
+#[test]
+fn a_timeline_filters_a_table_by_a_run_of_months() {
+    let mut s = s();
+    for (i, (d, v)) in [("2026-03-05", 1), ("2026-01-20", 2), ("2026-02-11", 3), ("2026-03-28", 4), ("2026-05-02", 5)].iter().enumerate() {
+        let row = i + 2;
+        s.execute("cell.set", json!({"cell": format!("A{row}"), "input": d})).unwrap();
+        s.execute("cell.set", json!({"cell": format!("B{row}"), "input": v.to_string()})).unwrap();
+    }
+    s.execute("range.setValues", json!({"range": "A1", "values": [["Ngày", "Số"]]})).unwrap();
+    s.execute("insert.table", json!({"range": "A1:B6", "name": "Ban"})).unwrap();
+    s.execute("selection.set", json!({"cell": "B2"})).unwrap();
+    let id = s.execute("insert.timeline", json!({})).unwrap()["slicer"].as_u64().unwrap();
+    let shown = |s: &Session| -> Vec<u32> { (2..=6).filter(|r| !s.doc().unwrap().wb.active().unwrap().is_row_hidden(r - 1)).collect() };
+    let wb = &s.doc().unwrap().wb;
+    let sl = wb.active().unwrap().slicers.iter().find(|x| u64::from(x.id) == id).unwrap().clone();
+    assert_eq!(sl.column, "Ngày", "the column of dates, though the active cell was in another");
+    let tiles: Vec<String> = crate::cmd::slicer::slicer_items(wb, wb.active_sheet(), &sl).into_iter().map(|t| t.0).collect();
+    assert_eq!(tiles, ["01/2026", "02/2026", "03/2026", "05/2026"], "months with dates, oldest first");
+    assert_eq!(shown(&s).len(), 5, "a new timeline filters nothing");
+    s.execute("slicer.toggle", json!({"slicer": id, "value": "03/2026"})).unwrap();
+    assert_eq!(shown(&s), [2, 5], "March's two rows");
+    s.execute("slicer.toggle", json!({"slicer": id, "value": "01/2026", "multi": true})).unwrap();
+    assert_eq!(shown(&s), [2, 3, 4, 5], "January to March");
+    let (reopened, _) = gridcraft_xlsx::read_xlsx(&gridcraft_xlsx::write_xlsx(&s.doc().unwrap().wb).unwrap()).unwrap();
+    let back = &reopened.sheets[reopened.active_sheet()];
+    assert!((2..=6).filter(|r| back.is_row_hidden(r - 1)).eq([6]), "a saved .xlsx keeps the date filter");
+    s.execute("slicer.toggle", json!({"slicer": id, "value": "05/2026"})).unwrap();
+    s.execute("slicer.toggle", json!({"slicer": id, "value": "05/2026"})).unwrap();
+    assert_eq!(shown(&s).len(), 5, "clicking the only month shown shows everything");
+    assert!(s.execute("insert.timeline", json!({"column": "Số"})).is_err(), "a column without dates is refused");
+}
+
 /// Review › Show Changes lists each cell edit, newest first, with what the cell held before and
 /// after and who made it; a range narrows the list, and a large edit is one entry with a count.
 #[test]
