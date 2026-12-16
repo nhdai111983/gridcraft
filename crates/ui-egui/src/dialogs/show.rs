@@ -16,6 +16,15 @@ use super::{Dialog, Field, Json, Key, Map, RefPick, SheetApp, json, vec2};
 use crate::nexus_i18n::{t, tf};
 use gridcraft_engine::model::PageOrder;
 
+/// NexusOffice: Insert › Diagram's items, one per `;`.
+fn diagram_items(d: &Dialog, v: &mut Json) {
+    let text = d.values.get("itemsText").and_then(Json::as_str).unwrap_or_default();
+    v["items"] = Json::Array(text.split(';').map(str::trim).filter(|t| !t.is_empty()).map(|t| json!(t)).collect());
+    if let Some(m) = v.as_object_mut() {
+        m.remove("itemsText");
+    }
+}
+
 /// Builds the command params from form values for dialogs that need translation.
 /// The parameters OK sends to the dialog's command: its field values, reshaped per dialog.
 /// Unchanged hyperlink display text is omitted so its number or formula stays intact.
@@ -67,14 +76,7 @@ pub(crate) fn build_params(d: &Dialog) -> Json {
             }
             v["delimiters"] = Json::Array(delims);
         }
-        // NexusOffice: Insert › Diagram's items, one per `;`.
-        "diagram" => {
-            let text = d.values.get("itemsText").and_then(Json::as_str).unwrap_or_default();
-            v["items"] = Json::Array(text.split(';').map(str::trim).filter(|t| !t.is_empty()).map(|t| json!(t)).collect());
-            if let Some(m) = v.as_object_mut() {
-                m.remove("itemsText");
-            }
-        }
+        "diagram" => diagram_items(d, &mut v),
         "removeDuplicates" | "subtotal" => {
             if let Some(t) = d.values.get("columnsText").and_then(Json::as_str).filter(|t| !t.trim().is_empty()) {
                 v["columns"] = Json::Array(t.split(',').map(|c| json!(c.trim().to_ascii_uppercase())).collect());
