@@ -20,6 +20,21 @@ pub(super) fn review(app: &mut SheetApp, ui: &mut Ui) {
         }
     });
     sep(ui);
+    // NexusOffice: cells typed in the old TCVN3 and VNI fonts to Unicode.
+    group(ui, app, "Language", |ui, app| {
+        let __k = big_button(ui, Icon::Find, "Convert\nEncoding", "Convert Vietnamese Encoding", false);
+        if __k.clicked() {
+            let id = gridcraft_engine::cmd::nexus_vn_encoding::ID;
+            match app.run(id, json!({})) {
+                Ok(out) if out.get("cells").and_then(serde_json::Value::as_u64) == Some(0) => {
+                    crate::nexus_announce::say(app, "No text in TCVN3 or VNI fonts was found.");
+                }
+                Ok(_) => crate::nexus_announce::say(app, "Vietnamese text converted to Unicode"),
+                Err(_) => act(app, id, json!({})),
+            }
+        }
+    });
+    sep(ui);
     group(ui, app, "Comments", |ui, app| {
         let __k = big_button(ui, Icon::Comment, "New\nComment", "New Comment", false);
         control_keytip(app, ui, &__k, "dialog:comment");

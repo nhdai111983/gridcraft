@@ -15,6 +15,7 @@ pub mod formulas;
 pub mod insert;
 pub mod inspect;
 pub mod macros;
+pub mod nexus_vn_encoding;
 pub mod pivot;
 pub mod print;
 pub mod python;
@@ -182,6 +183,7 @@ pub fn command_specs() -> &'static [CommandSpec] {
         v.extend(solver::specs());
         v.extend(pivot::specs());
         v.extend(python::specs());
+        v.extend(nexus_vn_encoding::specs());
         v.extend(slicer::specs());
         v.extend(whatif::specs());
         v.extend(forecast::specs());
