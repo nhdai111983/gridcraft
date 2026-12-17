@@ -12,7 +12,7 @@ use gridcraft_core::{CellRef, Value};
 use serde_json::{Value as Json, json};
 
 use super::{CommandSpec, Result, Session, bad, cmd, edit, has_doc, str_param, target_ranges};
-use crate::nexus_vn_legacy::{Legacy, legacy_of_font, to_unicode, unicode_font_for};
+use crate::nexus_vn_legacy::{Legacy, legacy_of_font, looks_unicode, to_unicode, unicode_font_for};
 
 /// The command id.
 pub const ID: &str = "tools.vietnameseEncoding";
@@ -23,7 +23,7 @@ pub fn specs() -> Vec<CommandSpec> {
         "Convert Vietnamese Encoding",
         ["Review", "Language"],
         None,
-        "{from?: \"auto\" | \"tcvn3\" | \"vni\", font?: name, range?} → {cells, sheets, fonts: {old: new}}: text cells in TCVN3 (.Vn… fonts, .Vn…H in capitals) or VNI (VNI-… fonts) become Unicode in the matching Unicode font (or `font`). \"auto\" (the default) converts every such cell on every sheet; \"tcvn3\" or \"vni\" converts the selected text cells whatever their font. Formulas are left alone. One undo step.",
+        "{from?: \"auto\" | \"tcvn3\" | \"vni\", font?: name, range?} → {cells, sheets, skipped, fonts: {old: new}}: text cells in TCVN3 (.Vn… fonts, .Vn…H in capitals) or VNI (VNI-… fonts) become Unicode in the matching Unicode font (or `font`). \"auto\" (the default) converts every such cell on every sheet; \"tcvn3\" or \"vni\" converts the selected text cells whatever their font. Formulas are left alone, and so are cells that already hold Unicode Vietnamese (counted in `skipped`). One undo step.",
         has_doc,
         convert
     )]
@@ -42,6 +42,7 @@ fn convert(s: &mut Session, p: &Json) -> Result<Json> {
     let chosen = str_param(p, "font").map(str::trim).filter(|f| !f.is_empty()).map(str::to_string);
     let mut fonts: BTreeMap<String, String> = BTreeMap::new();
     let mut changes: Vec<Change> = Vec::new();
+    let mut skipped = 0usize;
     {
         let wb = &s.doc()?.wb;
         let mut look = |sheet: usize, at: CellRef, cell: &gridcraft_model::Cell| {
@@ -53,6 +54,10 @@ fn convert(s: &mut Session, p: &Json) -> Result<Json> {
                 (None, Some(found)) => found,
                 (None, None) => return,
             };
+            if looks_unicode(text) {
+                skipped += 1;
+                return;
+            }
             let new_font =
                 chosen.clone().unwrap_or_else(|| if legacy_of_font(font).is_some() { unicode_font_for(font) } else { font.as_str() }.to_string());
             fonts.insert(font.clone(), new_font.clone());
@@ -95,7 +100,7 @@ fn convert(s: &mut Session, p: &Json) -> Result<Json> {
             Ok(())
         })?;
     }
-    Ok(json!({"cells": cells, "sheets": sheets, "fonts": fonts}))
+    Ok(json!({"cells": cells, "sheets": sheets, "skipped": skipped, "fonts": fonts}))
 }
 
 #[cfg(test)]
@@ -149,6 +154,24 @@ mod tests {
         assert_eq!(text(&s, "A2"), "Hä vµ tªn");
         assert_eq!(s.execute(ID, json!({})).unwrap()["cells"], 3);
         assert_eq!(s.execute(ID, json!({})).unwrap()["cells"], 0, "a second run finds nothing");
+    }
+
+    /// Text typed in Unicode into a cell that still has an old font (Unikey over `.VnTime`) is
+    /// left as it is and counted as skipped, rather than read as TCVN3 or VNI and garbled.
+    #[test]
+    fn unicode_text_in_an_old_font_is_kept() {
+        let mut s = Session::new();
+        s.new_workbook();
+        for (cell, font) in [("A1", ".VnTime"), ("A2", "VNI-Times")] {
+            s.execute("cell.set", json!({"cell": cell, "input": "Tiếng Việt có dấu"})).unwrap();
+            s.execute("home.fontName", json!({"range": cell, "name": font})).unwrap();
+        }
+        let out = s.execute(ID, json!({})).unwrap();
+        assert_eq!(text(&s, "A1"), "Tiếng Việt có dấu");
+        assert_eq!(text(&s, "A2"), "Tiếng Việt có dấu");
+        assert_eq!(out["skipped"], 2, "{out}");
+        s.execute(ID, json!({"from": "tcvn3", "range": "A1"})).unwrap();
+        assert_eq!(text(&s, "A1"), "Tiếng Việt có dấu", "a given encoding doesn't garble it either");
     }
 
     /// BR-VNENC-04: a given encoding converts the selected text cells whatever their font.
