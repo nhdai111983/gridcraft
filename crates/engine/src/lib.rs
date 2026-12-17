@@ -18,6 +18,7 @@ pub mod io;
 pub mod links;
 pub mod macros;
 mod nexus_typed;
+pub mod nexus_vn_legacy;
 pub mod outline;
 pub mod paper;
 pub mod pivot;
