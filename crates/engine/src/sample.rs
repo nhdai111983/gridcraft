@@ -11,11 +11,18 @@ use crate::{DocState, Session};
 pub const SAMPLES: &[(&str, &str)] = &[("budget", "Household Budget"), ("sales", "Quarterly Sales Dashboard"), ("grades", "Gradebook")];
 
 pub fn title(name: &str) -> String {
+    // NexusOffice (W1.3): the Vietnamese office templates.
+    if let Some(t) = crate::nexus_templates_vi::title(name) {
+        return t.into();
+    }
     SAMPLES.iter().find(|(n, _)| *n == name).map(|(_, t)| t.to_string()).unwrap_or_else(|| "Sample".into())
 }
 
 /// Builds a sample by replaying commands (so samples also exercise the command layer).
 pub fn build(name: &str) -> Option<Workbook> {
+    if name.starts_with("vi.") {
+        return crate::nexus_templates_vi::build(name);
+    }
     let mut s = Session::new();
     let mut wb = Workbook::new();
     if let Some(sh) = wb.sheet_mut(0) {
