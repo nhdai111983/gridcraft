@@ -163,6 +163,7 @@ pub(crate) fn paint_pages(input: PagePaintInput<'_>, cf: &mut CfCache) -> Vec<gr
         painted += 1;
         let pc = p.with_clip_rect(clip);
         let active_row = app.ui.highlight_active_row.then_some(sel.active.row);
+        let active_col = app.ui.highlight_active_col.then_some(sel.active.col);
         grid::paint_quadrant(grid::QuadrantPaint {
             painter: &pc,
             geo,
@@ -174,12 +175,13 @@ pub(crate) fn paint_pages(input: PagePaintInput<'_>, cf: &mut CfCache) -> Vec<gr
             cf,
             tokens: t,
             active_row,
+            active_col,
         });
         if !pg.is_data_page(i, j) {
             // "Click to add data" pages: faded until something is typed there.
             pc.rect_filled(clip, 0.0, t.grid_bg.gamma_multiply(0.75));
             // The fade would all but hide the active row's band: it goes on again.
-            if let Some(band) = active_row.and_then(|row| grid::active_row_band(geo, sh, row, rows, cols)) {
+            for band in grid::active_bands(geo, sh, active_row, active_col, rows, cols) {
                 pc.rect_filled(band, 0.0, t.active_row);
             }
             let size = (14.0 * geo.z / DISPLAY_SCALE).clamp(8.0, 22.0);

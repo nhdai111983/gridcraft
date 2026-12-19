@@ -148,3 +148,28 @@ fn with_frozen_panes_the_band_crosses_the_frozen_columns() {
     assert_eq!(bands.len(), 2, "the frozen columns' pane and the scrolling one: {bands:?}");
     assert_eq!(bands[0].top(), bands[1].top());
 }
+
+/// NexusOffice (W1.6): with the row and the column on, the column is tinted above and below the
+/// row band, so the active cell is tinted once; the View switch turns both on and off.
+#[test]
+fn row_and_column_cross_at_the_active_cell_once() {
+    let mut h = harness(book("C5"));
+    assert_eq!(h.state_mut().run("view.highlightRowAndColumn", json!({})), Ok(json!({"on": true})));
+    h.run_steps(2);
+    let bands = tinted(&h);
+    let app = h.state();
+    let sheet = app.session.active().unwrap().wb.active().unwrap();
+    let geo = Geo::new(sheet, app.grid.rect.unwrap(), app.view().scroll);
+    let cell = geo.cell_rect(sheet, CellRef::parse("C5").unwrap());
+    let covering = bands.iter().filter(|b| b.contains(cell.center())).count();
+    assert_eq!(covering, 1, "the active cell is tinted once: {bands:?}");
+    let below = geo.cell_rect(sheet, CellRef::parse("C12").unwrap());
+    assert!(bands.iter().any(|b| b.contains(below.center())), "the column is tinted below: {bands:?}");
+    let above = geo.cell_rect(sheet, CellRef::parse("C2").unwrap());
+    assert!(bands.iter().any(|b| b.contains(above.center())), "and above: {bands:?}");
+    let aside = geo.cell_rect(sheet, CellRef::parse("E9").unwrap());
+    assert!(!bands.iter().any(|b| b.contains(aside.center())), "nothing else: {bands:?}");
+    assert_eq!(h.state_mut().run("view.highlightRowAndColumn", json!({})), Ok(json!({"on": false})));
+    h.run_steps(2);
+    assert!(tinted(&h).is_empty());
+}

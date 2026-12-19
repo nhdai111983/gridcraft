@@ -105,6 +105,8 @@ pub(crate) struct QuadrantPaint<'a> {
     pub(crate) tokens: &'a Tokens,
     /// The row to tint, when "Highlight the active cell's row" is on.
     pub(crate) active_row: Option<u32>,
+    /// The column to tint, when "Highlight the active cell's column" is on.
+    pub(crate) active_col: Option<u32>,
 }
 
 /// Paint a worksheet quadrant, including backgrounds, borders, and text.
