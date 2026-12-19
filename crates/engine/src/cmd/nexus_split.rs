@@ -4,6 +4,7 @@
 
 use std::path::Path;
 
+use gridcraft_formula::Expr;
 use gridcraft_model::Visibility;
 use serde_json::{Value as Json, json};
 
@@ -42,7 +43,7 @@ fn split(s: &mut Session, p: &Json) -> Result<Json> {
         .iter()
         .enumerate()
         .filter(|(_, sh)| match &wanted {
-            Some(names) => names.iter().any(|n| n.eq_ignore_ascii_case(&sh.name)),
+            Some(names) => names.iter().any(|n| gridcraft_formula::same_name(n, &sh.name)),
             None => sh.visibility == Visibility::Visible,
         })
         .map(|(i, _)| i)
@@ -74,9 +75,12 @@ fn split(s: &mut Session, p: &Json) -> Result<Json> {
 fn only_sheet(wb: &gridcraft_model::Workbook, i: usize) -> Result<(gridcraft_model::Workbook, usize)> {
     let mut wb = wb.clone();
     let mut frozen = 0usize;
+    let keep = wb.sheets.get(i).map(|sh| sh.name.clone()).unwrap_or_default();
+    let away = elsewhere(&wb, i, &keep);
     if let Some(sh) = wb.sheets.get_mut(i) {
         let sh = std::sync::Arc::make_mut(sh);
-        let cross: Vec<_> = sh.cells.iter().filter(|(_, c)| c.formula.as_ref().is_some_and(|f| f.text.contains('!'))).map(|(at, _)| at).collect();
+        let cross: Vec<_> =
+            sh.cells.iter().filter(|(_, c)| c.formula.as_ref().is_some_and(|f| reads_elsewhere(&f.text, &away))).map(|(at, _)| at).collect();
         for at in cross {
             if let Some(c) = sh.cells.get_mut(at) {
                 c.formula = None;
@@ -85,7 +89,6 @@ fn only_sheet(wb: &gridcraft_model::Workbook, i: usize) -> Result<(gridcraft_mod
         }
         sh.visibility = Visibility::Visible;
     }
-    let keep = wb.sheets.get(i).map(|sh| sh.name.clone()).unwrap_or_default();
     let mut t = Session::new();
     t.add_document(DocState::new(wb, None, keep.clone(), crate::Trust::Local));
     loop {
@@ -98,6 +101,47 @@ fn only_sheet(wb: &gridcraft_model::Workbook, i: usize) -> Result<(gridcraft_mod
     let out = (*t.doc()?.wb).clone();
     out.set_active_sheet(0);
     Ok((out, frozen))
+}
+
+/// The defined names that read a sheet other than `keep`, and the tables on other sheets: a
+/// formula using one of them would turn to #REF! once those sheets are gone.
+fn elsewhere(wb: &gridcraft_model::Workbook, i: usize, keep: &str) -> Vec<String> {
+    let names = wb.names.iter().filter(|n| n.scope.is_none_or(|sc| sc == i)).filter(|n| {
+        gridcraft_formula::parse(&n.formula).map_or(n.formula.contains('!'), |e| {
+            let mut other = false;
+            e.walk(&mut |x| {
+                if let Expr::Ref(r) = x
+                    && r.sheet_name().is_some_and(|sh| !gridcraft_formula::same_name(sh, keep))
+                {
+                    other = true;
+                }
+            });
+            other
+        })
+    });
+    let tables = wb.sheets.iter().enumerate().filter(|(j, _)| *j != i).flat_map(|(_, sh)| sh.tables.iter().map(|t| &t.name));
+    names.map(|n| n.name.clone()).chain(tables.cloned()).collect()
+}
+
+/// Whether a formula reads another sheet: directly (`Sheet2!A1`), or through a name or table
+/// from [`elsewhere`].
+fn reads_elsewhere(text: &str, away: &[String]) -> bool {
+    if text.contains('!') {
+        return true;
+    }
+    let Ok(e) = gridcraft_formula::parse(text.trim_start_matches('=')) else { return false };
+    let mut hit = false;
+    e.walk(&mut |x| {
+        let used = match x {
+            Expr::Name(n) => Some(n.as_str()),
+            Expr::Struct(t) => Some(t.table.as_str()),
+            _ => None,
+        };
+        if used.is_some_and(|n| away.iter().any(|a| gridcraft_formula::same_name(a, n))) {
+            hit = true;
+        }
+    });
+    hit
 }
 
 /// `name` without the characters a Windows file name can't hold.
@@ -172,6 +216,25 @@ mod tests {
         // A second split doesn't write over the first.
         let again = s.execute(ID, json!({"dir": dir.to_string_lossy(), "sheets": ["Sheet1"]})).unwrap();
         assert!(again["files"][0].as_str().unwrap().ends_with("Sheet1 (2).xlsx"), "{again}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A formula that reads another sheet through a defined name keeps its value too, rather
+    /// than turning to #REF! when that sheet is left out; a sheet is found by its name in any case.
+    #[test]
+    fn a_name_reading_another_sheet_is_frozen() {
+        let mut s = Session::new();
+        s.new_workbook();
+        s.execute("cell.set", json!({"cell": "A1", "input": "5"})).unwrap();
+        s.execute("formulas.defineName", json!({"name": "Tong", "refersTo": "=Sheet1!$A$1"})).unwrap();
+        s.execute("home.insertSheet", json!({"name": "Báo cáo"})).unwrap();
+        s.execute("cell.set", json!({"cell": "A1", "input": "=Tong*2"})).unwrap();
+        let dir = tmp("name");
+        let r = s.execute(ID, json!({"dir": dir.to_string_lossy(), "sheets": ["BÁO CÁO"]})).unwrap();
+        let mut b = open(r["files"][0].as_str().unwrap());
+        let cell = b.execute("cell.get", json!({"cell": "A1"})).unwrap();
+        assert_ne!(cell["type"], "error", "the value survives: {cell}");
+        assert_eq!(cell["value"], s.execute("cell.get", json!({"cell": "A1"})).unwrap()["value"]);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
