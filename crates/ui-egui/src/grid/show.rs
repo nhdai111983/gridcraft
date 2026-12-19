@@ -446,6 +446,7 @@ fn paint_panes(input: PanesInput<'_>, cf: &mut CfCache) -> Vec<PaneQuad> {
         }
         let p = painter.with_clip_rect(*clip);
         let active_row = app.ui.highlight_active_row.then_some(sel.active.row);
+        let active_col = app.ui.highlight_active_col.then_some(sel.active.col);
         paint_quadrant(QuadrantPaint {
             painter: &p,
             geo,
@@ -457,6 +458,7 @@ fn paint_panes(input: PanesInput<'_>, cf: &mut CfCache) -> Vec<PaneQuad> {
             cf,
             tokens: t,
             active_row,
+            active_col,
         });
         paint_selection(SelectionPaintInput { painter: &p, geo, sheet: sh, selection: sel, outline, tokens: t, app, rows: *rows, cols: *cols });
     }

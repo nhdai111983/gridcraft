@@ -285,6 +285,17 @@ impl SheetApp {
                 self.ui.highlight_active_row = p.get("on").and_then(Json::as_bool).unwrap_or(!self.ui.highlight_active_row);
                 Ok(json!({"on": self.ui.highlight_active_row}))
             }
+            "options.highlightActiveColumn" => {
+                self.ui.highlight_active_col = p.get("on").and_then(Json::as_bool).unwrap_or(!self.ui.highlight_active_col);
+                Ok(json!({"on": self.ui.highlight_active_col}))
+            }
+            "view.highlightRowAndColumn" => {
+                // On when either was off; off only when both were on.
+                let on = p.get("on").and_then(Json::as_bool).unwrap_or(!(self.ui.highlight_active_row && self.ui.highlight_active_col));
+                self.ui.highlight_active_row = on;
+                self.ui.highlight_active_col = on;
+                Ok(json!({"on": on}))
+            }
             "view.interfaceScale" => {
                 // `{"percent": 125}` or `{"percent": "auto"}`; out-of-range values are clamped.
                 let percent = match p.get("percent") {

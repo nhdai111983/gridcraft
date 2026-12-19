@@ -55,6 +55,16 @@ pub(super) fn view(app: &mut SheetApp, ui: &mut Ui) {
                 act(app, "view.headings", json!({"on": h}));
             }
         });
+        ui.add_space(6.0);
+        stack(ui, |ui| {
+            // NexusOffice (W1.6): the active cell's row and column tinted, so the eye keeps its
+            // place in a big table.
+            let mut both = app.ui.highlight_active_row && app.ui.highlight_active_col;
+            let resp = ui.checkbox(&mut both, lang.tr("Row and Column Highlight"));
+            if resp.changed() {
+                act(app, "view.highlightRowAndColumn", json!({"on": both}));
+            }
+        });
     });
     sep(ui);
     group(ui, app, "Zoom", |ui, app| {

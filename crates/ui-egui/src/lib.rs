@@ -135,6 +135,9 @@ pub struct UiState {
     /// Tint the active cell's whole row (File ▸ Options ▸ General), on every sheet and workbook, so
     /// the eye keeps its place across a wide table. A preference: nothing goes into the file.
     pub highlight_active_row: bool,
+    /// Tint the active cell's whole column too (File ▸ Options ▸ General; with the row: View ▸
+    /// Show ▸ Row and Column Highlight). A preference: nothing goes into the file.
+    pub highlight_active_col: bool,
     /// AutoSave (the title-bar switch): save saved-to-file .xlsx workbooks shortly after every
     /// change. A preference like the rest of this struct — it stays on across restarts (#1901).
     pub autosave: bool,
@@ -200,6 +203,7 @@ impl Default for UiState {
             animations: true,
             autocomplete: true,
             highlight_active_row: false,
+            highlight_active_col: false,
             autosave: false,
             recent: vec![],
             keytip_invoke: None,
