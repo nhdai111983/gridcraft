@@ -65,6 +65,7 @@ fn merge(s: &mut Session, p: &Json) -> Result<Json> {
     let added = crate::cmd::commit(d, |cx| {
         let mut added = Vec::new();
         for src in &incoming {
+            let offset = cx.wb.sheets.len();
             let mut map: HashMap<StyleId, StyleId> = HashMap::new();
             for sheet in &src.sheets {
                 let mut sh = (**sheet).clone();
@@ -86,6 +87,7 @@ fn merge(s: &mut Session, p: &Json) -> Result<Json> {
                 added.push(sh.name.clone());
                 cx.wb.sheets.push(Arc::new(sh));
             }
+            carry_names(&mut cx.wb, src, offset);
         }
         cx.structural = true;
         Ok(added)
@@ -94,6 +96,29 @@ fn merge(s: &mut Session, p: &Json) -> Result<Json> {
     let d = s.doc_mut()?;
     d.sheet_selections.resize(n, crate::Selection::default());
     Ok(json!({ "sheets": added }))
+}
+
+/// The defined names of `src`, whose sheets now start at index `offset` of `wb`, so formulas
+/// that read through them keep their values. A sheet's own name moves with the sheet. A
+/// workbook name `wb` already has becomes a name of each of `src`'s sheets instead, so both
+/// files keep what the name meant to them. Nexus Sheet's own stored items (macros, scripts,
+/// views) stay with the workbook they came from.
+fn carry_names(wb: &mut Workbook, src: &Workbook, offset: usize) {
+    let same = |a: &str, b: &str| a.eq_ignore_ascii_case(b);
+    for n in &src.names {
+        match n.scope {
+            Some(i) => wb.names.push(gridcraft_model::DefinedName { scope: Some(offset + i), ..n.clone() }),
+            None if super::stash::holds_item(src, &n.name) => {}
+            None if wb.names.iter().any(|m| m.scope.is_none() && same(&m.name, &n.name)) => {
+                for i in 0..src.sheets.len() {
+                    if !src.names.iter().any(|m| m.scope == Some(i) && same(&m.name, &n.name)) {
+                        wb.names.push(gridcraft_model::DefinedName { scope: Some(offset + i), ..n.clone() });
+                    }
+                }
+            }
+            None => wb.names.push(n.clone()),
+        }
+    }
 }
 
 /// `wb` with each sheet whose name is in `taken` renamed to the next free "<name> (n)", through
@@ -175,6 +200,41 @@ mod tests {
         assert_eq!(s.execute("cell.get", json!({"cell": "A1"})).unwrap()["style"]["font"]["bold"], json!(true), "formatting carries over");
         s.execute("edit.undo", json!({})).unwrap();
         assert_eq!(s.doc().unwrap().wb.sheets.len(), 1, "one undo step");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A formula that reads through a defined name keeps its value and follows later edits,
+    /// also when the open workbook already has a name spelled the same way.
+    #[test]
+    fn names_come_along() {
+        let dir = tmp("names");
+        let mut b = Session::new();
+        b.new_workbook();
+        b.execute("cell.set", json!({"cell": "A1", "input": "10"})).unwrap();
+        b.execute("formulas.defineName", json!({"name": "Tong", "refersTo": "=Sheet1!$A$1"})).unwrap();
+        b.execute("home.insertSheet", json!({"name": "KQ"})).unwrap();
+        b.execute("cell.set", json!({"cell": "A1", "input": "=Tong*2"})).unwrap();
+        let path = dir.join("a.xlsx").to_string_lossy().into_owned();
+        b.execute("file.saveAs", json!({"path": path})).unwrap();
+        let mut s = Session::new();
+        s.new_workbook();
+        s.execute("cell.set", json!({"cell": "B1", "input": "1"})).unwrap();
+        s.execute("formulas.defineName", json!({"name": "TONG", "refersTo": "=Sheet1!$B$1"})).unwrap();
+        s.execute("cell.set", json!({"cell": "C1", "input": "=Tong+1"})).unwrap();
+        s.execute(ID, json!({"paths": [path]})).unwrap();
+        let names: Vec<String> = s.doc().unwrap().wb.sheets.iter().map(|sh| sh.name.clone()).collect();
+        let (src, kq) = (names.iter().position(|n| n == "Sheet1 (2)").unwrap(), names.iter().position(|n| n == "KQ").unwrap());
+        let value = |s: &mut Session, sheet: usize, cell: &str| {
+            s.execute("sheet.activate", json!({"sheet": sheet})).unwrap();
+            s.execute("cell.get", json!({"cell": cell})).unwrap()["value"].clone()
+        };
+        let first = value(&mut s, kq, "A1");
+        assert!(first.is_number(), "the merged formula still reads the name: {first}");
+        s.execute("sheet.activate", json!({"sheet": src})).unwrap();
+        s.execute("cell.set", json!({"cell": "A1", "input": "100"})).unwrap();
+        let after = value(&mut s, kq, "A1");
+        assert!(after.as_f64() > first.as_f64(), "it follows its own sheet: {first} → {after}");
+        assert_eq!(value(&mut s, 0, "C1"), json!(2.0), "the open workbook's name still means what it did");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
