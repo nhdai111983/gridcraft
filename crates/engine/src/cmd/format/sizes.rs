@@ -106,6 +106,7 @@ pub(super) fn col_width(s: &mut Session, p: &Json) -> Result<Json> {
             for c in a..=b {
                 let e = sh.cols.entry(c).or_default();
                 e.size = Some(w as f32);
+                e.widened = false;
                 e.hidden = w == 0.0;
             }
         }
@@ -257,6 +258,7 @@ pub(super) fn autofit_cols(s: &mut Session, p: &Json) -> Result<Json> {
         for (c, w) in widths {
             let e = sh.cols.entry(c).or_default();
             e.size = Some(w.ceil());
+            e.widened = false;
             e.hidden = false;
         }
         Ok(Json::Null)

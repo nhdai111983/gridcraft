@@ -1,4 +1,4 @@
-use super::day_count::{basis_arg, coup_daybs, coup_days, coup_daysnc, coupons, date, day_count, freq_arg, shift_months, year_basis, year_frac, ymd};
+use super::day_count::{basis_arg, coup_daybs, coup_days, coup_daysnc, coupons, date, day_count, freq_arg, shift_months, year_frac, ymd};
 use super::{Arg, CellError, Ctx, DateSystem, R, Value, days_in_month, has, num, num_val, opt_bool};
 
 // ---------------------------------------------------------------------------------------------
@@ -87,8 +87,10 @@ fn disc_args(a: &[Arg]) -> R<(f64, f64, f64, f64, u32)> {
     Ok((s, m, x, y, b))
 }
 
+/// The term as a fraction of a year: `YEARFRAC(settlement, maturity, basis)`. On an actual/actual
+/// basis a term over a year is measured in the average length of the years it touches.
 fn disc_frac(sys: DateSystem, s: f64, m: f64, b: u32) -> R<f64> {
-    Ok(day_count(sys, s, m, b)? / year_basis(sys, b, s)?)
+    year_frac(sys, s, m, b)
 }
 
 pub(super) fn disc(a: &[Arg], c: &mut dyn Ctx) -> R<Value> {

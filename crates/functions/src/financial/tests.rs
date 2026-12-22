@@ -418,3 +418,22 @@ fn accrintm_equal_dates_accrue_zero() {
         close(crate::call(crate::lookup("ACCRINTM").unwrap(), &args, &mut ctx), 0.0);
     }
 }
+
+/// Actual/actual (basis 1): the term is `YEARFRAC(settlement, maturity, 1)` years, also over a year.
+#[test]
+fn discount_securities_measure_long_terms_in_average_years() {
+    let long = |f: &str, to: i64, x: f64, y: f64| ev(f, vec![d(2018, 7, 1), d(to, 1, 1), n(x), n(y), n(1.0)]);
+    let relative = |v: Value, expected: f64| {
+        let Value::Number(x) = v else { panic!("expected {expected}, got {v:?}") };
+        assert!((x / expected - 1.0).abs() <= 1e-12, "got {x}, expected {expected}");
+    };
+    relative(long("DISC", 2048, 97.975, 100.0), 0.0006863841691213484);
+    relative(long("INTRATE", 2048, 100.0, 200.0), 0.03389551452451086);
+    relative(long("RECEIVED", 2028, 100.0, 0.05), 190.5213494867114);
+    relative(long("PRICEDISC", 2028, 0.05, 100.0), 52.48755599800896);
+    relative(long("YIELDDISC", 2028, 80.0, 100.0), 0.02630889709541395);
+    // The interest at maturity already accrues over the same fraction.
+    let term = ev("YEARFRAC", vec![d(2018, 7, 1), d(2048, 1, 1), n(1.0)]);
+    close_tol(term, 29.502428684977, 1e-13);
+    relative(ev("ACCRINTM", vec![d(2018, 7, 1), d(2048, 1, 1), n(0.1), n(10.0), n(1.0)]), 29.502428684977);
+}
