@@ -5,7 +5,8 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use gridcraft_model::{SheetUid, StyleId, Workbook};
+use gridcraft_core::{DateSystem, Value};
+use gridcraft_model::{Sheet, SheetUid, StyleId, ValidationKind, Workbook};
 use serde_json::{Value as Json, json};
 
 use super::{CommandSpec, Result, Session, bad, cmd, has_doc};
@@ -70,6 +71,7 @@ fn merge(s: &mut Session, p: &Json) -> Result<Json> {
             for sheet in &src.sheets {
                 let mut sh = (**sheet).clone();
                 sh.uid = SheetUid::fresh();
+                keep_dates(&mut sh, src, cx.wb.date_system);
                 let mut restyle = |id: StyleId| *map.entry(id).or_insert_with(|| cx.wb.styles.intern(src.styles.get(id).clone()));
                 let cells: Vec<_> = sh.cells.iter().map(|(at, c)| (at, c.style)).collect();
                 for (at, style) in cells {
@@ -96,6 +98,41 @@ fn merge(s: &mut Session, p: &Json) -> Result<Json> {
     let d = s.doc_mut()?;
     d.sheet_selections.resize(n, crate::Selection::default());
     Ok(json!({ "sheets": added }))
+}
+
+/// The dates typed on `sh`, a sheet of `src`, as serials of the date system `to`, so a workbook
+/// that counts days from 1904 shows the same days inside one that counts from 1900 (and the
+/// other way round). Formulas work their dates out again; times and durations are the same
+/// number in both systems, as is a date cell holding less than one day.
+fn keep_dates(sh: &mut Sheet, src: &Workbook, to: DateSystem) {
+    if src.date_system == to {
+        return;
+    }
+    let days = gridcraft_core::date::serial_in_system(DateSystem::D1904, 0.0);
+    let days = if to == DateSystem::D1904 { days } else { -days };
+    let mut formats: HashMap<StyleId, gridcraft_numfmt::NumberFormat> = HashMap::new();
+    let moved: Vec<_> = sh
+        .cells
+        .iter()
+        .filter_map(|(at, c)| {
+            let Value::Number(n) = c.value else { return None };
+            let fmt = formats.entry(c.style).or_insert_with(|| crate::display::parsed(src.styles.get(c.style).num_fmt.as_str()));
+            let calendar = fmt.date_shape(n).is_some_and(|(date, _)| date);
+            (c.formula.is_none() && calendar && n >= 1.0).then_some((at, n + days))
+        })
+        .collect();
+    for (at, n) in moved {
+        if let Some(c) = sh.cells.get_mut(at) {
+            c.value = Value::Number(n);
+        }
+    }
+    for v in sh.validations.iter_mut().filter(|v| v.kind == ValidationKind::Date) {
+        for f in std::iter::once(&mut v.f1).chain(v.f2.as_mut()) {
+            if let Ok(n) = f.trim().parse::<f64>() {
+                *f = (n + days).to_string();
+            }
+        }
+    }
 }
 
 /// The defined names of `src`, whose sheets now start at index `offset` of `wb`, so formulas
@@ -235,6 +272,41 @@ mod tests {
         let after = value(&mut s, kq, "A1");
         assert!(after.as_f64() > first.as_f64(), "it follows its own sheet: {first} → {after}");
         assert_eq!(value(&mut s, 0, "C1"), json!(2.0), "the open workbook's name still means what it did");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A workbook that counts days from 1904 keeps its dates inside one that counts from 1900,
+    /// and back; a time of day, a plain number and a formula over a date keep theirs too.
+    #[test]
+    fn dates_stay_the_same_day_across_date_systems() {
+        use gridcraft_core::DateSystem::{D1900, D1904};
+        let dir = tmp("dates");
+        let cells = [("A1", "1/15/2024"), ("A2", "8:30"), ("A3", "45000"), ("A4", "=A1+1"), ("A5", "=DATE(2024,1,15)")];
+        let book = |sys| {
+            let mut b = Session::new();
+            b.new_workbook();
+            Arc::make_mut(&mut b.doc_mut().unwrap().wb).date_system = sys;
+            b
+        };
+        let shown = |s: &mut Session, sheet: usize| -> Vec<Json> {
+            s.execute("sheet.activate", json!({"sheet": sheet})).unwrap();
+            cells.iter().map(|(at, _)| s.execute("cell.get", json!({"cell": at})).unwrap()["text"].clone()).collect()
+        };
+        for (from, to) in [(D1904, D1900), (D1900, D1904)] {
+            let mut b = book(from);
+            b.execute("home.numberFormat", json!({"range": "A1", "format": "dd/mm/yyyy"})).unwrap();
+            b.execute("home.numberFormat", json!({"range": "A4:A5", "format": "dd/mm/yyyy"})).unwrap();
+            for (at, input) in cells {
+                b.execute("cell.set", json!({"cell": at, "input": input})).unwrap();
+            }
+            let before = shown(&mut b, 0);
+            assert!(before.iter().all(|t| t.as_str().is_some_and(|t| !t.is_empty())), "{before:?}");
+            let path = dir.join("ngay.xlsx").to_string_lossy().into_owned();
+            b.execute("file.saveAs", json!({"path": path})).unwrap();
+            let mut s = book(to);
+            s.execute(ID, json!({"paths": [path]})).unwrap();
+            assert_eq!(shown(&mut s, 1), before, "{from:?} into {to:?}");
+        }
         let _ = std::fs::remove_dir_all(&dir);
     }
 
