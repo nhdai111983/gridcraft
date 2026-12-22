@@ -156,6 +156,23 @@ pub(crate) fn font_parses(bytes: &[u8], index: u32) -> bool {
     skrifa::FontRef::from_index(bytes, index).is_ok_and(|font| font.charmap().has_map())
 }
 
+/// NexusOffice: moves a face's glyphs so its capitals stand in the middle of its line. Buttons and
+/// fields centre the line, not the letters, and a face can keep far more room above them than
+/// below (Segoe UI: 1.08 em up, 0.25 em down), which drew every label on Windows low in its box.
+/// Faces that say no capital height are left alone.
+pub(super) fn centre_capitals(face: &mut FontData) {
+    use skrifa::MetadataProvider;
+    let Ok(font) = skrifa::FontRef::from_index(face.bytes(), face.index) else { return };
+    let m = font.metrics(skrifa::instance::Size::new(1.0), skrifa::instance::LocationRef::default());
+    let Some(capital) = m.cap_height.filter(|h| h.is_finite() && *h > 0.0) else { return };
+    let line = m.ascent - m.descent + m.leading;
+    let shift = line / 2.0 - (m.ascent - capital / 2.0);
+    // A broken metrics table must not push the text out of its line.
+    if shift.is_finite() {
+        face.tweak.y_offset_factor = shift.clamp(-0.15, 0.15);
+    }
+}
+
 /// Loads the first candidate that exists and parses. A file that exists but can't be parsed is
 /// skipped with a warning and the next candidate is tried.
 #[cfg(not(target_arch = "wasm32"))]
@@ -610,6 +627,10 @@ fn build_role_chain(
         // screen (#1184). Core Text never runs them, so this draws it the way macOS does.
         if cfg!(target_os = "macos") && role == UI_BOLD {
             fd.tweak.hinting = Some(false);
+        }
+        // NexusOffice: the interface faces only; the grid places cell text by its own rules.
+        if role == UI || role == UI_BOLD {
+            centre_capitals(&mut fd);
         }
         let key = format!("sys-{role}");
         fonts.font_data.insert(key.clone(), Arc::new(fd));

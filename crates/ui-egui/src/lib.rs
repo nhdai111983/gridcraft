@@ -50,6 +50,7 @@ pub mod macro_ui;
 pub mod nexus;
 mod nexus_announce;
 pub mod nexus_errors;
+mod nexus_form;
 pub mod nexus_function_help;
 pub mod nexus_i18n;
 pub mod nexus_object_menu;

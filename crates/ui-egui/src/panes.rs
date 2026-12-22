@@ -99,7 +99,12 @@ fn comments(app: &mut SheetApp, ui: &mut Ui) {
                             app.run_or_alert("review.resolveComment", json!({"cell": cell, "resolved": !c.resolved}));
                         }
                         let send = ui.small_button(tx(ui, "Send")).clicked();
-                        let r = ui.add(egui::TextEdit::singleline(&mut draft).hint_text(tx(ui, "Reply…")).desired_width(ui.available_width()));
+                        let r = ui.add(
+                            egui::TextEdit::singleline(&mut draft)
+                                .align(egui::Align2::LEFT_CENTER)
+                                .hint_text(tx(ui, "Reply…"))
+                                .desired_width(ui.available_width()),
+                        );
                         if (r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) || send) && !draft.is_empty() {
                             app.run_or_alert("review.replyComment", json!({"cell": cell, "text": draft}));
                             draft.clear();
@@ -401,7 +406,7 @@ fn format_chart(app: &mut SheetApp, ui: &mut Ui) {
 /// value the chart already has is not sent again.
 fn chart_slider(ui: &mut Ui, draft: egui::Id, value: u32, range: std::ops::RangeInclusive<u32>, label: &str) -> Option<u32> {
     let mut current = ui.data_mut(|d| d.get_temp::<u32>(draft)).unwrap_or(value);
-    let r = ui.add(egui::Slider::new(&mut current, range).text(label));
+    let r = crate::nexus_form::slider(ui, egui::Slider::new(&mut current, range).text(label));
     if r.drag_stopped() || r.clicked() || r.lost_focus() {
         ui.data_mut(|d| d.remove::<u32>(draft));
         if ui.input(|i| i.key_pressed(egui::Key::Escape)) || current == value { None } else { Some(current) }

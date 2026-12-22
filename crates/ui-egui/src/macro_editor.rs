@@ -27,6 +27,7 @@ use serde_json::{Map, Value as Json, json};
 
 use crate::dialogs::Dialog;
 use crate::icons::{self, Icon};
+use crate::nexus_form as form;
 use crate::theme::{self, Cat, Tokens};
 use crate::widgets::small_button;
 use crate::{SheetApp, dnd, macro_ui};
@@ -1104,20 +1105,19 @@ fn ref_edit(app: &SheetApp, ui: &mut Ui, d: &mut Dialog, refs: &mut RefPick, key
 fn prompts(app: &mut SheetApp, ctx: &egui::Context, ed: &mut Editor, open: &mut bool) {
     if ed.ask_stop {
         let mut answer: Option<Option<bool>> = None;
-        egui::Modal::new(Id::unique("gridcraft.macro_editor.stop")).show(ctx, |ui| {
+        egui::Modal::new(Id::unique("gridcraft.macro_editor.stop")).frame(form::prompt_frame(ctx)).show(ctx, |ui| {
             ui.set_width(360.0);
             ui.label(egui::RichText::new("Stop debugging").strong());
             ui.label("Keep the changes the macro has made so far? They are one undo step either way.");
-            ui.add_space(8.0);
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.button("Cancel").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
-                    answer = Some(None);
+            form::buttons(ui, |ui| {
+                if ui.add(form::primary(ui, "Keep Changes")).clicked() || ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                    answer = Some(Some(true));
                 }
-                if ui.button("Undo Changes").clicked() {
+                if ui.add(form::button("Undo Changes")).clicked() {
                     answer = Some(Some(false));
                 }
-                if ui.button("Keep Changes").clicked() || ui.input(|i| i.key_pressed(egui::Key::Enter)) {
-                    answer = Some(Some(true));
+                if ui.add(form::button("Cancel")).clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                    answer = Some(None);
                 }
             });
         });
@@ -1142,19 +1142,18 @@ fn prompts(app: &mut SheetApp, ctx: &egui::Context, ed: &mut Editor, open: &mut 
     }
     if ed.ask_close {
         let mut answer: Option<Option<bool>> = None;
-        egui::Modal::new(Id::unique("gridcraft.macro_editor.close")).show(ctx, |ui| {
+        egui::Modal::new(Id::unique("gridcraft.macro_editor.close")).frame(form::prompt_frame(ctx)).show(ctx, |ui| {
             ui.set_width(360.0);
             ui.label(egui::RichText::new(format!("Save changes to macro “{}”?", ed.draft.name)).strong());
-            ui.add_space(8.0);
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.button("Cancel").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
-                    answer = Some(None);
+            form::buttons(ui, |ui| {
+                if ui.add(form::primary(ui, "Save")).clicked() || ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                    answer = Some(Some(true));
                 }
-                if ui.button("Don't Save").clicked() {
+                if ui.add(form::button("Don't Save")).clicked() {
                     answer = Some(Some(false));
                 }
-                if ui.button("Save").clicked() || ui.input(|i| i.key_pressed(egui::Key::Enter)) {
-                    answer = Some(Some(true));
+                if ui.add(form::button("Cancel")).clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                    answer = Some(None);
                 }
             });
         });

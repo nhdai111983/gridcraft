@@ -661,7 +661,7 @@ fn info(app: &mut SheetApp, ui: &mut Ui, bs: &mut Backstage) {
             if !ui.ctx().memory(|m| m.has_focus(id)) {
                 draft.clone_from(saved);
             }
-            let resp = ui.add(egui::TextEdit::singleline(draft).id(id).desired_width(360.0)).labelled_by(label.id);
+            let resp = ui.add(egui::TextEdit::singleline(draft).align(egui::Align2::LEFT_CENTER).id(id).desired_width(360.0)).labelled_by(label.id);
             if resp.lost_focus() && draft != saved {
                 let mut params = serde_json::Map::new();
                 params.insert((*key).to_string(), json!(draft.clone()));

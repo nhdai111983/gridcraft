@@ -78,6 +78,7 @@ mod merged_cells;
 mod more_colors;
 mod native_print;
 mod nexus_chart_vi;
+mod nexus_dialog_layout;
 mod nexus_ribbon_combos;
 mod nowrap_line_breaks;
 mod number_stored_as_text;

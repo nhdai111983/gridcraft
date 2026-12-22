@@ -52,6 +52,10 @@ impl crate::DocState {
         // View state: set in place, so the workbook is neither copied nor made dirty.
         self.wb.set_active_sheet(i);
         self.selection = self.sheet_selections.get(i).cloned().unwrap_or_default();
+        // A sheet not shown before starts on its first cell, which can be a merged one.
+        if let Some(sh) = self.wb.active() {
+            self.selection.expand_merges(sh);
+        }
     }
 }
 

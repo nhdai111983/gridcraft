@@ -13,6 +13,7 @@ use super::ref_edit::{RefLabel, SHEET_DELETED, end_pick, home_sheet_deleted, pla
 use super::spelling::spelling;
 use super::zoom::zoom;
 use super::{Dialog, Field, Json, Key, Map, RefPick, SheetApp, json, vec2};
+use crate::nexus_form as form;
 use crate::nexus_i18n::{t, tf};
 use gridcraft_engine::model::PageOrder;
 
@@ -183,6 +184,7 @@ pub fn show(app: &mut SheetApp, ctx: &egui::Context) {
         "recommendedCharts" => 600.0,
         "analysisToolPak" => 420.0,
         "solver" => 460.0,
+        "find" => 520.0,
         "assignAction" => 440.0,
         "zoom" => 220.0,
         "pasteSpecial" => 480.0,
@@ -193,7 +195,7 @@ pub fn show(app: &mut SheetApp, ctx: &egui::Context) {
         .id(window_id)
         .collapsible(false)
         .resizable(false)
-        .default_width(width)
+        .default_width(width - 2.0 * f32::from(form::MARGIN))
         // A default position, not an anchor: egui anchors can't be dragged, and dialogs move by their title bar.
         .pivot(egui::Align2::CENTER_CENTER)
         .default_pos(ctx.content_rect().center() + vec2(0.0, -40.0))
@@ -205,13 +207,18 @@ pub fn show(app: &mut SheetApp, ctx: &egui::Context) {
     };
     let window = super::sort_dialog::window(window, &d.name, ctx, app.ui.language);
     let (window, collapsed) = place_window(app, ctx, &mut d, window, window_id);
-    let shown = window.show(ctx, |ui| {
+    let shown = window.show(ctx, |ui| form::body(ui, |ui| {
             if let Some(key) = &collapsed {
                 let title = d.title.clone();
                 ref_edit(app, ui, &mut d, key, RefLabel::Named(&title), (width - 40.0).min(380.0));
                 return;
             }
-            ui.set_min_width(width - 20.0);
+            let inner = width - 2.0 * f32::from(form::MARGIN);
+            ui.set_min_width(inner);
+            // Sort is resized by hand; the others keep one width, which their fields fill.
+            if d.name != "sort" {
+                ui.set_max_width(inner);
+            }
             match d.name.as_str() {
                 "formatCells" => format_cells(app, ui, &mut d, &mut confirm),
                 "dataValidation" => data_validation_form(app, ui, &mut d, &mut confirm, &mut open),
@@ -285,7 +292,7 @@ pub fn show(app: &mut SheetApp, ctx: &egui::Context) {
                     } else {
                         ui.label(t(ui, "Picture file path (PNG or JPEG):"));
                         let mut path = d.values.get("path").and_then(Json::as_str).unwrap_or("").to_string();
-                        if ui.text_edit_singleline(&mut path).changed() {
+                        if ui.add(form::line(&mut path)).changed() {
                             d.values.remove("base64");
                             d.values.insert("path".into(), json!(path));
                         }
@@ -306,7 +313,7 @@ pub fn show(app: &mut SheetApp, ctx: &egui::Context) {
                     }
                     ui.label(t(ui, "Description (optional):"));
                     let mut alt = d.values.get("alt").and_then(Json::as_str).unwrap_or("").to_string();
-                    if ui.text_edit_singleline(&mut alt).changed() {
+                    if ui.add(form::line(&mut alt)).changed() {
                         d.values.insert("alt".into(), json!(alt));
                     }
                     if d.values.get("placement").and_then(Json::as_str) == Some("cell") {
@@ -341,7 +348,7 @@ pub fn show(app: &mut SheetApp, ctx: &egui::Context) {
                     let fmt = d.values.get("format").and_then(Json::as_str).unwrap_or("xlsx").to_string();
                     ui.label(tf(ui, "Save a copy as .{}", &[&fmt]));
                     let mut path = d.values.get("path").and_then(Json::as_str).unwrap_or("").to_string();
-                    ui.text_edit_singleline(&mut path);
+                    ui.add(form::line(&mut path));
                     d.values.insert("path".into(), json!(path.clone()));
                     ok_cancel(ui, &mut confirm, &mut open);
                     if confirm {
@@ -354,11 +361,14 @@ pub fn show(app: &mut SheetApp, ctx: &egui::Context) {
                     let title = d.values.get("title").and_then(Json::as_str).unwrap_or("this workbook");
                     ui.label(lang.tr("Do you want to save the changes you made to {title}?").replace("{title}", title));
                     let quitting = d.values.get("quit").and_then(Json::as_bool) == Some(true);
-                    ui.horizontal(|ui| {
+                    form::buttons(ui, |ui| {
+                        // From the right: Save, Cancel, Don't Save.
                         for (label, answer) in
-                            [("Don't Save", crate::SaveAnswer::DontSave), ("Cancel", crate::SaveAnswer::Cancel), ("Save", crate::SaveAnswer::Save)]
+                            [("Save", crate::SaveAnswer::Save), ("Cancel", crate::SaveAnswer::Cancel), ("Don't Save", crate::SaveAnswer::DontSave)]
                         {
-                            if ui.button(lang.tr(label)).clicked() && app.answer_save_changes(answer, quitting, ui.ctx()) {
+                            let text = lang.tr(label);
+                            let button = if label == "Save" { form::primary(ui, text) } else { form::button(text) };
+                            if ui.add(button).clicked() && app.answer_save_changes(answer, quitting, ui.ctx()) {
                                 open = false;
                             }
                         }
@@ -391,9 +401,9 @@ pub fn show(app: &mut SheetApp, ctx: &egui::Context) {
                         open = false;
                     }
                 }
-                _ => form(app, ui, &mut d, &mut confirm, &mut open),
+                _ => form_dialog(app, ui, &mut d, &mut confirm, &mut open),
             }
-        });
+        }));
     window_shown(ctx, &mut d, collapsed.is_some(), shown.map(|r| r.response.rect));
     // Hyperlinks inside dialogs (About ▸ Contributors) open through the host's `open_url`, since
     // the native shell has no browser integration of its own.
@@ -539,25 +549,22 @@ pub(super) fn open_confirmed_link(app: &mut SheetApp, d: &Dialog) -> Result<(), 
 }
 
 pub(super) fn ok_cancel(ui: &mut egui::Ui, confirm: &mut bool, open: &mut bool) {
-    ui.add_space(8.0);
-    // A row as tall as the buttons: a right-to-left layout straight in the window takes all the
-    // height it is offered, which stretched every form dialog to the screen's height.
-    ui.horizontal(|ui| {
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let lang = crate::i18n::current(ui.ctx());
-            let t = crate::theme::Tokens::get(ui.ctx());
-            let ok = ui.add(egui::Button::new(egui::RichText::new(format!("   {}   ", lang.tr("OK"))).color(t.on_accent)).fill(t.accent));
-            if ok.clicked() || ui.input(|i| i.key_pressed(Key::Enter)) {
-                *confirm = true;
-            }
-            if ui.button(format!(" {} ", lang.tr("Cancel"))).clicked() {
-                *open = false;
-            }
-        })
-    });
+    form::buttons(ui, |ui| ok_cancel_here(ui, confirm, open));
 }
 
-fn form(app: &SheetApp, ui: &mut egui::Ui, d: &mut Dialog, confirm: &mut bool, open: &mut bool) {
+/// OK and Cancel from the right, in a button row that holds something else too.
+pub(super) fn ok_cancel_here(ui: &mut egui::Ui, confirm: &mut bool, open: &mut bool) {
+    let lang = crate::i18n::current(ui.ctx());
+    let ok = ui.add(form::primary(ui, format!("   {}   ", lang.tr("OK"))));
+    if ok.clicked() || ui.input(|i| i.key_pressed(Key::Enter)) {
+        *confirm = true;
+    }
+    if ui.add(form::button(format!(" {} ", lang.tr("Cancel")))).clicked() {
+        *open = false;
+    }
+}
+
+fn form_dialog(app: &SheetApp, ui: &mut egui::Ui, d: &mut Dialog, confirm: &mut bool, open: &mut bool) {
     form_fields(app, ui, d);
     ok_cancel(ui, confirm, open);
 }
@@ -607,22 +614,29 @@ fn track_pick(pick: &mut RefPick, r: &egui::Response, typed: bool) {
 pub(super) fn form_fields(app: &SheetApp, ui: &mut egui::Ui, d: &mut Dialog) {
     // Field labels, choices and notes are English source strings, translated as they are drawn.
     let lang = crate::i18n::current(ui.ctx());
-    egui::Grid::new("form").num_columns(1).spacing(vec2(8.0, 6.0)).show(ui, |ui| {
+    // Number fields stand in one column, whatever the length of their labels.
+    let numbers: Vec<&str> = d.fields.iter().filter_map(|f| if let Field::Number { label, .. } = f { Some(lang.tr(label)) } else { None }).collect();
+    let number_labels = form::label_width(ui, &numbers);
+    let label_gap = 4.0;
+    ui.vertical(|ui| {
         for f in d.fields.clone() {
             match f {
                 Field::Text { key, label } => {
                     ui.vertical(|ui| {
+                        ui.spacing_mut().item_spacing.y = label_gap;
                         let label = ui.label(lang.tr(label));
                         let mut s = d
                             .values
                             .get(key)
                             .map(|v| v.as_str().map(str::to_string).unwrap_or_else(|| if v.is_null() { String::new() } else { v.to_string() }))
                             .unwrap_or_default();
-                        let multiline = key == "text";
+                        // A link's display text is one line, like its address under it.
+                        let multiline = key == "text" && d.name != "insertLink";
                         let r = if multiline {
-                            ui.add(egui::TextEdit::multiline(&mut s).desired_rows(4).desired_width(320.0)).labelled_by(label.id)
+                            ui.add(egui::TextEdit::multiline(&mut s).desired_rows(4).desired_width(f32::INFINITY).margin(vec2(8.0, 4.0)))
+                                .labelled_by(label.id)
                         } else {
-                            ui.add(egui::TextEdit::singleline(&mut s).desired_width(320.0)).labelled_by(label.id)
+                            ui.add(form::line(&mut s)).labelled_by(label.id)
                         };
                         take_first_focus(d, &r);
                         if r.changed() {
@@ -635,25 +649,26 @@ pub(super) fn form_fields(app: &SheetApp, ui: &mut egui::Ui, d: &mut Dialog) {
                 }
                 Field::Ref { key, label } => {
                     ui.vertical(|ui| {
+                        ui.spacing_mut().item_spacing.y = label_gap;
                         let l = ui.label(lang.tr(label));
-                        ref_edit(app, ui, d, key, RefLabel::By(l.id), 320.0);
+                        ref_edit(app, ui, d, key, RefLabel::By(l.id), ui.available_width());
                     });
                 }
                 Field::Password { key, label } => {
                     // Masked as typed (Excel shows dots); "Show password" reveals it on purpose.
                     ui.vertical(|ui| {
+                        ui.spacing_mut().item_spacing.y = label_gap;
                         let label = ui.label(lang.tr(label));
                         let mut s = d.values.get(key).and_then(Json::as_str).unwrap_or_default().to_string();
-                        if ui.add(egui::TextEdit::singleline(&mut s).password(!d.show_password).desired_width(320.0)).labelled_by(label.id).changed()
-                        {
+                        if ui.add(form::line(&mut s).password(!d.show_password)).labelled_by(label.id).changed() {
                             d.values.insert(key.into(), json!(s));
                         }
                         ui.checkbox(&mut d.show_password, lang.tr("Show password"));
                     });
                 }
                 Field::Number { key, label } => {
-                    ui.horizontal(|ui| {
-                        let label = ui.label(lang.tr(label));
+                    form::row(ui, number_labels, lang.tr(label), |ui, label| {
+                        ui.spacing_mut().interact_size.x = 88.0;
                         let mut n = d.values.get(key).and_then(Json::as_f64).unwrap_or(0.0);
                         // Typed values count straight away: otherwise Enter or OK in the same frame
                         // confirms the old value, because a number field only commits when it loses focus.
@@ -666,13 +681,14 @@ pub(super) fn form_fields(app: &SheetApp, ui: &mut egui::Ui, d: &mut Dialog) {
                 }
                 Field::Choice { key, label, options } => {
                     ui.vertical(|ui| {
+                        ui.spacing_mut().item_spacing.y = label_gap;
                         let field_label = ui.label(egui::RichText::new(lang.tr(label)).strong());
                         let cur = d.values.get(key).and_then(Json::as_str).unwrap_or("").to_string();
                         if d.name == "dataValidation" {
                             let selected = options.iter().find(|(val, _)| *val == cur).map(|(_, text)| lang.tr(text)).unwrap_or("");
                             craft_ui::ComboBox::from_id_salt(("dataValidation", key))
                                 .selected_text(selected)
-                                .width(300.0)
+                                .width(ui.available_width())
                                 .show_ui(ui, |ui| {
                                     for (val, text) in options {
                                         if ui.selectable_label(cur == val, lang.tr(text)).clicked() {
@@ -716,7 +732,6 @@ pub(super) fn form_fields(app: &SheetApp, ui: &mut egui::Ui, d: &mut Dialog) {
                     ui.label(egui::RichText::new(text).small());
                 }
             }
-            ui.end_row();
         }
     });
 }

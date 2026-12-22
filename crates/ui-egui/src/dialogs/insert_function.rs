@@ -1,5 +1,6 @@
 use super::show::{ok_cancel, take_first_focus};
 use super::{Dialog, Json, SheetApp, json, vec2};
+use crate::nexus_form as form;
 
 /// Insert Function: search names (as the formula language spells them) and descriptions, or pick
 /// a category (Most Recently Used, All or one category), then a function; each hit shows its
@@ -7,9 +8,10 @@ use super::{Dialog, Json, SheetApp, json, vec2};
 pub(super) fn insert_function(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dialog, confirm: &mut bool) {
     use crate::function_library::{self as lib, ALL, MOST_RECENTLY_USED};
     let language = app.ui.language;
-    ui.horizontal(|ui| {
-        ui.label(language.tr("Search:"));
-        let r = ui.add(egui::TextEdit::singleline(&mut d.search).desired_width(300.0).hint_text(language.tr("e.g. lookup, average, date")));
+    let (search_label, category_label) = (language.tr("Search:"), language.tr("Or select a category:"));
+    let labels = form::label_width(ui, &[search_label, category_label]);
+    form::row(ui, labels, search_label, |ui, label| {
+        let r = ui.add(form::line(&mut d.search).hint_text(language.tr("e.g. lookup, average, date"))).labelled_by(label.id);
         // Once only, so Tab can move on to the category list.
         take_first_focus(d, &r);
     });
@@ -32,10 +34,9 @@ pub(super) fn insert_function(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dia
     // The category list is the dialog's only menu, so a menu open as the frame starts is its own
     // (Enter on a row picks it and closes the menu in this frame).
     let menu_was_open = egui::Popup::is_any_open(ui.ctx());
-    let picker = ui.horizontal(|ui| {
-        let label = ui.label(language.tr("Or select a category:"));
+    let picker = form::row(ui, labels, category_label, |ui, label| {
         craft_ui::ComboBox::from_id_salt("insertFunctionCategory")
-            .width(220.0)
+            .width(ui.available_width())
             .selected_text(language.tr(&category))
             .show_ui(ui, |ui| {
                 for c in [MOST_RECENTLY_USED, ALL].into_iter().chain(lib::CATEGORIES.iter().map(|(_, l)| *l)) {
@@ -47,7 +48,6 @@ pub(super) fn insert_function(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dia
     });
     // Enter on the category list or in its menu opens it or picks a category, as Space does
     // (egui clicks a focused control on either key); it does not also confirm the dialog.
-    let picker = picker.inner;
     if menu_was_open || picker.has_focus() || craft_ui::ComboBox::is_open(ui.ctx(), picker.id) {
         ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Enter));
     }
@@ -81,7 +81,8 @@ pub(super) fn insert_function(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dia
         if rows.is_empty() {
             ui.label(egui::RichText::new(language.tr("No functions match.")).italics());
         }
-        let row_h = ui.text_style_height(&egui::TextStyle::Body) + 4.0;
+        ui.spacing_mut().item_spacing.y = 0.0;
+        let row_h = form::ROW_H;
         for (i, (name, category)) in rows.iter().enumerate() {
             let (rect, r) = ui.allocate_exact_size(vec2(ui.available_width().max(name_w + 120.0), row_h), egui::Sense::click());
             if i == d.list_index {

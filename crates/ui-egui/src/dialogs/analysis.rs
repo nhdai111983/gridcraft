@@ -1,6 +1,7 @@
 use super::ref_edit::{RefLabel, SHEET_DELETED, current_area_ref, end_pick, home_sheet_deleted, ref_edit};
 use super::show::{build_params, form_fields, ok_cancel};
 use super::{Dialog, Field, Json, Map, SheetApp, json, vec2};
+use crate::nexus_form as form;
 use crate::nexus_i18n::t;
 
 /// Data › What-If Analysis › Goal Seek. OK runs `data.goalSeek` here; Cancel clears `open`, as
@@ -12,7 +13,7 @@ pub(super) fn goal_seek(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dialog, c
         ui.end_row();
         let l = ui.label(t(ui, "To value:"));
         let mut to = d.values.get("to").and_then(Json::as_str).unwrap_or("").to_string();
-        if ui.add(egui::TextEdit::singleline(&mut to).desired_width(170.0)).labelled_by(l.id).changed() {
+        if ui.add(form::line(&mut to).desired_width(170.0)).labelled_by(l.id).changed() {
             d.values.insert("to".into(), json!(to));
         }
         ui.end_row();
@@ -236,13 +237,13 @@ pub(super) fn analysis_toolpak(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Di
     use gridcraft_engine::cmd::analysis::TOOLS;
     if d.values.get("askOverwrite").and_then(Json::as_bool) == Some(true) {
         ui.label(t(ui, "The output range already holds data. Replace it with the report?"));
-        ui.horizontal(|ui| {
-            if ui.button(t(ui, "Replace")).clicked() {
+        form::buttons(ui, |ui| {
+            if ui.add(form::primary(ui, t(ui, "Replace"))).clicked() {
                 d.values.remove("askOverwrite");
                 d.values.insert("overwrite".into(), json!(true));
                 *confirm = true;
             }
-            if ui.button(t(ui, "Cancel")).clicked() {
+            if ui.add(form::button(t(ui, "Cancel"))).clicked() {
                 d.values.remove("askOverwrite");
             }
         });
@@ -254,6 +255,7 @@ pub(super) fn analysis_toolpak(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Di
         let pick = d.values.get("pick").and_then(Json::as_str).unwrap_or("").to_string();
         let mut chosen = false;
         egui::ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
+            ui.spacing_mut().item_spacing.y = 0.0;
             for (id, label) in TOOLS {
                 let r = ui.selectable_label(pick == *id, t(ui, label));
                 if r.clicked() {
@@ -306,7 +308,7 @@ pub(super) fn analysis_toolpak(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Di
                 }
             } else {
                 let mut v = d.values.get(key).and_then(Json::as_str).unwrap_or("").to_string();
-                if ui.add(egui::TextEdit::singleline(&mut v).desired_width(160.0)).changed() {
+                if ui.add(form::line(&mut v).desired_width(160.0)).changed() {
                     d.values.insert(key.into(), json!(v));
                     d.values.insert("outputTo".into(), json!(choice));
                 }
@@ -346,18 +348,13 @@ fn solver_options(ui: &mut egui::Ui, d: &mut Dialog, edit: impl Fn(&mut egui::Ui
     if ui.checkbox(&mut bounds, "Require Bounds on Variables").changed() {
         d.values.insert("requireBounds".into(), json!(bounds));
     }
-    ui.add_space(8.0);
-    // A row as tall as the buttons (see `ok_cancel`): a right-to-left layout straight in the
-    // window takes all the height it is offered.
-    ui.horizontal(|ui| {
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui.button(" Cancel ").clicked() {
-                cancel_solver_options(d);
-            }
-            if ui.button("  OK  ").clicked() {
-                done = true;
-            }
-        });
+    form::buttons(ui, |ui| {
+        if ui.add(form::primary(ui, "  OK  ")).clicked() {
+            done = true;
+        }
+        if ui.add(form::button(" Cancel ")).clicked() {
+            cancel_solver_options(d);
+        }
     });
     if done {
         close_solver_options(d);
@@ -453,7 +450,7 @@ pub(super) fn solver(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dialog, conf
     let text = |d: &Dialog, k: &str| d.values.get(k).map(|v| v.as_str().map(str::to_string).unwrap_or_else(|| v.to_string())).unwrap_or_default();
     let edit = |ui: &mut egui::Ui, d: &mut Dialog, k: &str, width: f32, label: &str| {
         let mut v = text(d, k);
-        if ui.add(egui::TextEdit::singleline(&mut v).desired_width(width)).accessible_name(lang.tr(label)).changed() {
+        if ui.add(form::line(&mut v).desired_width(width)).accessible_name(lang.tr(label)).changed() {
             d.values.insert(k.into(), json!(v));
         }
     };
@@ -654,21 +651,14 @@ pub(super) fn solver(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dialog, conf
     if !note.is_empty() {
         ui.label(egui::RichText::new(note).small());
     }
-    ui.add_space(8.0);
-    // A row as tall as the buttons (see `ok_cancel`): the Load/Save area and the notes can make
-    // the form shorter, and a right-to-left layout straight in the window would fill what is
-    // left.
-    ui.horizontal(|ui| {
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let tokens = crate::theme::Tokens::get(ui.ctx());
-            let solve = ui.add(egui::Button::new(egui::RichText::new(format!("  {}  ", t(ui, "Solve"))).color(tokens.on_accent)).fill(tokens.accent));
-            if solve.clicked() && !text(d, "objective").trim().is_empty() {
-                *confirm = true;
-            }
-            if ui.button(format!(" {} ", t(ui, "Close"))).clicked() {
-                *open = false;
-            }
-        });
+    form::buttons(ui, |ui| {
+        let solve = ui.add(form::primary(ui, format!("  {}  ", t(ui, "Solve"))));
+        if solve.clicked() && !text(d, "objective").trim().is_empty() {
+            *confirm = true;
+        }
+        if ui.add(form::button(format!(" {} ", t(ui, "Close")))).clicked() {
+            *open = false;
+        }
     });
 }
 

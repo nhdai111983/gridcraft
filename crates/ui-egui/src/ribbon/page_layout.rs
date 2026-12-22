@@ -2,6 +2,21 @@ use super::controls::{act, anchor_keytip, checkbox_on, control_keytip, group, in
 use super::{Color32, Icon, Sense, SheetApp, Tokens, Ui, big_button, json, keytip_table, vec2};
 use crate::nexus_i18n::t as tx;
 
+/// The title of a pair of Sheet Options boxes. In the two-row strip it is the first row, over its
+/// boxes, and as tall as they are, so the rows stand level with the other groups'.
+fn option_title(ui: &mut Ui, text: &str) {
+    let title = egui::RichText::new(text).strong();
+    if crate::nexus_wps::compact(ui) {
+        let height = ui.spacing().interact_size.y;
+        ui.allocate_ui_with_layout(vec2(0.0, height), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+            ui.set_min_height(height);
+            ui.label(title);
+        });
+    } else {
+        ui.label(title.small());
+    }
+}
+
 pub(super) fn page_layout(app: &mut SheetApp, ui: &mut Ui) {
     group(ui, app, "Themes", |ui, app| {
         let th = big_button(ui, Icon::Theme, "Themes", "Themes", true);
@@ -129,7 +144,7 @@ pub(super) fn page_layout(app: &mut SheetApp, ui: &mut Ui) {
         let screen = app.ui.language.tr("Sheet Options|View");
         let print = app.ui.language.tr("Print");
         stack(ui, |ui| {
-            ui.label(egui::RichText::new(app.ui.language.tr("Gridlines")).strong().small());
+            option_title(ui, app.ui.language.tr("Gridlines"));
             let mut v = sh.0;
             let resp = ui.checkbox(&mut v, screen);
             control_keytip(app, ui, &resp, "view.gridlines");
@@ -143,8 +158,12 @@ pub(super) fn page_layout(app: &mut SheetApp, ui: &mut Ui) {
                 act(app, "pageLayout.printGridlines", json!({"on": checkbox_on(resp.changed(), p)}));
             }
         });
+        if crate::nexus_wps::compact(ui) {
+            // The second pair stands apart from the first.
+            ui.add_space(12.0);
+        }
         stack(ui, |ui| {
-            ui.label(egui::RichText::new(app.ui.language.tr("Headings")).strong().small());
+            option_title(ui, app.ui.language.tr("Headings"));
             let mut v = sh.1;
             let resp = ui.checkbox(&mut v, screen);
             control_keytip(app, ui, &resp, "view.headings");

@@ -204,6 +204,8 @@ pub(super) fn place_window<'a>(
         // bar, so the expanded position is written into its state.
         state.pivot = egui::Align2::CENTER_CENTER;
         state.pivot_pos = Some(rect.center());
+        // With its own size, not the collapsed one, whose odd half would move the centre.
+        state.size = Some(rect.size());
         ctx.memory_mut(|m| m.areas_mut().set_state(egui::LayerId::new(egui::Order::Middle, window_id), state));
     }
     let window = match (&collapsed, d.refs.rect) {
@@ -351,7 +353,7 @@ pub(super) fn ref_edit(app: &SheetApp, ui: &mut egui::Ui, d: &mut Dialog, key: &
     let collapsed = d.refs.collapsed.as_deref() == Some(key);
     ui.horizontal(|ui| {
         let id = ref_edit_id(key);
-        let r = ui.add(egui::TextEdit::singleline(&mut s).id(id).desired_width(width - 30.0));
+        let r = ui.add(crate::nexus_form::line(&mut s).id(id).desired_width(width - 30.0));
         let r = match label {
             RefLabel::By(label) => r.labelled_by(label),
             RefLabel::Named(name) => r.accessible_name(lang.tr(name)),

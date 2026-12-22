@@ -250,7 +250,7 @@ impl Tokens {
             active_row: pick(dark, Color32::from_rgba_unmultiplied(0x10, 0xB9, 0x81, 0x2C), Color32::from_rgba_unmultiplied(0x34, 0xD3, 0x99, 0x30)), // NexusOffice
             sel_border: Color32::from_rgb(0x05, 0x96, 0x69),                           // NexusOffice
             input_bg: pick(dark, Color32::WHITE, Color32::from_rgb(0x02, 0x06, 0x17)), // NexusOffice
-            input_border: pick(dark, Color32::from_rgb(0xCB, 0xD5, 0xE1), Color32::from_rgb(0x47, 0x55, 0x69)), // NexusOffice
+            input_border: pick(dark, Color32::from_rgb(0x81, 0x91, 0xA6), Color32::from_rgb(0x64, 0x74, 0x8B)), // NexusOffice
             tab_bar: pick(dark, Color32::from_rgb(0xF1, 0xF5, 0xF9), Color32::from_rgb(0x0F, 0x17, 0x2A)), // NexusOffice
             tab_active: pick(dark, Color32::WHITE, Color32::from_rgb(0x1E, 0x29, 0x3B)), // NexusOffice
             status_bar: pick(dark, Color32::from_rgb(0xF1, 0xF5, 0xF9), Color32::from_rgb(0x0F, 0x17, 0x2A)), // NexusOffice
@@ -389,6 +389,10 @@ pub fn install_visuals(ctx: &egui::Context) {
         v.hyperlink_color = t.accent;
         v.widgets.noninteractive.fg_stroke = Stroke::new(1.0, t.text);
         v.widgets.inactive.fg_stroke = Stroke::new(1.0, t.text);
+        // An empty check box or radio button is an input: egui's grey fill reads as disabled.
+        v.widgets.inactive.bg_fill = t.input_bg;
+        v.widgets.hovered.bg_fill = t.hover;
+        v.widgets.active.bg_fill = t.pressed;
         v.widgets.inactive.weak_bg_fill = Color32::TRANSPARENT;
         v.widgets.hovered.weak_bg_fill = t.hover;
         v.widgets.active.weak_bg_fill = t.pressed;
@@ -447,6 +451,8 @@ mod contrast_tests {
                 add(&format!("{c:?} icon colour on {name}"), t.cat(c), bg, GLYPH);
             }
         }
+        add("field and check box border on input", t.input_border, t.input_bg, GLYPH);
+        add("field and check box border on menu", t.input_border, t.menu_bg, GLYPH);
         add("icon stroke on paper", t.text, t.paper, GLYPH);
         add("on_accent on accent", t.on_accent, t.accent, TEXT);
         add("warning glyph", t.on_warning, t.warning, TEXT);

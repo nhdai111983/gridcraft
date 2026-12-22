@@ -9,6 +9,7 @@ use serde_json::{Value as Json, json};
 
 use crate::SheetApp;
 use crate::dialogs::Dialog;
+use crate::nexus_form as form;
 use crate::theme::{self, Tokens};
 
 /// Shortcut rules live in the engine, so the dialogs and `macro.record` agree.
@@ -213,23 +214,20 @@ pub fn question_box(app: &mut SheetApp, ctx: &egui::Context) {
     // NexusOffice: the question (the engine's English) and its buttons in the interface language.
     let lang = app.ui.language;
     let text = crate::nexus_errors::tr_question(lang, &q.text);
-    egui::Modal::new(egui::Id::unique("gridcraft.macro_question")).show(ctx, |ui| {
+    egui::Modal::new(egui::Id::unique("gridcraft.macro_question")).frame(form::prompt_frame(ctx)).show(ctx, |ui| {
         ui.set_width(400.0);
         ui.label(egui::RichText::new(lang.tr(&q.title)).strong());
         ui.add(egui::Label::new(text.as_str()).wrap());
-        ui.add_space(8.0);
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui.button(lang.tr("Cancel")).clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
-                answer = Some(None);
-            }
-            // Right to left: list the choices reversed, so the first one ends up next to Cancel
-            // and Enter picks it.
-            for (k, (label, extra)) in q.choices.iter().enumerate().rev() {
-                if ui.add(egui::Button::new(lang.tr(label)).min_size(vec2(72.0, 0.0))).clicked()
-                    || (k == 0 && ui.input(|i| i.key_pressed(egui::Key::Enter)))
-                {
+        form::buttons(ui, |ui| {
+            // From the right: the first choice, which Enter picks, the others, then Cancel.
+            for (k, (label, extra)) in q.choices.iter().enumerate() {
+                let button = if k == 0 { form::primary(ui, lang.tr(label)) } else { form::button(lang.tr(label)) };
+                if ui.add(button).clicked() || (k == 0 && ui.input(|i| i.key_pressed(egui::Key::Enter))) {
                     answer = Some(Some(extra.clone()));
                 }
+            }
+            if ui.add(form::button(lang.tr("Cancel"))).clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                answer = Some(None);
             }
         });
     });
@@ -423,7 +421,7 @@ pub fn macros_dialog(app: &mut SheetApp, ui: &mut Ui, d: &mut Dialog, open: &mut
         ui.vertical(|ui| {
             ui.set_width(330.0);
             let label = ui.label(lang.tr("Macro name:"));
-            if ui.add(egui::TextEdit::singleline(&mut name).desired_width(330.0).id_salt("macro_name")).labelled_by(label.id).changed() {
+            if ui.add(form::line(&mut name).desired_width(330.0).id_salt("macro_name")).labelled_by(label.id).changed() {
                 kind = Kind::Macro;
             }
             egui::Frame::NONE.fill(t.input_bg).stroke(egui::Stroke::new(1.0, t.input_border)).inner_margin(2.0).show(ui, |ui| {
@@ -560,12 +558,12 @@ fn options(app: &mut SheetApp, ui: &mut Ui, d: &mut Dialog) {
     ui.add(egui::TextEdit::multiline(&mut desc).desired_rows(3).desired_width(f32::INFINITY).id_salt("macro_description")).labelled_by(label.id);
     ui.add_space(6.0);
     let mut done = false;
-    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-        if ui.button("Cancel").clicked() {
-            done = true;
-        }
-        if ui.add_enabled(conflict.is_none(), egui::Button::new("OK")).clicked() {
+    form::buttons(ui, |ui| {
+        if ui.add_enabled(conflict.is_none(), form::primary(ui, "OK")).clicked() {
             done = save_options(app, &name, letter, &desc);
+        }
+        if ui.add(form::button("Cancel")).clicked() {
+            done = true;
         }
     });
     d.values.insert("shortcut".into(), json!(key));
@@ -579,7 +577,7 @@ fn options(app: &mut SheetApp, ui: &mut Ui, d: &mut Dialog) {
 fn shortcut_field(ui: &mut Ui, key: &mut String, id: &str) {
     ui.horizontal(|ui| {
         let label = ui.label(if ui.ctx().os() == egui::os::OperatingSystem::Mac { "⌘ ⇧ +" } else { "Ctrl+Shift+" });
-        ui.add(egui::TextEdit::singleline(key).char_limit(1).desired_width(24.0).id_salt(id)).labelled_by(label.id);
+        ui.add(form::line(key).char_limit(1).desired_width(24.0).id_salt(id)).labelled_by(label.id);
     });
     *key = key.to_ascii_uppercase();
 }
@@ -648,7 +646,7 @@ pub fn record_dialog(app: &mut SheetApp, ui: &mut Ui, d: &mut Dialog, open: &mut
     let mut key = get(d, "shortcut");
     let mut desc = get(d, "description");
     let label = ui.label("Macro name:");
-    ui.add(egui::TextEdit::singleline(&mut name).desired_width(f32::INFINITY).id_salt("record_name")).labelled_by(label.id);
+    ui.add(form::line(&mut name).desired_width(f32::INFINITY).id_salt("record_name")).labelled_by(label.id);
     ui.add_space(4.0);
     ui.label("Shortcut key:");
     shortcut_field(ui, &mut key, "record_shortcut");
@@ -661,11 +659,8 @@ pub fn record_dialog(app: &mut SheetApp, ui: &mut Ui, d: &mut Dialog, open: &mut
         ui.label(egui::RichText::new(p).color(Tokens::get(ui.ctx()).danger));
     }
     ui.add_space(6.0);
-    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-        if ui.button("Cancel").clicked() {
-            *open = false;
-        }
-        if ui.add_enabled(problem.is_none(), egui::Button::new("OK")).clicked() {
+    form::buttons(ui, |ui| {
+        if ui.add_enabled(problem.is_none(), form::primary(ui, "OK")).clicked() {
             let mut p = json!({"name": name.trim(), "description": desc, "relative": app.macros.relative});
             if !key.trim().is_empty() {
                 p["shortcut"] = json!(key.trim());
@@ -674,6 +669,9 @@ pub fn record_dialog(app: &mut SheetApp, ui: &mut Ui, d: &mut Dialog, open: &mut
                 Ok(_) => *open = false,
                 Err(e) => app.message = Some(("Record Macro".into(), crate::clean_error(&e))),
             }
+        }
+        if ui.add(form::button("Cancel")).clicked() {
+            *open = false;
         }
     });
     d.values.insert("name".into(), json!(name));

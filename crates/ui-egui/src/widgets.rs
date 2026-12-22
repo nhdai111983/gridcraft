@@ -7,6 +7,7 @@ use crate::SheetApp;
 pub use crate::code_editor::{Lang, code_editor};
 use crate::i18n;
 use crate::icons::{self, Icon};
+use crate::nexus_form as form;
 use crate::theme::{self, Cat, Tokens};
 
 /// Translates a label or tooltip for the language of the frame being drawn (English if untranslated).
@@ -106,6 +107,12 @@ const COMPACT_ICON: f32 = 20.0;
 const COMPACT_LABEL_Y: f32 = 37.0;
 const _: () = assert!(COMPACT_ICON_Y + COMPACT_ICON / 2.0 <= COMPACT_LABEL_Y - 6.0);
 const _: () = assert!(COMPACT_LABEL_Y + 7.0 <= COMPACT_H);
+
+/// Height of a small ribbon button: in the WPS strip that of the toggles and boxes beside it, so
+/// the row has one centre line; 23 px in upstream's columns of three.
+pub fn small_h(ui: &Ui) -> f32 {
+    if crate::nexus_wps::compact(ui) { 24.0 } else { 23.0 }
+}
 
 /// Height of the ribbon content being drawn: [`COMPACT_H`] in the WPS strip, else [`CONTENT_H`].
 pub fn content_h(ui: &Ui) -> f32 {
@@ -238,7 +245,7 @@ pub fn small_button_accent(ui: &mut Ui, icon: Icon, accent: Option<Color32>, lab
     let label = tr(ui, label);
     let tw = if label.is_empty() { 0.0 } else { ui.painter().layout_no_wrap(label.to_string(), font.clone(), t.text).size().x + 6.0 };
     let w = 24.0 + tw + if dropdown { 12.0 } else { 0.0 };
-    let (rect, resp) = ui.allocate_exact_size(vec2(w, 23.0), Sense::click());
+    let (rect, resp) = ui.allocate_exact_size(vec2(w, small_h(ui)), Sense::click());
     if resp.is_pointer_button_down_on() {
         ui.painter().rect_filled(rect, 4.0, t.pressed);
     } else if resp.hovered() {
@@ -270,7 +277,7 @@ pub fn small_toggle_button(ui: &mut Ui, icon: Icon, label: &str, tip: &str, on: 
     let font = theme::ui_font(12.5);
     let label = tr(ui, label);
     let tw = ui.painter().layout_no_wrap(label.to_string(), font.clone(), t.text).size().x + 6.0;
-    let (rect, resp) = ui.allocate_exact_size(vec2(24.0 + tw, 23.0), Sense::click());
+    let (rect, resp) = ui.allocate_exact_size(vec2(24.0 + tw, small_h(ui)), Sense::click());
     if on || resp.is_pointer_button_down_on() {
         ui.painter().rect_filled(rect, 4.0, t.pressed);
         ui.painter().rect_stroke(rect, 4.0, Stroke::new(1.0, t.separator), StrokeKind::Inside);
@@ -298,7 +305,9 @@ pub fn split_button(ui: &mut Ui, icon: Icon, accent: Option<Color32>, tip: &str)
         ui.painter().rect_filled(rect, 4.0, t.hover);
         ui.painter().line_segment([pos2(main.right(), rect.top() + 3.0), pos2(main.right(), rect.bottom() - 3.0)], Stroke::new(1.0, t.separator));
     }
-    icons::paint(ui.painter(), Rect::from_center_size(main.center() - vec2(0.0, 2.0), vec2(16.0, 16.0)), icon, t.text);
+    // The icon makes room for a colour bar under it, and is centred when there is none.
+    let lift = if accent.is_some() { 2.0 } else { 0.0 };
+    icons::paint(ui.painter(), Rect::from_center_size(main.center() - vec2(0.0, lift), vec2(16.0, 16.0)), icon, t.text);
     if let Some(c) = accent {
         ui.painter().rect_filled(Rect::from_min_size(pos2(main.left() + 4.0, main.bottom() - 5.0), vec2(17.0, 3.0)), 0.0, c);
     }
@@ -313,7 +322,7 @@ pub fn small_split_button(ui: &mut Ui, icon: Icon, label: &str, tip: &str) -> (R
     let font = theme::ui_font(12.5);
     let label = tr(ui, label);
     let tw = ui.painter().layout_no_wrap(label.to_string(), font.clone(), t.text).size().x + 6.0;
-    let (rect, _) = ui.allocate_exact_size(vec2(24.0 + tw + 14.0, 23.0), Sense::hover());
+    let (rect, _) = ui.allocate_exact_size(vec2(24.0 + tw + 14.0, small_h(ui)), Sense::hover());
     let main = Rect::from_min_size(rect.min, vec2(24.0 + tw, rect.height()));
     let arrow = Rect::from_min_max(pos2(main.right(), rect.top()), rect.max);
     let m = ui.interact(main, ui.scope_id().with((tip, "main")), Sense::click());
@@ -587,7 +596,7 @@ fn palette(ui: &mut Ui, theme_colors: &[u32; 12], none_label: &str, more_colors:
         }
         ui.horizontal(|ui| {
             let label = ui.label(crate::nexus_i18n::t(ui, "Hex"));
-            let r = ui.add(egui::TextEdit::singleline(&mut m.hex).desired_width(72.0).char_limit(7)).labelled_by(label.id);
+            let r = ui.add(form::line(&mut m.hex).desired_width(72.0).char_limit(7)).labelled_by(label.id);
             if r.changed()
                 && let Some(c) = parse_hex(&m.hex)
             {
@@ -599,8 +608,8 @@ fn palette(ui: &mut Ui, theme_colors: &[u32; 12], none_label: &str, more_colors:
             ui.painter().rect_stroke(sw, 1.0, Stroke::new(1.0, Color32::from_gray(160)), StrokeKind::Inside);
             ui.label(egui::RichText::new(crate::nexus_i18n::t(ui, "New")).small());
         });
-        ui.horizontal(|ui| {
-            if ui.button(format!("  {}  ", crate::nexus_i18n::t(ui, "OK"))).clicked() {
+        form::buttons(ui, |ui| {
+            if ui.add(form::primary(ui, format!("  {}  ", crate::nexus_i18n::t(ui, "OK")))).clicked() {
                 // A hex still being typed that is not a colour falls back to the picker's.
                 let c = parse_hex(&m.hex).unwrap_or_else(|| m.hsva.to_srgb());
                 let hex = hex_of(c);
@@ -608,7 +617,7 @@ fn palette(ui: &mut Ui, theme_colors: &[u32; 12], none_label: &str, more_colors:
                 picked = Some(hex);
                 done = true;
             }
-            if ui.button(crate::nexus_i18n::t(ui, "Cancel")).clicked() {
+            if ui.add(form::button(crate::nexus_i18n::t(ui, "Cancel"))).clicked() {
                 done = true;
             }
         });
@@ -628,7 +637,7 @@ pub fn message_box(app: &mut SheetApp, ctx: &egui::Context) {
     let title = app.ui.language.tr(&title).to_owned();
     let msg = app.ui.language.tr_error(&msg);
     let mut close = false;
-    egui::Modal::new(egui::Id::unique("message_box")).show(ctx, |ui| {
+    egui::Modal::new(egui::Id::unique("message_box")).frame(form::prompt_frame(ctx)).show(ctx, |ui| {
         ui.set_width(380.0);
         ui.horizontal(|ui| {
             let (r, _) = ui.allocate_exact_size(vec2(36.0, 36.0), Sense::hover());
@@ -640,9 +649,8 @@ pub fn message_box(app: &mut SheetApp, ctx: &egui::Context) {
                 ui.add(egui::Label::new(msg).wrap());
             });
         });
-        ui.add_space(8.0);
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui.button(format!("  {}  ", app.ui.language.tr("OK"))).clicked()
+        form::buttons(ui, |ui| {
+            if ui.add(form::primary(ui, format!("  {}  ", app.ui.language.tr("OK")))).clicked()
                 || ui.input(|i| i.key_pressed(egui::Key::Enter) || i.key_pressed(egui::Key::Escape))
             {
                 close = true;

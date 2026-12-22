@@ -166,6 +166,9 @@ pub(super) fn find(s: &mut Session, p: &Json) -> Result<Json> {
         dd.selection.active = c;
     } else {
         dd.selection = crate::Selection::at(c);
+        if let Some(sh) = dd.wb.active() {
+            dd.selection.expand_merges(sh);
+        }
     }
     Ok(json!({"cell": c.a1(), "sheet": si, "value": t, "count": hits.len()}))
 }
