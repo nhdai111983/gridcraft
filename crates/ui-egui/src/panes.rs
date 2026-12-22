@@ -312,7 +312,7 @@ fn format_chart(app: &mut SheetApp, ui: &mut Ui) {
             app.run_or_alert("chart.set", json!({"chart": id, "dataTable": on}));
         }
         if !supported {
-            ui.label("Available for column, bar, line, area and compatible combo charts.");
+            ui.label(crate::nexus_i18n::t(ui, "Available for column, bar, line, area and compatible combo charts."));
         }
         if let Some(table) = &chart.data_table {
             for (label, key, mut value) in [
@@ -360,7 +360,7 @@ fn format_chart(app: &mut SheetApp, ui: &mut Ui) {
         });
         ui.horizontal(|ui| {
             for n in 1..=6 {
-                if ui.button(format!("Layout {n}")).clicked() {
+                if ui.button(crate::nexus_i18n::tf(ui, "Layout {}", &[&n.to_string()])).clicked() {
                     app.run_or_alert("chart.quickLayout", json!({"chart": id, "layout": n}));
                 }
             }
