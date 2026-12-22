@@ -107,6 +107,8 @@ fn sales(s: &mut Session) -> bool {
         if let Some(sh) = wb.sheet_mut(0)
             && let Some(c) = sh.charts.last_mut()
         {
+            // The series are from two separate columns: Switch Row/Column takes the block they span.
+            c.source = None;
             c.series = vec![gridcraft_model::Series {
                 name: Some("Sales!$G$4".into()),
                 categories: Some("Sales!$B$5:$B$10".into()),

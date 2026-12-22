@@ -70,7 +70,7 @@ impl SheetApp {
             return r;
         }
         // NexusOffice: a chart's placeholder title is in the interface language.
-        let params = self.with_chart_default_title(id, params);
+        let params = self.with_default_text(id, self.with_chart_default_title(id, params));
         let before = self.session.active_window();
         let zoom_from = matches!(id, "view.zoom" | "view.zoom100" | "view.zoomToSelection").then(|| crate::grid::Trace::key(self));
         let r = self.session.run(id, params);
@@ -146,6 +146,24 @@ impl SheetApp {
         params
     }
 
+    /// NexusOffice: decorative text and buttons start with words in the interface language.
+    fn with_default_text(&self, id: &str, mut params: Json) -> Json {
+        let text = match id {
+            "insert.wordArt" => self.ui.language.tr("Your text here").to_string(),
+            "insert.button" => {
+                let id = self.session.doc().map_or(1, |d| d.wb.next_object_id());
+                crate::nexus_i18n::fill(self.ui.language.tr("Button {}"), &[&id.to_string()])
+            }
+            _ => return params,
+        };
+        if let Some(map) = params.as_object_mut()
+            && !map.contains_key("text")
+        {
+            map.insert("text".into(), Json::from(text));
+        }
+        params
+    }
+
     pub fn run_or_alert(&mut self, id: &str, params: Json) {
         // A menu/shortcut opens the settings first; the Print page's button submits explicitly.
         if id == "file.print" {
@@ -167,6 +185,10 @@ impl SheetApp {
         // which chart to insert; programmatic callers of `run` still get the first recommendation.
         if id == "insert.recommendedCharts" && params.get("type").is_none() {
             return self.open_dialog("recommendedCharts", json!({}));
+        }
+        // NexusOffice: a command that only answers with data opens the window its button opens.
+        if params.as_object().is_none_or(serde_json::Map::is_empty) && crate::dialogs::show_answer(self, id) {
+            return;
         }
         // Switch Windows with no window named (key tip, command search) opens the View tab's
         // list to choose from; programmatic callers of `run` get the list back.

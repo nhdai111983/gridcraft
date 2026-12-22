@@ -41,10 +41,11 @@ pub(super) fn insert_pivot_chart(s: &mut Session, p: &Json) -> Result<Json> {
     let kind = crate::cmd::insert::chart_kind(t, str_param(p, "subtype").unwrap_or(""));
     let at =
         cell_param(s, p, "at")?.unwrap_or_else(|| CellRef::new(area.start.row, area.end.col.saturating_add(2).min(gridcraft_core::MAX_COLS - 1)));
+    let word = |en| crate::nexus_typed::pivot_word(d.wb.locale, en);
     let title = match p.get("title") {
         Some(Json::String(t)) => Some(t.clone()),
         Some(Json::Null) => None,
-        _ => Some(if series.len() == 1 { "Total".to_string() } else { "Chart Title".to_string() }),
+        _ => Some(if series.len() == 1 { word("Total").to_string() } else { word("Chart Title").to_string() }),
     };
     let id = d.wb.next_object_id();
     let link = pv::chart_link(&sh.name, &pt.name);

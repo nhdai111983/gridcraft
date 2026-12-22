@@ -259,6 +259,24 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Solver" => "Solver",
         "What-If\nAnalysis" => "Phân tích\ngiả định",
         "Data Table…" => "Bảng dữ liệu…",
+        "Data Table" => "Bảng dữ liệu",
+        "Table range:" => "Vùng bảng:",
+        "Row input cell:" => "Ô nhập theo hàng:",
+        "Column input cell:" => "Ô nhập theo cột:",
+        "The results are written as values: run Data Table again after the figures change." => {
+            "Kết quả được ghi thành giá trị: số liệu đổi thì chạy lại Bảng dữ liệu."
+        }
+        "Scenario Manager" => "Quản lý kịch bản",
+        "Edit Scenario" => "Sửa kịch bản",
+        "Scenario name:" => "Tên kịch bản:",
+        "Changing cells:" => "Các ô thay đổi:",
+        "Values, separated with ; (blank: what the cells hold now):" => "Giá trị, cách nhau bằng ; (để trống: lấy giá trị đang có):",
+        "Summary…" => "Tóm tắt…",
+        "Result cells:" => "Các ô kết quả:",
+        "No scenarios on this sheet yet. Add one to keep a set of values for some cells." => {
+            "Trang này chưa có kịch bản nào. Thêm một kịch bản để giữ lại một bộ giá trị cho vài ô."
+        }
+        "Add…" => "Thêm…",
         "Scenario Manager…" => "Quản lý kịch bản…",
         "Goal Seek…" => "Tìm giá trị đích…",
         "Forecast\nSheet" => "Trang\ndự báo",
@@ -1240,6 +1258,17 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Ranges that stay editable when the sheet is protected:\n{}" => "Các vùng vẫn sửa được khi trang tính được bảo vệ:\n{}",
         "Rename" => "Đổi tên",
         "Reply…" => "Trả lời…",
+        "Resolve" => "Đã xử lý",
+        "Reopen" => "Mở lại",
+        "Values" => "Giá trị",
+        "Σ Values" => "Σ Giá trị",
+        "Row and Column Highlight" => "Tô sáng hàng và cột",
+        "Page {}" => "Trang {}",
+        "{} step" => "{} bước",
+        "{} steps" => "{} bước",
+        "Stop recording and save the macro" => "Dừng ghi và lưu macro",
+        "Your text here" => "Nhập chữ ở đây",
+        "Button {}" => "Nút {}",
         "Reports:" => "Báo cáo:",
         "Resolved" => "Đã giải quyết",
         "Right margin (cm):" => "Lề phải (cm):",

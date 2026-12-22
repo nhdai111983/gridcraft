@@ -157,6 +157,7 @@ fn find_table(s: &Session, p: &Json) -> Result<(usize, usize)> {
 pub(super) fn table_flag(s: &mut Session, p: &Json, which: &str) -> Result<Json> {
     let (si, ti) = find_table(s, p)?;
     let on = bool_param(p, "on");
+    let locale = s.doc()?.wb.locale;
     edit(s, |cx| {
         let sh = cx.sheet_mut(si)?;
         let Some(t) = sh.tables.get_mut(ti) else { return Ok(Json::Null) };
@@ -171,7 +172,7 @@ pub(super) fn table_flag(s: &mut Session, p: &Json, which: &str) -> Result<Json>
                     if v {
                         t.range.end.row += 1;
                         if let Some(first) = t.columns.first_mut() {
-                            first.totals_label = Some("Total".into());
+                            first.totals_label = Some(crate::nexus_typed::pivot_word(locale, "Total").into());
                         }
                         if t.columns.len() > 1
                             && let Some(last) = t.columns.last_mut()
@@ -339,6 +340,7 @@ pub(super) fn table_convert(s: &mut Session, p: &Json) -> Result<Json> {
         // Apply the table look as plain formatting, then drop the table.
         let wb = &mut cx.wb;
         let Some(t) = wb.sheet(si).and_then(|sh| sh.tables.get(ti)).cloned() else { return Ok(Json::Null) };
+        crate::cmd::nexus_table_range::plain_references(wb, si, ti);
         let looks: Vec<(CellRef, Style)> = t.range.iter().map(|c| (c, crate::tables::table_cell_style(wb, si, &t, c))).collect();
         for (c, st) in looks {
             let id = wb.styles.intern(st);

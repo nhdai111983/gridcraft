@@ -102,10 +102,6 @@ fn unique_value_name(pt: &PivotTable, base: &str, except: Option<usize>) -> Stri
     (2..10_000).map(|k| format!("{base}{k}")).find(|n| !taken(n)).unwrap_or_else(|| base.to_string())
 }
 
-fn auto_name(f: PivotFunc, field: &str) -> String {
-    format!("{} of {field}", pv::func_caption(f))
-}
-
 /// A calculated field is evaluated on the report's totals, not per source record, so there is
 /// no set of values to count the distinct members of.
 const NO_CALC_DISTINCT: &str = "A calculated field can't use Distinct Count.";
@@ -154,7 +150,7 @@ pub(super) fn add_to_area(pt: &mut PivotTable, src: &pv::Source, placement: Area
                     }
                     n.to_string()
                 }
-                _ => auto_name(f, &field),
+                _ => crate::nexus_typed::pivot_value_name(src.locale, f, &field),
             };
             let nm = unique_value_name(pt, &base, None);
             let v = PivotValue { source_col: field, func: f, name: nm, show_as: PivotShowAs::Normal, number_format: None };
@@ -523,8 +519,10 @@ pub(super) fn value_settings(s: &mut Session, p: &Json) -> Result<Json> {
                 cur.name.eq_ignore_ascii_case(base) || cur.name.strip_prefix(base).is_some_and(|r| r.chars().all(|c| c.is_ascii_digit()))
             };
             let legacy = cur.func == PivotFunc::CountNumbers && is_auto(&format!("Count Numbers of {}", cur.source_col));
-            if is_auto(&auto_name(cur.func, &cur.source_col)) || legacy {
-                v.name = unique_value_name(pt, &auto_name(f, &cur.source_col), Some(i));
+            // The name in either language: the workbook may come from another region.
+            let named = |locale| crate::nexus_typed::pivot_value_name(locale, cur.func, &cur.source_col);
+            if is_auto(&named(gridcraft_core::Locale::default())) || is_auto(&named(gridcraft_core::Locale::ViVn)) || legacy {
+                v.name = unique_value_name(pt, &crate::nexus_typed::pivot_value_name(src.locale, f, &cur.source_col), Some(i));
             }
         }
         if let Some(n) = &name {

@@ -149,6 +149,8 @@ pub(super) struct Ctx<'a> {
     pub(super) vpos: Option<usize>,
     /// Value field captions.
     pub(super) val_names: Vec<String>,
+    /// The word a subtotal's caption ends with, in the workbook's language.
+    pub(super) total: &'static str,
 }
 
 impl Ctx<'_> {
@@ -263,7 +265,7 @@ impl Ctx<'_> {
                         leaf: false,
                         path: prefix.clone(),
                         values: true,
-                        labels: vec![(col, Value::text(caption(&label, "Total")), indent, None)],
+                        labels: vec![(col, Value::text(caption(&label, self.total)), indent, None)],
                         vi,
                     });
                 }
@@ -330,7 +332,7 @@ impl Ctx<'_> {
                         leaf: false,
                         path: prefix.clone(),
                         values: true,
-                        labels: vec![(col, Value::text(caption(&label, "Total")), 0, None)],
+                        labels: vec![(col, Value::text(caption(&label, self.total)), 0, None)],
                         vi,
                     });
                 }

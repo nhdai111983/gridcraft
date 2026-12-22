@@ -24,14 +24,15 @@ pub(super) fn command_search(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dial
 
     let lang = app.ui.language;
     let mac = ui.ctx().os() == egui::os::OperatingSystem::Mac;
-    let q = d.search.to_ascii_lowercase();
-    let cmds: Vec<(String, String, String, Option<String>)> = app
-        .session
-        .commands()
+    // NexusOffice: by the name shown, in the interface's language (`nexus_search`).
+    let rank = |c: &gridcraft_engine::cmd::CommandInfo| crate::nexus_search::rank(&d.search, lang.tr(c.label), &[c.label, c.id]);
+    let mut found: Vec<_> = app.session.commands().into_iter().filter(|c| c.enabled).filter_map(|c| Some((rank(&c)?, c))).collect();
+    if !d.search.trim().is_empty() {
+        found.sort_by_key(|(rank, _)| *rank);
+    }
+    let cmds: Vec<(String, String, String, Option<String>)> = found
         .into_iter()
-        .filter(|c| c.enabled)
-        .filter(|c| q.is_empty() || c.label.to_ascii_lowercase().contains(&q) || c.id.to_ascii_lowercase().contains(&q))
-        .map(|c| {
+        .map(|(_, c)| {
             (
                 c.id.to_string(),
                 lang.tr(c.label).to_string(),

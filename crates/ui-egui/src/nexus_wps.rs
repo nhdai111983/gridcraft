@@ -912,6 +912,70 @@ mod tests {
         assert!(!overflow_open(&h.ctx), "Escape closes the panel");
     }
 
+    /// Show Formulas draws the formula in a column too narrow for it, not the #### of its result.
+    #[test]
+    fn show_formulas_draws_formulas_in_narrow_columns() {
+        let h = harness((1440.0, 900.0), crate::i18n::Language::Vi, session(None), |a| {
+            a.run("cell.set", serde_json::json!({"cell": "A1", "input": "=SUM(1,2,3,4,5,6,7,8,9)*1000"})).unwrap();
+            a.run("home.columnWidth", serde_json::json!({"range": "A1", "width": 40})).unwrap();
+            a.run("formulas.showFormulas", serde_json::json!({"on": true})).unwrap();
+        });
+        let drawn: Vec<String> = h
+            .output()
+            .shapes
+            .iter()
+            .filter_map(|s| if let egui::Shape::Text(t) = &s.shape { Some(t.galley.text().to_string()) } else { None })
+            .collect();
+        assert!(drawn.iter().any(|t| t.starts_with("=SUM(")), "{drawn:?}");
+        assert!(!drawn.iter().any(|t| t.starts_with("##")), "{drawn:?}");
+    }
+
+    /// What-If Analysis opens a window for each of its entries: a scenario is added in the
+    /// interface's own number format, shown again after the cells change, and listed.
+    #[test]
+    fn scenarios_are_kept_and_shown_from_their_window() {
+        let mut h = harness((1440.0, 900.0), crate::i18n::Language::Vi, session(None), |a| {
+            a.run("cell.set", serde_json::json!({"cell": "A1", "input": "10"})).unwrap();
+        });
+        h.state_mut().run_or_alert("data.scenarioManager", serde_json::json!({}));
+        h.run_steps(3);
+        h.get_by_label("Thêm…").click();
+        h.run_steps(3);
+        let d = h.state_mut().dialog.as_mut().unwrap();
+        for (key, value) in [("name", "Lạc quan"), ("changing", "$A$1"), ("valuesText", "2,5")] {
+            d.set_value(key, serde_json::json!(value));
+        }
+        h.run_steps(1);
+        h.get_by_label("   OK   ").click();
+        h.run_steps(3);
+        assert_eq!(h.state().dialog.as_ref().map(|d| d.name()), Some("scenarioManager"), "OK returns to the list: {:?}", h.state().message);
+        assert_eq!(cell(h.state(), "A1"), "10", "adding one changes no cell");
+        h.get_by_label(" Hiện ").click();
+        h.run_steps(3);
+        assert_eq!(cell(h.state(), "A1"), "2.5");
+        for (id, opens) in [("data.dataTable", "dataTable"), ("formulas.nameManager", "nameManager"), ("formulas.logical", "insertFunction")] {
+            h.state_mut().dialog = None;
+            h.state_mut().run_or_alert(id, serde_json::json!({}));
+            assert_eq!(h.state().dialog.as_ref().map(|d| d.name()), Some(opens), "{id}");
+        }
+    }
+
+    /// Search finds a command by the name it shows, typed without its marks too, and Enter runs it.
+    #[test]
+    fn search_finds_commands_by_their_vietnamese_names() {
+        for typed in ["in đậm", "in dam"] {
+            let mut h = harness((1440.0, 900.0), crate::i18n::Language::Vi, session(None), |_| {});
+            click_id(&mut h, search_id());
+            h.run_steps(2);
+            h.event(egui::Event::Text(typed.into()));
+            h.run_steps(3);
+            h.key_press(egui::Key::Enter);
+            h.run_steps(3);
+            let style = h.state_mut().run("cell.get", serde_json::json!({"cell": "A1"})).unwrap()["style"].clone();
+            assert_eq!(style["font"]["bold"], serde_json::json!(true), "{typed}: {style}");
+        }
+    }
+
     /// Search, Comments and Share stay in the top row; tabs switch, and the » holds the rest.
     #[test]
     fn search_comments_share_and_tabs_are_reachable() {

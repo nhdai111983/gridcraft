@@ -274,10 +274,11 @@ pub fn status(app: &mut SheetApp, ui: &mut Ui) {
     ui.add_space(12.0);
     let (r, _) = ui.allocate_exact_size(vec2(10.0, 10.0), Sense::hover());
     ui.painter().circle_filled(r.center(), 4.5, t.recording);
-    let text = format!("{} · {n} step{}", app.ui.language.tr("Recording"), if n == 1 { "" } else { "s" });
+    let steps = app.ui.language.tr(if n == 1 { "{} step" } else { "{} steps" });
+    let text = format!("{} · {}", app.ui.language.tr("Recording"), crate::nexus_i18n::fill(steps, &[&n.to_string()]));
     ui.label(egui::RichText::new(text).font(theme::ui_font(12.5)).color(t.text));
     let stop = ui.add(egui::Button::new(egui::RichText::new(app.ui.language.tr("Stop")).font(theme::ui_font(12.0))).min_size(vec2(40.0, 18.0)));
-    if stop.on_hover_text("Stop recording and save the macro").clicked() {
+    if stop.on_hover_text(app.ui.language.tr("Stop recording and save the macro")).clicked() {
         stop_recording(app);
     }
 }

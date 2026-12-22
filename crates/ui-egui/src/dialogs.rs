@@ -27,6 +27,8 @@ mod names;
 mod nexus_locale;
 // NexusOffice: the shared "Lưu thay đổi?" prompt when embedded.
 mod nexus_save;
+// NexusOffice: Scenario Manager, Data Table, and the windows of commands that only answer.
+mod nexus_whatif;
 mod paste;
 mod ref_edit;
 mod show;
@@ -41,6 +43,7 @@ use find::go_to_entries;
 pub(crate) use names::insert_name;
 use names::pasteable_names;
 use nexus_locale::localize_solver_numbers;
+pub(crate) use nexus_whatif::show_answer;
 pub(crate) use ref_edit::SHEET_DELETED;
 pub(crate) use show::build_params;
 pub use show::show;
@@ -1085,6 +1088,9 @@ impl Dialog {
                 json!({"kind": "blanks"}),
             ),
             "sort" => sort_dialog::open(app, &params)?,
+            "dataTable" => nexus_whatif::data_table(&sel),
+            "scenarioManager" => Dialog::custom("scenarioManager", "Scenario Manager", json!({})),
+            "scenarioAdd" => nexus_whatif::scenario_form(&Json::Null, &sel),
             "nameManager" => Dialog::custom("nameManager", "Name Manager", json!({})),
             "pasteName" => {
                 // F3 opens it only when the workbook has names to paste, as in Excel.

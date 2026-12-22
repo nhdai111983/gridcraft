@@ -108,6 +108,7 @@ pub(super) fn display_text(
 ) -> (String, Option<Color32>, bool, Option<(char, usize)>) {
     if sh.show_formulas
         && let Some(f) = sh.cell(c).and_then(|x| x.formula.as_ref())
+        && !gridcraft_engine::display::formula_hidden(wb, sh, c)
     {
         return (format!("={}", f.text), None, false, None);
     }

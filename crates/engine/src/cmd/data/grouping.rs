@@ -240,6 +240,7 @@ pub(super) fn subtotal(s: &mut Session, p: &Json) -> Result<Json> {
     };
     // Group boundaries (header in the first row).
     let d = s.doc()?;
+    let locale = d.wb.locale;
     let sh = d.wb.sheet(sheet).ok_or(EngineError::NoDocument)?;
     let mut groups: Vec<(u32, u32, String)> = Vec::new();
     let first = r.start.row + u32::from(header);
@@ -263,7 +264,7 @@ pub(super) fn subtotal(s: &mut Session, p: &Json) -> Result<Json> {
         s.execute("home.insertRows", json!({"sheet": sheet, "rows": format!("{}:{}", g1 + 2, g1 + 2)}))?;
         let row = g1 + 1;
         let lbl = CellRef::new(row, group_col).a1();
-        s.execute("cell.set", json!({"sheet": sheet, "cell": lbl, "input": format!("{name} {label}")}))?;
+        s.execute("cell.set", json!({"sheet": sheet, "cell": lbl, "input": crate::nexus_typed::subtotal_label(locale, label, Some(name))}))?;
         for c in &cols {
             let range = RangeRef::new(CellRef::new(*g0, *c), CellRef::new(*g1, *c)).a1();
             s.execute("cell.set", json!({"sheet": sheet, "cell": CellRef::new(row, *c).a1(), "input": format!("=SUBTOTAL({code},{range})")}))?;
@@ -278,7 +279,7 @@ pub(super) fn subtotal(s: &mut Session, p: &Json) -> Result<Json> {
     let last = r.end.row + inserted + 1;
     let lbl = CellRef::new(last, group_col).a1();
     s.execute("home.insertRows", json!({"sheet": sheet, "rows": format!("{}:{}", last + 1, last + 1)}))?;
-    s.execute("cell.set", json!({"sheet": sheet, "cell": lbl, "input": format!("Grand {label}")}))?;
+    s.execute("cell.set", json!({"sheet": sheet, "cell": lbl, "input": crate::nexus_typed::subtotal_label(locale, label, None)}))?;
     for c in &cols {
         let range = RangeRef::new(CellRef::new(first, *c), CellRef::new(last - 1, *c)).a1();
         s.execute("cell.set", json!({"sheet": sheet, "cell": CellRef::new(last, *c).a1(), "input": format!("=SUBTOTAL({code},{range})")}))?;
