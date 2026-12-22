@@ -5,7 +5,7 @@ use gridcraft_model::{BorderLine, BorderStyle, Borders, Color, Fill, HAlign, Num
 use serde_json::{Value as Json, json};
 
 use super::{
-    CommandSpec, EngineError, Result, Session, bad, bool_param, cmd, edit, f64_param, has_doc, ok, parse_lines, split_sheet, str_param,
+    CommandSpec, EngineError, Result, Session, bad, bool_param, cmd, edit, f64_param, has_doc, ok, parse_lines, split_sheet, str_param, target_range,
     target_ranges, target_sheet,
 };
 
@@ -822,9 +822,12 @@ pub fn adjust_decimals(code: &str, value: &gridcraft_core::Value, delta: i32) ->
 }
 
 fn decimals(s: &mut Session, p: &Json, delta: i32) -> Result<Json> {
+    // The places to start from are the first cell's of the range given, else the active cell's.
+    let given = str_param(p, "range").or_else(|| str_param(p, "cell")).is_some();
+    let first = if given { Some((target_sheet(s, p)?, target_range(s, p)?.start)) } else { None };
     let d = s.doc()?;
-    let sh = d.wb.active().ok_or(EngineError::NoDocument)?;
-    let a = d.selection.active;
+    let (sheet, a) = first.unwrap_or((d.wb.active_sheet(), d.selection.active));
+    let sh = d.wb.sheet(sheet).ok_or(EngineError::NoDocument)?;
     let code = d.wb.styles.get(sh.style_id(a)).num_fmt.as_str().to_string();
     let new = adjust_decimals(&code, &sh.value(a), delta);
     set_fmt(s, p, &new)

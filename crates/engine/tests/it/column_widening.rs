@@ -90,3 +90,18 @@ fn widths_set_by_hand_hidden_columns_text_and_numbers_that_fit_are_left_alone() 
         assert_eq!(width(&s, 1), before, "{input}");
     }
 }
+
+#[test]
+fn decimals_start_from_the_range_given_not_from_the_active_cell() {
+    let mut s = session(&[("A1", "5"), ("H2", "1.25"), ("H11", "2")]);
+    s.execute("home.numberFormat", json!({"range": "H2:H11", "code": "0.0"})).unwrap();
+    s.execute("selection.set", json!({"cell": "A1"})).unwrap();
+    s.execute("home.increaseDecimal", json!({"range": "H2:H11"})).unwrap();
+    assert_eq!((code(&s, "H2"), code(&s, "H11")), ("0.00".to_string(), "0.00".to_string()));
+    s.execute("home.decreaseDecimal", json!({"range": "H2:H11"})).unwrap();
+    assert_eq!(code(&s, "H2"), "0.0");
+    assert_eq!(code(&s, "A1"), "General");
+    // Without a range: the selection, from its active cell.
+    s.execute("home.increaseDecimal", json!({})).unwrap();
+    assert_eq!(code(&s, "A1"), "0.0");
+}
