@@ -1,7 +1,7 @@
 //! Formatting: Home › Font, Alignment, Number, Styles, Cells › Format.
 
 use gridcraft_core::{CellRef, RangeRef};
-use gridcraft_model::{BorderLine, BorderStyle, Borders, Color, Fill, HAlign, NumFmt, Style, StyleId, Theme, Underline, VAlign, VertAlign};
+use gridcraft_model::{BorderLine, BorderStyle, Borders, Color, Fill, HAlign, NumFmt, Style, StyleId, Theme, Underline, VAlign, VertAlign, Workbook};
 use serde_json::{Value as Json, json};
 
 use super::{
@@ -85,7 +85,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Format Cells…",
             ["Home", "Cells", "Format"],
             Some("Cmd+1"),
-            "{range?, style: {font?, fill?, borders?, align?: {reading_order?: Context|LeftToRight|RightToLeft|null, ...}, numFmt?, protection?}} (partial Style JSON merged in; null clears reading_order)",
+            "{range?, style: {font?, fill?, borders?, align?: {reading_order?: Context|LeftToRight|RightToLeft|null, ...}, numFmt?, protection?} (partial Style JSON merged in; null clears reading_order), widenColumns?: bool (default false: with `numFmt`, columns nobody sized widen to show their numbers, as the dialog asks)}",
             has_doc,
             format_cells
         ),
@@ -240,6 +240,20 @@ fn with(p: &Json, key: &str, v: Json) -> Json {
 
 /// Applies `f` to the style of every targeted cell (whole rows/columns set the line format too).
 pub(crate) fn apply_style(s: &mut Session, p: &Json, f: impl Fn(&mut Style)) -> Result<Json> {
+    apply_style_then(s, p, f, |_, _, _| {})
+}
+
+/// NexusOffice: [`apply_style`] for a number format: columns that would show their numbers as
+/// `####` in it widen, in the same undo step.
+fn apply_number_style(s: &mut Session, p: &Json, f: impl Fn(&mut Style)) -> Result<Json> {
+    let measure = s.text_width.clone();
+    apply_style_then(s, p, f, |wb, sheet, ranges| {
+        crate::nexus_typed::widen_for_formatted_numbers(wb, sheet, ranges, measure.as_ref());
+    })
+}
+
+/// [`apply_style`], then `after` on the styled ranges, as one edit.
+fn apply_style_then(s: &mut Session, p: &Json, f: impl Fn(&mut Style), after: impl FnOnce(&mut Workbook, usize, &[RangeRef])) -> Result<Json> {
     let sheet = target_sheet(s, p)?;
     let ranges = target_ranges(s, p)?;
     let guarded = s.doc()?.wb.sheet(sheet).is_some_and(|sh| sh.protection.is_some());
@@ -305,6 +319,7 @@ pub(crate) fn apply_style(s: &mut Session, p: &Json, f: impl Fn(&mut Style)) -> 
                 }
             }
         }
+        after(&mut cx.wb, sheet, &ranges);
         Ok(Json::Null)
     })
 }
@@ -547,13 +562,16 @@ fn format_cells(s: &mut Session, p: &Json) -> Result<Json> {
     let base = serde_json::to_value(active_style(s)?).map_err(|e| EngineError::Other(e.to_string()))?;
     let merged = merge_json(base, &patch);
     let _: Style = serde_json::from_value(merged).map_err(|e| bad("home.formatCells", e.to_string()))?;
-    apply_style(s, p, |st| {
+    let restyle = |st: &mut Style| {
         if let Ok(cur) = serde_json::to_value(&*st)
             && let Ok(new) = serde_json::from_value::<Style>(merge_json(cur, &patch))
         {
             *st = new;
         }
-    })
+    };
+    // The dialog asks for room for its number format; a script's patch leaves widths alone.
+    let widen = patch.get("num_fmt").is_some() && bool_param(p, "widenColumns").unwrap_or(false);
+    if widen { apply_number_style(s, p, restyle) } else { apply_style(s, p, restyle) }
 }
 
 /// The style patch with camelCase keys (`numFmt`, `diagDown`, as documented) renamed to the
@@ -734,7 +752,7 @@ fn number_format(s: &mut Session, p: &Json) -> Result<Json> {
 
 fn set_fmt(s: &mut Session, p: &Json, code: &str) -> Result<Json> {
     let nf = NumFmt::new(code);
-    apply_style(s, p, |st| st.num_fmt = nf.clone())
+    apply_number_style(s, p, |st| st.num_fmt = nf.clone())
 }
 
 /// Adds or removes one decimal place in the number format (Increase/Decrease Decimal).

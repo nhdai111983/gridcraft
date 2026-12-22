@@ -261,6 +261,10 @@ pub struct LineInfo {
     /// The size was set by the user (rows): automatic heights follow the content.
     #[serde(default)]
     pub custom: bool,
+    /// NexusOffice (columns): the app widened the column to show a number, so it may widen it
+    /// again; a width without this was set by someone or came with the file.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub widened: bool,
 }
 
 #[cfg(test)]
