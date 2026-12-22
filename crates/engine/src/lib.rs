@@ -20,6 +20,7 @@ pub mod macros;
 pub mod nexus_templates_vi;
 mod nexus_typed;
 pub mod nexus_vn_legacy;
+pub mod nexus_vn_reading;
 pub mod outline;
 pub mod paper;
 pub mod pivot;
