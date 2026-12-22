@@ -182,7 +182,7 @@ pub(crate) fn quick_access(app: &mut SheetApp, ui: &mut Ui, ch: f32, start: bool
     let can_redo = gridcraft_engine::cmd::can_redo(&app.session).is_ok();
     // Named and marked enabled or not for assistive technology (and the UI tests).
     let undo = icon_button(ui, Icon::Undo, if can_undo { t.text_dim } else { t.text_disabled }, "Undo", vec2(26.0, ch));
-    undo.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, can_undo, "Undo"));
+    undo.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, can_undo, lang.tr("Undo")));
     if undo.clicked() && can_undo {
         app.run_or_alert("edit.undo", json!({}));
     }
@@ -204,7 +204,7 @@ pub(crate) fn quick_access(app: &mut SheetApp, ui: &mut Ui, ch: f32, start: bool
         }
     });
     let redo = icon_button(ui, Icon::Redo, if can_redo { t.text_dim } else { t.text_disabled }, "Redo", vec2(26.0, ch));
-    redo.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, can_redo, "Redo"));
+    redo.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, can_redo, lang.tr("Redo")));
     if redo.clicked() && can_redo {
         app.run_or_alert("edit.redo", json!({}));
     }

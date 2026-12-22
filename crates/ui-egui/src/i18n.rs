@@ -31,6 +31,7 @@ mod sr;
 mod tr;
 mod uk;
 mod vi;
+mod vi_functions;
 mod zh;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -289,6 +290,7 @@ impl Language {
         match self {
             Self::Es => Some((es_functions::DESCRIPTIONS, es_functions::ARGUMENTS)),
             Self::PtBr => Some((pt_functions::DESCRIPTIONS, pt_functions::ARGUMENTS)),
+            Self::Vi => Some((vi_functions::DESCRIPTIONS, &[])),
             _ => None,
         }
     }

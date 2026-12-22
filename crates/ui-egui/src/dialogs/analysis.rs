@@ -345,7 +345,7 @@ fn solver_options(ui: &mut egui::Ui, d: &mut Dialog, edit: impl Fn(&mut egui::Ui
         }
     });
     let mut bounds = d.values.get("requireBounds").and_then(Json::as_bool).unwrap_or(true);
-    if ui.checkbox(&mut bounds, "Require Bounds on Variables").changed() {
+    if ui.checkbox(&mut bounds, crate::nexus_i18n::t(ui, "Require Bounds on Variables")).changed() {
         d.values.insert("requireBounds".into(), json!(bounds));
     }
     form::buttons(ui, |ui| {
@@ -593,7 +593,7 @@ pub(super) fn solver(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dialog, conf
         let shown = d.values.get("modelArea").and_then(Json::as_bool).unwrap_or(false);
         // Hiding the area ends picking into Model Range, as a box that is not drawn is no longer
         // picked into (`ref_edit::window_shown`).
-        if ui.selectable_label(shown, t(ui, "Load/Save")).clicked() {
+        if ui.selectable_label(shown, t(ui, crate::nexus_i18n::t(ui, "Load/Save"))).clicked() {
             d.values.insert("modelArea".into(), json!(!shown));
         }
         if ui.button(t(ui, "Options")).clicked() {
@@ -602,11 +602,11 @@ pub(super) fn solver(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dialog, conf
     });
     if d.values.get("modelArea").and_then(Json::as_bool) == Some(true) {
         ui.horizontal(|ui| {
-            let l = ui.label("Model Range:");
+            let l = ui.label(crate::nexus_i18n::t(ui, "Model Range:"));
             ref_edit(app, ui, d, "modelRange", RefLabel::By(l.id), 170.0);
             let range = text(d, "modelRange");
             let ready = !range.trim().is_empty();
-            if ui.add_enabled(ready, egui::Button::new("Load")).clicked() && at_home(app, d) {
+            if ui.add_enabled(ready, egui::Button::new(crate::nexus_i18n::t(ui, "Load"))).clicked() && at_home(app, d) {
                 d.values.remove("askModelOverwrite");
                 match app.run("data.solverLoadModel", json!({"from": range.trim()})) {
                     Ok(r) => {
@@ -624,7 +624,7 @@ pub(super) fn solver(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dialog, conf
                     }
                 }
             }
-            if ui.add_enabled(ready, egui::Button::new("Save")).clicked() && at_home(app, d) {
+            if ui.add_enabled(ready, egui::Button::new(crate::nexus_i18n::t(ui, "Save"))).clicked() && at_home(app, d) {
                 save_solver_model(app, d, &range, false);
             }
         });
@@ -636,11 +636,11 @@ pub(super) fn solver(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dialog, conf
             d.values.remove("modelNote");
         } else if let Some(asked) = asked {
             ui.horizontal_wrapped(|ui| {
-                ui.label(format!("{asked} already holds data. Replace it with the model?"));
-                if ui.button("Replace").clicked() && at_home(app, d) {
+                ui.label(crate::nexus_i18n::tf(ui, "{} already holds data. Replace it with the model?", &[&asked]));
+                if ui.button(crate::nexus_i18n::t(ui, "Replace")).clicked() && at_home(app, d) {
                     save_solver_model(app, d, &asked, true);
                 }
-                if ui.button("Don't Replace").clicked() {
+                if ui.button(crate::nexus_i18n::t(ui, "Don't Replace")).clicked() {
                     d.values.remove("askModelOverwrite");
                     d.values.remove("modelNote");
                 }
