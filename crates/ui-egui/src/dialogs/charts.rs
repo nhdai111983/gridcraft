@@ -74,6 +74,7 @@ pub(super) fn recommended_charts(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut 
         ui.vertical(|ui| {
             ui.set_width(190.0);
             egui::ScrollArea::vertical().id_salt("chart_choices").max_height(300.0).show(ui, |ui| {
+ui.spacing_mut().item_spacing.y = 0.0;
                 for (i, (kind, _, label)) in choices.iter().enumerate() {
                     let resp = ui
                         .horizontal(|ui| {
@@ -132,7 +133,7 @@ pub(super) fn select_data(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dialog,
     let edit = |ui: &mut egui::Ui, d: &mut Dialog, key: &str, label: &str| {
         let label = ui.label(label);
         let mut v = text(d, key);
-        if ui.add(egui::TextEdit::singleline(&mut v).desired_width(420.0)).labelled_by(label.id).changed() {
+        if ui.add(crate::nexus_form::line(&mut v)).labelled_by(label.id).changed() {
             d.values.insert(key.into(), json!(v));
         }
     };
@@ -145,6 +146,7 @@ pub(super) fn select_data(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dialog,
         d.values.get("remove").and_then(Json::as_array).map(|a| a.iter().filter_map(Json::as_u64).collect()).unwrap_or_default();
     let kept = names.len().saturating_sub(remove.len());
     egui::ScrollArea::vertical().id_salt("series").max_height(160.0).show(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = 0.0;
         for (i, name) in names.iter().enumerate() {
             let i = i as u64;
             let removed = remove.contains(&i);

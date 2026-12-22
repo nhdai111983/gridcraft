@@ -14,9 +14,7 @@ pub(super) fn command_search(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dial
     });
     let width = ui.available_width();
     let r = ui.add(
-        egui::TextEdit::singleline(&mut d.search)
-            .desired_width(width)
-            .hint_text(crate::nexus_i18n::t(ui, "Type a command, e.g. freeze, chart, bold…")),
+        crate::nexus_form::line(&mut d.search).desired_width(width).hint_text(crate::nexus_i18n::t(ui, "Type a command, e.g. freeze, chart, bold…")),
     );
 
     if !d.focus_initialized {
@@ -46,6 +44,7 @@ pub(super) fn command_search(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dial
 
     let last = cmds.len().saturating_sub(1);
 
+    ui.spacing_mut().item_spacing.y = 0.0;
     let row_h = ui.spacing().interact_size.y.max(20.0);
     let row_step = row_h + ui.spacing().item_spacing.y;
 

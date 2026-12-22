@@ -28,6 +28,7 @@ const ACCOUNTING_SYMBOLS: &[(&str, &str)] = &[
 pub(super) fn home(app: &mut SheetApp, ui: &mut Ui) {
     let t = Tokens::get(ui.ctx());
     let st = active_style(app);
+    let row_h = crate::widgets::small_h(ui);
     group(ui, app, "Clipboard", |ui, app| {
         // Clipboard
         let paste = big_button(ui, Icon::Paste, "Paste", "Paste", true);
@@ -83,12 +84,12 @@ pub(super) fn home(app: &mut SheetApp, ui: &mut Ui) {
             );
         });
         stack(ui, |ui| {
-            let __k = icon_button(ui, Icon::Cut, t.text, "Cut", vec2(26.0, 23.0));
+            let __k = icon_button(ui, Icon::Cut, t.text, "Cut", vec2(26.0, row_h));
             control_keytip(app, ui, &__k, "edit.cut");
             if __k.clicked() {
                 app.copy_to_clipboard(ui.ctx(), "edit.cut");
             }
-            let __k = icon_button(ui, Icon::Copy, t.text, "Copy", vec2(26.0, 23.0));
+            let __k = icon_button(ui, Icon::Copy, t.text, "Copy", vec2(26.0, row_h));
             control_keytip(app, ui, &__k, "edit.copy");
             if __k.clicked() {
                 app.copy_to_clipboard(ui.ctx(), "edit.copy");
@@ -115,12 +116,12 @@ pub(super) fn home(app: &mut SheetApp, ui: &mut Ui) {
             ui.horizontal(|ui| {
                 font_combo(app, ui, &st);
                 size_combo(app, ui, &st);
-                let __k = icon_button(ui, Icon::Plus, t.text, "Increase Font Size", vec2(22.0, 23.0));
+                let __k = icon_button(ui, Icon::Plus, t.text, "Increase Font Size", vec2(22.0, row_h));
                 control_keytip(app, ui, &__k, "home.increaseFontSize");
                 if __k.clicked() {
                     act(app, "home.increaseFontSize", json!({}));
                 }
-                let __k = icon_button(ui, Icon::Minus, t.text, "Decrease Font Size", vec2(22.0, 23.0));
+                let __k = icon_button(ui, Icon::Minus, t.text, "Decrease Font Size", vec2(22.0, row_h));
                 control_keytip(app, ui, &__k, "home.decreaseFontSize");
                 if __k.clicked() {
                     act(app, "home.decreaseFontSize", json!({}));
@@ -302,12 +303,12 @@ pub(super) fn home(app: &mut SheetApp, ui: &mut Ui) {
                         act(app, id, json!({}));
                     }
                 }
-                let __k = icon_button(ui, Icon::IndentDec, t.text, "Decrease Indent", vec2(24.0, 23.0));
+                let __k = icon_button(ui, Icon::IndentDec, t.text, "Decrease Indent", vec2(24.0, row_h));
                 control_keytip(app, ui, &__k, "home.decreaseIndent");
                 if __k.clicked() {
                     act(app, "home.decreaseIndent", json!({}));
                 }
-                let __k = icon_button(ui, Icon::IndentInc, t.text, "Increase Indent", vec2(24.0, 23.0));
+                let __k = icon_button(ui, Icon::IndentInc, t.text, "Increase Indent", vec2(24.0, row_h));
                 control_keytip(app, ui, &__k, "home.increaseIndent");
                 if __k.clicked() {
                     act(app, "home.increaseIndent", json!({}));
@@ -362,22 +363,22 @@ pub(super) fn home(app: &mut SheetApp, ui: &mut Ui) {
                     items.push(("More Accounting Formats…", "dialog:formatCells", json!({"tab": "Number"})));
                     menu_items(app, ui, &items);
                 });
-                let __k = icon_button(ui, Icon::Percent, t.text, "Percent Style", vec2(24.0, 23.0));
+                let __k = icon_button(ui, Icon::Percent, t.text, "Percent Style", vec2(24.0, row_h));
                 control_keytip(app, ui, &__k, "home.percent");
                 if __k.clicked() {
                     act(app, "home.percent", json!({}));
                 }
-                let __k = icon_button(ui, Icon::Comma, t.text, "Comma Style", vec2(24.0, 23.0));
+                let __k = icon_button(ui, Icon::Comma, t.text, "Comma Style", vec2(24.0, row_h));
                 control_keytip(app, ui, &__k, "home.comma");
                 if __k.clicked() {
                     act(app, "home.comma", json!({}));
                 }
-                let __k = icon_button(ui, Icon::DecInc, t.text, "Increase Decimal", vec2(26.0, 23.0));
+                let __k = icon_button(ui, Icon::DecInc, t.text, "Increase Decimal", vec2(26.0, row_h));
                 control_keytip(app, ui, &__k, "home.increaseDecimal");
                 if __k.clicked() {
                     act(app, "home.increaseDecimal", json!({}));
                 }
-                let __k = icon_button(ui, Icon::DecDec, t.text, "Decrease Decimal", vec2(26.0, 23.0));
+                let __k = icon_button(ui, Icon::DecDec, t.text, "Decrease Decimal", vec2(26.0, row_h));
                 control_keytip(app, ui, &__k, "home.decreaseDecimal");
                 if __k.clicked() {
                     act(app, "home.decreaseDecimal", json!({}));
@@ -624,10 +625,23 @@ pub(crate) fn number_format_params(region: gridcraft_engine::core::Locale, name:
     }
 }
 
+/// The closed box of a ribbon drop-down: its value at the left, the arrow at the right, the same
+/// frame as the Font Size box beside it.
+fn combo_box(ui: &mut Ui, value: &str) -> egui::Response {
+    const ARROW: f32 = 10.0;
+    let t = Tokens::get(ui.ctx());
+    let text = egui::RichText::new(value).font(theme::ui_font(12.5));
+    // The atom at the right keeps the room of the arrow, painted below, and the value at the left.
+    let arrow = egui::Atom::custom(egui::IdSalt::new("combo_arrow"), vec2(ARROW, ARROW));
+    let r = ui.add_sized([150.0, 24.0], egui::Button::new(text).right_text(arrow).truncate());
+    let at = Rect::from_center_size(egui::pos2(r.rect.right() - 8.5, r.rect.center().y), vec2(ARROW, ARROW));
+    crate::icons::paint(ui.painter(), at, Icon::Chevron, t.text_dim);
+    r
+}
+
 pub(crate) fn font_combo(app: &mut SheetApp, ui: &mut Ui, st: &Style) {
     let name = st.font.name.clone();
-    // The trailing grow atom left-aligns the label inside the button, like an input field.
-    let resp = ui.add_sized([150.0, 24.0], egui::Button::new(egui::RichText::new(&name).font(theme::ui_font(12.5))).right_text(()));
+    let resp = combo_box(ui, &name);
     control_keytip(app, ui, &resp, "home.fontName");
     let forced = invoke(app, "home.fontName");
     let items: Vec<(&str, String)> = FONTS.iter().map(|f| (*f, f.to_string())).collect();
@@ -733,7 +747,7 @@ fn number_combo(app: &mut SheetApp, ui: &mut Ui, st: &Style) {
     let region = app.ui.regional_format();
     let sample = app.session.active().and_then(|d| d.wb.active().map(|sh| sh.value(d.selection.active))).unwrap_or_default();
     // Left-aligned like the font name box beside it.
-    let resp = ui.add_sized([150.0, 24.0], egui::Button::new(egui::RichText::new(lang.tr(&current)).font(theme::ui_font(12.5))).right_text(()));
+    let resp = combo_box(ui, lang.tr(&current));
     control_keytip(app, ui, &resp, "home.numberFormat");
     let forced = invoke(app, "home.numberFormat");
     let names = ["General", "Number", "Currency", "Accounting", "Short Date", "Long Date", "Time", "Percentage", "Fraction", "Scientific", "Text"];

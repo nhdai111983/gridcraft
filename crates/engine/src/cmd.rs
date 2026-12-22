@@ -927,8 +927,11 @@ pub(crate) fn fit_row_height(wb: &mut Workbook, si: usize, row: u32, sweep: &mut
         if !sweep.charge(row_merges.len()) {
             return;
         }
-        // Merged cells never auto-fit their rows, like Excel (column autofit skips them too).
-        if row_merges.iter().any(|m| m.contains(CellRef::new(row, c))) {
+        // A merge over several rows never fits them. One inside this row (a title across the
+        // table) keeps the row as tall as one line of its font: its text is drawn from its first
+        // cell, and how it would wrap over the merged width is not worked out here.
+        let merge = row_merges.iter().find(|m| m.contains(CellRef::new(row, c)));
+        if merge.is_some_and(|m| m.start.row != m.end.row || m.start.col != c) {
             continue;
         }
         let st = wb.styles.get(cell.style);
@@ -940,7 +943,7 @@ pub(crate) fn fit_row_height(wb: &mut Workbook, si: usize, row: u32, sweep: &mut
         if !cell.value.is_empty() || cell.formula.is_some() {
             // Only a wrapping cell is laid out over several lines: each explicit line break
             // starts one, and each line folds at the column width.
-            if st.align.wrap {
+            if st.align.wrap && merge.is_none() {
                 let text = crate::display::cell_text(wb, sh, CellRef::new(row, c));
                 let w = sh.col_width(c).max(1.0) - 6.0;
                 lines = text.lines().map(|l| wrapped_line_count(l, w.max(1.0), size, st.font.bold)).sum::<f32>().max(1.0);

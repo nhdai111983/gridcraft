@@ -60,7 +60,12 @@ pub(super) fn filter_menu(app: &mut SheetApp, ui: &mut egui::Ui, geo: &Geo, was_
             let mut checks: Vec<(String, bool)> = ui.ctx().data_mut(|d| d.get_temp::<Vec<(String, bool)>>(key)).unwrap_or(values.clone());
             // A search narrows the list; Select All and Apply then only cover the matches.
             let mut search: String = ui.ctx().data_mut(|d| d.get_temp(search_key)).unwrap_or_default();
-            let field = ui.add(egui::TextEdit::singleline(&mut search).hint_text(crate::nexus_i18n::t(ui, "Search")).desired_width(f32::INFINITY));
+            let field = ui.add(
+                egui::TextEdit::singleline(&mut search)
+                    .align(egui::Align2::LEFT_CENTER)
+                    .hint_text(crate::nexus_i18n::t(ui, "Search"))
+                    .desired_width(f32::INFINITY),
+            );
             if !was_open {
                 field.request_focus();
             }

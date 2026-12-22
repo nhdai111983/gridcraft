@@ -1,3 +1,4 @@
+use super::font_setup::centre_capitals;
 use super::*;
 use crate::i18n::Language;
 
@@ -503,4 +504,49 @@ fn fedora_package_folders_are_searched_after_the_other_linux_layouts() {
     assert!(first_liberation.is_some() && first_liberation > last_dejavu, "Liberation Mono must follow DejaVu Sans Mono: {mono:?}");
     let noto = mono.iter().position(|p| p == "/usr/share/fonts/google-noto-vf/NotoSansMono[wght].ttf");
     assert!(noto.is_some() && noto.unwrap_or(0) + 1 == mono.len(), "Fedora's default Noto Sans Mono must be the last resort: {mono:?}");
+}
+
+#[test]
+fn a_face_with_more_room_above_its_letters_is_drawn_centred() {
+    // Segoe UI keeps 1.08 em above the baseline and 0.25 under it: its capitals sit about a point
+    // low in every button. The bundled face, given such metrics, is a stand-in on any machine.
+    let mut bytes = epaint_default_fonts::UBUNTU_LIGHT.to_vec();
+    let u16_at = |b: &[u8], at: usize| u16::from_be_bytes([b[at], b[at + 1]]);
+    let table = |b: &[u8], tag: &[u8; 4]| {
+        let rec = (0..usize::from(u16_at(b, 4))).map(|i| 12 + 16 * i).find(|&rec| &b[rec..rec + 4] == tag).unwrap();
+        u32::from_be_bytes([b[rec + 8], b[rec + 9], b[rec + 10], b[rec + 11]]) as usize
+    };
+    let em = f32::from(u16_at(&bytes, table(&bytes, b"head") + 18));
+    let (hhea, os2) = (table(&bytes, b"hhea"), table(&bytes, b"OS/2"));
+    let (up, down) = ((em * 1.2) as i16, (em * 0.2) as i16);
+    // Ascender, descender (negative) and line gap, in hhea and in both sets of OS/2.
+    for (at, v) in
+        [(hhea + 4, up), (hhea + 6, -down), (hhea + 8, 0), (os2 + 68, up), (os2 + 70, -down), (os2 + 72, 0), (os2 + 74, up), (os2 + 76, down)]
+    {
+        bytes[at..at + 2].copy_from_slice(&v.to_be_bytes());
+    }
+    // How far below the middle of its line an "H" is painted, at the interface's size.
+    let off_centre = |centred: bool| {
+        let mut face = egui::FontData::from_owned(bytes.clone());
+        if centred {
+            centre_capitals(&mut face);
+        }
+        let mut defs = egui::FontDefinitions::empty();
+        defs.font_data.insert("face".into(), std::sync::Arc::new(face));
+        defs.families.insert(egui::FontFamily::Proportional, vec!["face".into()]);
+        defs.families.insert(egui::FontFamily::Monospace, vec!["face".into()]);
+        let ctx = egui::Context::default();
+        ctx.set_fonts(defs);
+        let mut off = f32::NAN;
+        let mut output = ctx.run_ui(Default::default(), |ui| {
+            let galley = ui.painter().layout_no_wrap("H".into(), egui::FontId::proportional(13.0), egui::Color32::BLACK);
+            let glyph = galley.rows[0].glyphs[0];
+            let ink = glyph.pos.y + glyph.uv_rect.offset.y + glyph.uv_rect.size.y / 2.0;
+            off = ink - galley.size().y / 2.0;
+        });
+        output.textures_delta.clear();
+        off
+    };
+    assert!(off_centre(false) > 1.0, "the case is real: {}", off_centre(false));
+    assert!(off_centre(true).abs() <= 1.0, "{}", off_centre(true));
 }

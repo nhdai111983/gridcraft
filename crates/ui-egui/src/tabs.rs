@@ -455,7 +455,7 @@ pub fn status_bar(app: &mut SheetApp, ui: &mut Ui) {
                         app.run_or_alert("view.zoom", json!({"percent": z}));
                     }
                     let mut z = zoom as f32;
-                    let slider = ui.add(egui::Slider::new(&mut z, 10.0..=400.0).show_value(false).logarithmic(true));
+                    let slider = crate::nexus_form::slider(ui, egui::Slider::new(&mut z, 10.0..=400.0).show_value(false).logarithmic(true));
                     ui.ctx().accesskit_node_builder(slider.id, |node| node.set_label(app.ui.language.tr("Zoom")));
                     if slider.changed() {
                         let from = crate::grid::Trace::key(app);
@@ -519,10 +519,12 @@ pub(crate) fn selection_statistics(app: &SheetApp) -> Vec<String> {
     }
     let on = app.session.prefs.status_bar;
     let st = gridcraft_engine::display::stats(sh, &d.selection.ranges);
+    // `0.####` leaves the decimal separator after a whole number: `6,` in Vietnamese.
+    let point = gridcraft_engine::display::locale(&d.wb).decimal_separator();
     let fmt = |v: f64| {
         let code = d.wb.styles.get(sh.style_id(d.selection.active)).num_fmt.as_str().to_string();
         let code = if code == "General" { "#,##0.##########".to_string() } else { code };
-        gridcraft_engine::display::format(&gridcraft_engine::core::Value::Number(v), &code, &d.wb).text.trim_end_matches('.').to_string()
+        gridcraft_engine::display::format(&gridcraft_engine::core::Value::Number(v), &code, &d.wb).text.trim_end_matches(point).to_string()
     };
     // The label the right-click menu shows, then the value: clicking a statistic copies the part
     // after `": "`.
@@ -624,6 +626,24 @@ mod tests {
         let italian: Vec<String> = parts.iter().map(|(label, value)| format!("{}: {value}", Language::It.tr(label))).collect();
         assert_eq!(super::selection_statistics(&app), italian, "each label as the right-click menu shows it");
         assert!(italian.iter().zip(&english).all(|(it, en)| it != en), "the Italian catalog translates every label: {italian:?}");
+    }
+
+    #[test]
+    fn whole_numbers_carry_no_decimal_separator_in_any_region() {
+        let mut session = gridcraft_engine::Session::default();
+        session.new_workbook();
+        let mut app = SheetApp::new(session, Default::default());
+        app.ui.language = crate::i18n::Language::Vi;
+        let mut shown = |inputs: [&str; 3]| {
+            for (cell, input) in ["A1", "A2", "A3"].iter().zip(inputs) {
+                app.run("cell.set", json!({"cell": cell, "input": input})).unwrap();
+            }
+            app.run("selection.set", json!({"range": "A1:A3"})).unwrap();
+            gridcraft_engine::display::with_locale(gridcraft_engine::core::Locale::ViVn, || super::selection_statistics(&app))
+        };
+        assert_eq!(shown(["1", "2", "3"]), ["Trung bình: 2", "Số lượng: 3", "Tổng: 6"]);
+        assert_eq!(shown(["1", "2", "4.5"]), ["Trung bình: 2,5", "Số lượng: 3", "Tổng: 7,5"]);
+        assert_eq!(shown(["1000", "2000", "3000"]), ["Trung bình: 2.000", "Số lượng: 3", "Tổng: 6.000"]);
     }
 
     #[test]

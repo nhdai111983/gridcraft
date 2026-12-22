@@ -142,7 +142,7 @@ fn toolbar_width(ctx: &egui::Context, lang: Language) -> f32 {
     let spacing = &style.spacing;
     let checkbox = spacing.icon_width + spacing.icon_spacing + text(egui::TextStyle::Body.resolve(&style), "My list has headers");
     // Five buttons and the checkbox, with the gaps between them, and the window's inner margin.
-    (buttons + arrows + checkbox + 6.0 * spacing.item_spacing.x + 2.0 * style.spacing.window_margin.left as f32 + 16.0).ceil()
+    (buttons + arrows + checkbox + 6.0 * 8.0 + 2.0 * f32::from(crate::nexus_form::MARGIN) + 16.0).ceil()
 }
 
 /// The label of a column that has no header text: `Column A`, in the interface language.
@@ -288,6 +288,8 @@ pub(super) fn sort(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dialog, confir
 
 /// The selectable level rows: "Sort by"/"Then by" with the column, sort-on and order pickers.
 fn levels_table(ui: &mut egui::Ui, levels: &mut [Json], selected: &mut usize, choices: &[Choice], lang: Language) {
+    /// Room between the ends of a level's highlight and what is in it.
+    const INDENT: f32 = 8.0;
     let gap = ui.spacing().item_spacing.x;
     // The row label column grows with the translated words, so a longer one is never wrapped or cut.
     let font = egui::TextStyle::Body.resolve(ui.style());
@@ -295,8 +297,8 @@ fn levels_table(ui: &mut egui::Ui, levels: &mut [Json], selected: &mut usize, ch
         .iter()
         .map(|key| ui.painter().layout_no_wrap(lang.tr(key).to_string(), font.clone(), egui::Color32::PLACEHOLDER).size().x.ceil() + 4.0)
         .fold(64.0, f32::max);
-    let row_h = 26.0;
-    let rest = (ui.available_width() - 16.0 - label_w - 3.0 * gap).max(300.0);
+    let row_h = 30.0;
+    let rest = (ui.available_width() - 2.0 * INDENT - label_w - 3.0 * gap).max(300.0);
     let w = rest / 3.0;
     let cell = |ui: &mut egui::Ui, w: f32, h: f32, add: &mut dyn FnMut(&mut egui::Ui)| {
         ui.allocate_ui_with_layout(vec2(w, h), egui::Layout::left_to_right(egui::Align::Center), |ui| {
@@ -305,6 +307,7 @@ fn levels_table(ui: &mut egui::Ui, levels: &mut [Json], selected: &mut usize, ch
         });
     };
     ui.horizontal(|ui| {
+        ui.add_space(INDENT);
         cell(ui, label_w + gap + w, 18.0, &mut |ui| {
             ui.strong(lang.tr("Sort|Column"));
         });
@@ -328,6 +331,7 @@ fn levels_table(ui: &mut egui::Ui, levels: &mut [Json], selected: &mut usize, ch
             *selected = i;
         }
         ui.allocate_ui_with_layout(row_rect.size(), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+            ui.add_space(INDENT);
             cell(ui, label_w, row_h, &mut |ui| {
                 ui.add(egui::Label::new(lang.tr(if i == 0 { "Sort by" } else { "Then by" })).selectable(false));
             });

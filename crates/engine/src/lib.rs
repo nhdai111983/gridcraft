@@ -377,7 +377,11 @@ impl DocState {
         wb.refresh_equations();
         let scripts_trusted = !cmd::extra::has_scripts(&wb);
         let wb = Arc::new(wb);
-        let sel = Selection::at(wb.active().map(|s| s.view_active).unwrap_or_default());
+        // A file whose active cell is merged opens with the whole merged cell selected.
+        let mut sel = Selection::at(wb.active().map(|s| s.view_active).unwrap_or_default());
+        if let Some(sh) = wb.active() {
+            sel.expand_merges(sh);
+        }
         DocState {
             saved: wb.clone(),
             wb,

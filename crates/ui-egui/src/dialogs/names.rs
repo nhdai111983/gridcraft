@@ -1,5 +1,6 @@
 use super::show::ok_cancel;
 use super::{Dialog, Json, Key, SheetApp, json};
+use crate::nexus_form as form;
 use crate::nexus_i18n::t;
 
 pub(super) fn name_manager(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dialog, open: &mut bool) {
@@ -28,32 +29,46 @@ pub(super) fn name_manager(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dialog
             app.run_or_alert("formulas.deleteName", json!({"name": field(n, "name"), "scope": field(n, "scope")}));
         }
     });
-    ui.add_space(4.0);
-    egui::ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
-        egui::Grid::new("names").striped(true).num_columns(4).show(ui, |ui| {
-            ui.strong(t(ui, "Name"));
-            ui.strong(t(ui, "Value"));
-            ui.strong(t(ui, "Refers To"));
-            ui.strong(t(ui, "Scope"));
-            ui.end_row();
-            if names.is_empty() {
-                ui.label(egui::RichText::new(t(ui, "No names defined")).italics());
-                ui.end_row();
-            }
-            for (i, n) in names.iter().enumerate() {
-                if ui.selectable_label(i == d.list_index, field(n, "name")).clicked() {
-                    d.list_index = i;
+    form::list(ui, "names", 240.0, |ui| {
+        // Four columns over the list's width, each kept to its share so the titles stand apart.
+        let gap = 12.0;
+        let col = ((ui.available_width() - 3.0 * gap) / 4.0).max(40.0);
+        let cell = |ui: &mut egui::Ui, text: egui::RichText| {
+            // As far in as the names under the first title.
+            ui.horizontal(|ui| {
+                ui.add_space(8.0);
+                ui.add(egui::Label::new(text).truncate());
+            });
+        };
+        egui::Grid::new("names")
+            .striped(true)
+            .num_columns(4)
+            .spacing(egui::vec2(gap, 0.0))
+            .min_row_height(form::ROW_H)
+            .min_col_width(col)
+            .max_col_width(col)
+            .show(ui, |ui| {
+                for title in ["Name", "Value", "Refers To", "Scope"] {
+                    cell(ui, egui::RichText::new(t(ui, title)).strong());
                 }
-                ui.label(n.get("value").map(|v| v.to_string()).unwrap_or_default().chars().take(30).collect::<String>());
-                ui.label(field(n, "refersTo"));
-                ui.label(field(n, "scope"));
                 ui.end_row();
-            }
-        });
+                if names.is_empty() {
+                    cell(ui, egui::RichText::new(t(ui, "No names defined")).italics());
+                    ui.end_row();
+                }
+                for (i, n) in names.iter().enumerate() {
+                    if form::choice(ui, i == d.list_index, &field(n, "name")).clicked() {
+                        d.list_index = i;
+                    }
+                    cell(ui, n.get("value").map(|v| v.to_string()).unwrap_or_default().chars().take(30).collect::<String>().into());
+                    cell(ui, field(n, "refersTo").into());
+                    cell(ui, field(n, "scope").into());
+                    ui.end_row();
+                }
+            });
     });
-    ui.add_space(8.0);
-    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-        if ui.button(format!(" {} ", t(ui, "Close"))).clicked() {
+    form::buttons(ui, |ui| {
+        if ui.add(form::button(format!(" {} ", t(ui, "Close")))).clicked() {
             *open = false;
         }
     });
@@ -100,8 +115,9 @@ pub(super) fn paste_name(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dialog, 
         ui.label(egui::RichText::new(app.ui.language.tr("No names defined")).italics());
     }
     // A workbook can hold thousands of names: only the rows in view are laid out.
-    let row_height = ui.text_style_height(&egui::TextStyle::Button) + 2.0 * ui.spacing().button_padding.y;
-    let step = row_height + ui.spacing().item_spacing.y;
+    let row_height = form::ROW_H;
+    let gap = std::mem::take(&mut ui.spacing_mut().item_spacing.y);
+    let step = row_height;
     egui::ScrollArea::vertical().max_height(220.0).auto_shrink([false, true]).show_rows(ui, row_height, names.len(), |ui, rows| {
         let top = ui.cursor().top() - rows.start as f32 * step;
         for (i, n) in names.iter().enumerate().skip(rows.start).take(rows.len()) {
@@ -121,7 +137,7 @@ pub(super) fn paste_name(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dialog, 
             }
         }
     });
-    ui.add_space(4.0);
+    ui.spacing_mut().item_spacing.y = gap;
     // Paste List is disabled while a cell is being edited.
     if ui.add_enabled(!names.is_empty() && app.editor.is_none(), egui::Button::new(app.ui.language.tr("Paste List"))).clicked() {
         app.run_or_alert("formulas.pasteName", json!({"list": true}));
