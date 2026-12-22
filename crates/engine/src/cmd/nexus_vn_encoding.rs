@@ -12,7 +12,8 @@ use gridcraft_core::{CellRef, Value};
 use serde_json::{Value as Json, json};
 
 use super::{CommandSpec, Result, Session, bad, cmd, edit, has_doc, str_param, target_ranges};
-use crate::nexus_vn_legacy::{Legacy, legacy_of_font, looks_unicode, to_unicode, unicode_font_for};
+use crate::nexus_vn_legacy::{Legacy, legacy_of_font, to_unicode, unicode_font_for};
+use crate::nexus_vn_reading::{Reading, Votes, reading};
 
 /// The command id.
 pub const ID: &str = "tools.vietnameseEncoding";
@@ -32,6 +33,10 @@ pub fn specs() -> Vec<CommandSpec> {
 /// One cell to rewrite: sheet, cell, new text, new font.
 type Change = (usize, CellRef, String, String);
 
+/// One text cell in an old font: where it is, its text and font, the encoding, whether the font
+/// is all capitals, and how the text reads.
+type Found = (usize, CellRef, String, String, Legacy, bool, Reading);
+
 fn convert(s: &mut Session, p: &Json) -> Result<Json> {
     let forced = match str_param(p, "from").unwrap_or("auto") {
         "auto" => None,
@@ -42,6 +47,7 @@ fn convert(s: &mut Session, p: &Json) -> Result<Json> {
     let chosen = str_param(p, "font").map(str::trim).filter(|f| !f.is_empty()).map(str::to_string);
     let mut fonts: BTreeMap<String, String> = BTreeMap::new();
     let mut changes: Vec<Change> = Vec::new();
+    let mut found: Vec<Found> = Vec::new();
     let mut skipped = 0usize;
     {
         let wb = &s.doc()?.wb;
@@ -54,14 +60,7 @@ fn convert(s: &mut Session, p: &Json) -> Result<Json> {
                 (None, Some(found)) => found,
                 (None, None) => return,
             };
-            if looks_unicode(text) {
-                skipped += 1;
-                return;
-            }
-            let new_font =
-                chosen.clone().unwrap_or_else(|| if legacy_of_font(font).is_some() { unicode_font_for(font) } else { font.as_str() }.to_string());
-            fonts.insert(font.clone(), new_font.clone());
-            changes.push((sheet, at, to_unicode(text, legacy, capitals), new_font));
+            found.push((sheet, at, text.to_string(), font.clone(), legacy, capitals, reading(text, legacy)));
         };
         if forced.is_some() {
             let sheet = wb.active_sheet();
@@ -79,6 +78,24 @@ fn convert(s: &mut Session, p: &Json) -> Result<Json> {
                 }
             }
         }
+    }
+    // A cell that could be either follows the others in the same encoding's fonts; a given
+    // encoding is believed.
+    let mut votes = Votes::default();
+    if forced.is_none() {
+        for (.., legacy, _, r) in &found {
+            votes.add(*legacy, *r);
+        }
+    }
+    for (sheet, at, text, font, legacy, capitals, r) in found {
+        if votes.keep(legacy, r) {
+            skipped += 1;
+            continue;
+        }
+        let new_font =
+            chosen.clone().unwrap_or_else(|| if legacy_of_font(&font).is_some() { unicode_font_for(&font) } else { font.as_str() }.to_string());
+        fonts.insert(font, new_font.clone());
+        changes.push((sheet, at, to_unicode(&text, legacy, capitals), new_font));
     }
     let cells = changes.len();
     let sheets = changes.iter().map(|c| c.0).collect::<std::collections::BTreeSet<_>>().len();
@@ -172,6 +189,27 @@ mod tests {
         assert_eq!(out["skipped"], 2, "{out}");
         s.execute(ID, json!({"from": "tcvn3", "range": "A1"})).unwrap();
         assert_eq!(text(&s, "A1"), "Tiếng Việt có dấu", "a given encoding doesn't garble it either");
+    }
+
+    /// Short words typed in Unicode over an old font (a header row, one-word cells) are kept, and
+    /// a word that could be either follows them; the same sheet's old text is still converted.
+    #[test]
+    fn short_unicode_cells_are_kept() {
+        let mut s = Session::new();
+        s.new_workbook();
+        let words = ["Có", "Không", "Tên", "Giá", "Tháng", "mét"];
+        for (i, word) in words.iter().enumerate() {
+            let cell = format!("A{}", i + 1);
+            s.execute("cell.set", json!({"cell": cell, "input": word})).unwrap();
+            s.execute("home.fontName", json!({"range": cell, "name": ".VnTime"})).unwrap();
+        }
+        s.execute("cell.set", json!({"cell": "B1", "input": "Sè l\u{AD}îng"})).unwrap();
+        s.execute("home.fontName", json!({"range": "B1", "name": ".VnTime"})).unwrap();
+        s.execute(ID, json!({})).unwrap();
+        for (i, word) in words.iter().enumerate() {
+            assert_eq!(text(&s, &format!("A{}", i + 1)), *word);
+        }
+        assert_eq!(text(&s, "B1"), "Số lượng");
     }
 
     /// BR-VNENC-04: a given encoding converts the selected text cells whatever their font.
