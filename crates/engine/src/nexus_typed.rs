@@ -131,11 +131,119 @@ fn widen_for_number(wb: &mut Workbook, sheet: usize, at: CellRef, measure: Optio
     true
 }
 
+/// A label a PivotTable writes on the sheet, in the language of the workbook's region as Excel's
+/// follow the system's.
+pub(crate) fn pivot_word(locale: gridcraft_core::Locale, en: &'static str) -> &'static str {
+    if locale != gridcraft_core::Locale::ViVn {
+        return en;
+    }
+    match en {
+        "Row Labels" => "Nhãn hàng",
+        "Column Labels" => "Nhãn cột",
+        "Grand Total" => "Tổng cộng",
+        "Total" => "Tổng",
+        "Values" => "Giá trị",
+        "choose fields" => "chọn trường",
+        "Chart Title" => "Tiêu đề biểu đồ",
+        _ => en,
+    }
+}
+
+/// The label Subtotal writes for a group (`An Total`, `Tổng của An` in a Vietnamese region), or
+/// for the whole list.
+pub(crate) fn subtotal_label(locale: gridcraft_core::Locale, what: &str, group: Option<&str>) -> String {
+    if locale != gridcraft_core::Locale::ViVn {
+        return group.map_or_else(|| format!("Grand {what}"), |g| format!("{g} {what}"));
+    }
+    let (of, all) = match what {
+        "Count" => ("Số lượng", "Tổng số lượng"),
+        "Average" => ("Trung bình", "Trung bình chung"),
+        "Max" => ("Lớn nhất", "Lớn nhất chung"),
+        "Min" => ("Nhỏ nhất", "Nhỏ nhất chung"),
+        "Product" => ("Tích", "Tích chung"),
+        _ => ("Tổng", "Tổng cộng"),
+    };
+    group.map_or_else(|| all.to_string(), |g| format!("{of} của {g}"))
+}
+
+/// A value field's automatic name (`Sum of Sales`, `Tổng của Doanh thu` in a Vietnamese region).
+pub(crate) fn pivot_value_name(locale: gridcraft_core::Locale, func: gridcraft_model::PivotFunc, field: &str) -> String {
+    use gridcraft_model::PivotFunc as F;
+    if locale != gridcraft_core::Locale::ViVn {
+        return format!("{} of {field}", crate::pivot::func_caption(func));
+    }
+    let what = match func {
+        F::Sum => "Tổng",
+        F::Count | F::CountNumbers => "Số lượng",
+        F::Average => "Trung bình",
+        F::Max => "Lớn nhất",
+        F::Min => "Nhỏ nhất",
+        F::Product => "Tích",
+        F::DistinctCount => "Số giá trị khác nhau",
+        F::StdDev | F::StdDevP => "Độ lệch chuẩn",
+        F::Var | F::VarP => "Phương sai",
+    };
+    format!("{what} của {field}")
+}
+
 /// The word new table headers are named with (`Column1`; `Cột1` in a Vietnamese region, as
 /// Excel names them in the system's language).
 pub(crate) fn column_word(locale: gridcraft_core::Locale) -> &'static str {
     match locale {
         gridcraft_core::Locale::ViVn => "Cột",
         _ => "Column",
+    }
+}
+
+#[cfg(test)]
+mod pivot_label_tests {
+    use crate::Session;
+    use serde_json::json;
+
+    /// A report in a workbook with Vietnamese formats has Vietnamese labels, and a value field
+    /// named after its function keeps following it.
+    #[test]
+    fn a_vietnamese_report_is_labelled_in_vietnamese() {
+        let mut s = Session::new();
+        s.new_workbook();
+        std::sync::Arc::make_mut(&mut s.doc_mut().unwrap().wb).locale = gridcraft_core::Locale::ViVn;
+        for (cell, input) in [("A1", "Vùng"), ("B1", "Tiền"), ("A2", "Bắc"), ("B2", "10"), ("A3", "Nam"), ("B3", "30")] {
+            s.execute("cell.set", json!({"cell": cell, "input": input})).unwrap();
+        }
+        s.execute("insert.pivotTable", json!({"source": "Sheet1!A1:B3"})).unwrap();
+        s.execute("pivot.addField", json!({"field": "Vùng", "area": "rows"})).unwrap();
+        s.execute("pivot.addField", json!({"field": "Tiền", "area": "values"})).unwrap();
+        let shown = |s: &Session| -> Vec<String> {
+            let wb = &s.doc().unwrap().wb;
+            let sheet = wb.sheet(wb.active_sheet()).unwrap();
+            sheet.cells.iter().map(|(c, _)| crate::display::cell_text(wb, sheet, c)).collect()
+        };
+        let labels = shown(&s);
+        for want in ["Nhãn hàng", "Tổng của Tiền", "Tổng cộng"] {
+            assert!(labels.iter().any(|l| l == want), "{want}: {labels:?}");
+        }
+        s.execute("pivot.valueSettings", json!({"index": 0, "func": "average"})).unwrap();
+        assert!(shown(&s).iter().any(|l| l == "Trung bình của Tiền"), "{:?}", shown(&s));
+    }
+
+    /// Subtotal names its rows in the workbook's language too, and still adds the same figures.
+    #[test]
+    fn vietnamese_subtotals_are_labelled_in_vietnamese() {
+        for (locale, want) in
+            [(gridcraft_core::Locale::ViVn, ["Tổng của An", "Tổng cộng"]), (gridcraft_core::Locale::EnUs, ["An Total", "Grand Total"])]
+        {
+            let mut s = Session::new();
+            s.new_workbook();
+            std::sync::Arc::make_mut(&mut s.doc_mut().unwrap().wb).locale = locale;
+            for (cell, input) in [("A1", "Tên"), ("B1", "Tiền"), ("A2", "An"), ("B2", "10"), ("A3", "An"), ("B3", "30")] {
+                s.execute("cell.set", json!({"cell": cell, "input": input})).unwrap();
+            }
+            s.execute("data.subtotal", json!({"range": "A1:B3"})).unwrap();
+            let wb = &s.doc().unwrap().wb;
+            let sheet = wb.sheet(0).unwrap();
+            let at = |a: &str| crate::display::cell_text(wb, sheet, gridcraft_core::CellRef::parse(a).unwrap());
+            assert_eq!([at("A4"), at("A5")], want.map(String::from));
+            assert_eq!([at("B4"), at("B5")], ["40", "40"].map(String::from));
+        }
     }
 }

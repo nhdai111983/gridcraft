@@ -324,6 +324,14 @@ fn aligned_text_height(p: &Painter, valign: VAlign, gh: f32, font: &FontId) -> f
     }
 }
 
+/// The formula Show Formulas draws in a cell, as text (NexusOffice): left-aligned and clipped,
+/// never the #### of a number that doesn't fit, whatever the formula's result. `None` when the
+/// cell shows its value.
+fn shown_formula(wb: &gridcraft_engine::model::Workbook, sh: &gridcraft_engine::model::Sheet, c: CellRef) -> Option<Value> {
+    let formula = sh.show_formulas.then(|| sh.cell(c)?.formula.as_ref()).flatten()?;
+    (!gridcraft_engine::display::formula_hidden(wb, sh, c)).then(|| Value::text(formula.text.as_str()))
+}
+
 /// Paint one worksheet cell using its computed appearance and visible geometry.
 ///
 /// Handles text layout, wrapping, alignment, overflow into neighbouring cells,
@@ -355,6 +363,9 @@ fn paint_cell(q: &QuadrantPaint<'_>, painted: &(CellRef, Rect, Look, Option<CfLo
         paint_cf_icon(p, r, set, *idx);
         text_left += 15.0 * z;
     }
+    let formula = shown_formula(wb, sh, c);
+    let as_formula = formula.is_some();
+    let v = formula.unwrap_or(v);
     if cfl.as_ref().is_some_and(|l| l.hide_value) || v.is_empty() {
         return;
     }
@@ -370,7 +381,7 @@ fn paint_cell(q: &QuadrantPaint<'_>, painted: &(CellRef, Rect, Look, Option<CfLo
     let char_w = p.layout_no_wrap("0".to_string(), font.clone(), Color32::PLACEHOLDER).size().x.max(1.0);
     let avail_w = rect.right() - text_left;
     let (mut text, ncolor, numeric, fill_char) = display_text(wb, sh, c, &v, st, avail_w / z.max(0.1) * z, char_w);
-    if sh.show_formulas && sh.cell(c).is_some_and(|cell| cell.formula.is_some()) {
+    if as_formula {
         text = crate::formula_locale::display(&text, crate::nexus_region::current(p.ctx()), wb, si);
     }
     if text.is_empty() {

@@ -61,6 +61,8 @@ pub struct Source {
     /// Numeric with a date number format.
     pub dates: Vec<bool>,
     pub rows: Vec<Vec<Value>>,
+    /// The workbook's regional format, whose language names new value fields (NexusOffice).
+    pub locale: gridcraft_core::Locale,
 }
 
 impl Source {
@@ -186,7 +188,7 @@ pub fn read_source(wb: &Workbook, text: &str, default_sheet: usize) -> Result<So
         *n = *n && *a;
     }
     let dates = numeric.iter().zip(formats.iter()).map(|(n, f)| *n && crate::display::parsed(f).is_date()).collect();
-    Ok(Source { sheet: si, range: r, headers, formats, numeric, dates, rows })
+    Ok(Source { sheet: si, range: r, headers, formats, numeric, dates, rows, locale: wb.locale })
 }
 
 /// Computes a PivotTable report from the workbook.

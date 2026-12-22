@@ -17,6 +17,22 @@ use crate::nexus_form as form;
 use crate::nexus_i18n::{t, tf};
 use gridcraft_engine::model::PageOrder;
 
+/// NexusOffice's own forms: what their fields mean to their commands.
+fn nexus_params(d: &Dialog, v: &mut Json) {
+    match d.name.as_str() {
+        "diagram" => diagram_items(d, v),
+        "scenarioAdd" => {
+            if let Some(m) = v.as_object_mut() {
+                super::nexus_whatif::scenario_values(m);
+            }
+        }
+        _ => {
+            let table = v.get("table").and_then(Json::as_f64).filter(|n| *n >= 1.0).map(|n| n.round() as u64);
+            v["table"] = table.map_or(Json::Null, |n| json!(n));
+        }
+    }
+}
+
 /// NexusOffice: Insert › Diagram's items, one per `;`.
 fn diagram_items(d: &Dialog, v: &mut Json) {
     let text = d.values.get("itemsText").and_then(Json::as_str).unwrap_or_default();
@@ -77,11 +93,7 @@ pub(crate) fn build_params(d: &Dialog) -> Json {
             }
             v["delimiters"] = Json::Array(delims);
         }
-        "diagram" => diagram_items(d, &mut v),
-        "fromWeb" => {
-            let table = v.get("table").and_then(Json::as_f64).filter(|n| *n >= 1.0).map(|n| n.round() as u64);
-            v["table"] = table.map_or(Json::Null, |n| json!(n));
-        }
+        "diagram" | "scenarioAdd" | "fromWeb" => nexus_params(d, &mut v),
         "removeDuplicates" | "subtotal" => {
             if let Some(t) = d.values.get("columnsText").and_then(Json::as_str).filter(|t| !t.trim().is_empty()) {
                 v["columns"] = Json::Array(t.split(',').map(|c| json!(c.trim().to_ascii_uppercase())).collect());
@@ -234,6 +246,7 @@ pub fn show(app: &mut SheetApp, ctx: &egui::Context) {
                 "recommendedCharts" => recommended_charts(app, ui, &mut d, &mut confirm, &mut open),
                 "selectData" => select_data(app, ui, &mut d, &mut confirm, &mut open),
                 "commandSearch" => command_search(app, ui, &mut d, &mut confirm),
+                "scenarioManager" => super::nexus_whatif::scenario_manager(app, ui, &mut d, &mut open),
                 "goalSeek" => goal_seek(app, ui, &mut d, &mut confirm, &mut open),
                 "equation" => crate::equation::editor(app, ui, &mut d, &mut confirm, &mut open),
                 "pasteSpecial" => paste_special(app, ui, &mut d, &mut confirm, &mut open),

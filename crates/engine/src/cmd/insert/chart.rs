@@ -277,7 +277,7 @@ pub fn build_chart(s: &Session, p: &Json) -> Result<(usize, Chart)> {
         if series.len() == 1 {
             series[0].name.as_ref().map(|n| gridcraft_calc::evaluate(&d.wb, sheet, at, n).display())
         } else {
-            Some(str_param(p, "defaultTitle").unwrap_or("Chart Title").into())
+            Some(str_param(p, "defaultTitle").unwrap_or(crate::nexus_typed::pivot_word(d.wb.locale, "Chart Title")).into())
         }
     });
     let chart = Chart {
