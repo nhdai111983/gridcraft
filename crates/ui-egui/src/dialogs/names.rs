@@ -52,10 +52,6 @@ pub(super) fn name_manager(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dialog
                     cell(ui, egui::RichText::new(t(ui, title)).strong());
                 }
                 ui.end_row();
-                if names.is_empty() {
-                    cell(ui, egui::RichText::new(t(ui, "No names defined")).italics());
-                    ui.end_row();
-                }
                 for (i, n) in names.iter().enumerate() {
                     if form::choice(ui, i == d.list_index, &field(n, "name")).clicked() {
                         d.list_index = i;
@@ -66,6 +62,13 @@ pub(super) fn name_manager(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dialog
                     ui.end_row();
                 }
             });
+        // Under the titles, on a line of its own: a column is too narrow for some languages.
+        if names.is_empty() {
+            ui.horizontal(|ui| {
+                ui.add_space(8.0);
+                ui.label(egui::RichText::new(t(ui, "No names defined")).italics());
+            });
+        }
     });
     form::buttons(ui, |ui| {
         if ui.add(form::button(format!(" {} ", t(ui, "Close")))).clicked() {
