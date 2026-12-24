@@ -2,7 +2,7 @@
 //! drafts settled before a tab closes, fonts that live beside another editor's — and the Nexus
 //! preferences applied each frame (sheet names in the interface's language, the accent colour).
 
-use super::{SheetApp, clean_error, editor, i18n, text_box, theme};
+use super::{SheetApp, clean_error, editor, i18n, json, text_box, theme};
 use crate::nexus;
 
 impl SheetApp {
@@ -74,6 +74,39 @@ impl SheetApp {
         let ours = [Some(egui::Id::unique("gridcraft.cell_editor")), Some(egui::Id::unique("gridcraft.formula_bar")), self.grid.focus_id];
         if self.dialog.is_none() && self.message.is_none() && ctx.memory(|m| m.focused()).is_some_and(|f| ours.contains(&Some(f))) {
             ctx.memory_mut(|m| m.move_focus(egui::FocusDirection::None));
+        }
+    }
+
+    /// F11, with the keyboard on the grid, charts the data around the selection (see
+    /// [`Self::chart_selection`]). Shift+F11 stays the new sheet.
+    pub(super) fn nexus_keys(&mut self, ctx: &egui::Context) {
+        let pressed = ctx.input(|i| {
+            i.events
+                .iter()
+                .any(|e| matches!(e, egui::Event::Key { key: egui::Key::F11, pressed: true, repeat: false, modifiers, .. } if modifiers.is_none()))
+        });
+        let busy = self.backstage.is_some()
+            || self.dialog.is_some()
+            || self.message.is_some()
+            || self.editor.is_some()
+            || self.text_box_editor.is_some()
+            || self.grid.filter_menu.is_some()
+            || self.grid.fill_menu.is_some()
+            || self.macros.question.is_some();
+        // A field somewhere else (the font box, a pane) has the keyboard.
+        let elsewhere = ctx.memory(|m| m.focused()).is_some_and(|f| Some(f) != self.grid.focus_id);
+        if pressed && !busy && !elsewhere {
+            self.chart_selection();
+        }
+    }
+
+    /// Inserts a column chart of the block of data around the selection (or of the selected
+    /// block), beside it on the same sheet: the suite has no chart sheets yet, which is where
+    /// this key puts its chart in other spreadsheets. With no numbers to chart there, says so.
+    pub fn chart_selection(&mut self) {
+        match self.run("insert.chartRecommendations", json!({})) {
+            Ok(_) => self.run_or_alert("insert.chart", json!({"type": "column"})),
+            Err(why) => self.alert(why),
         }
     }
 

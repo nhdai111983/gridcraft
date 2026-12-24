@@ -81,6 +81,7 @@ mod native_print;
 mod nexus_cell_style_names;
 mod nexus_chart_vi;
 mod nexus_dialog_layout;
+mod nexus_f11_chart;
 mod nexus_pivot_create;
 mod nexus_ribbon_combos;
 mod nexus_ribbon_labels;
