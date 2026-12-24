@@ -167,36 +167,38 @@ pub fn show(app: &mut SheetApp, ui: &mut Ui) {
     let t = Tokens::get(&ctx);
     let lang = app.ui.language;
     let mut out = Outcome::default();
-    let (nav_bg, nav_text, nav_sel) =
-        if t.dark { (t.accent_soft, t.text, Color32::from_white_alpha(30)) } else { (t.accent, t.on_accent, Color32::from_black_alpha(46)) };
+    let nav = NavColors::of(&t);
     egui::Panel::left("backstage_nav")
         .exact_size(NAV_W)
         .resizable(false)
-        .frame(egui::Frame::NONE.fill(nav_bg).inner_margin(egui::Margin { left: 0, right: 0, top: 10, bottom: 10 }))
+        .frame(egui::Frame::NONE.fill(nav.bg).inner_margin(egui::Margin { left: 0, right: 0, top: 10, bottom: 10 }))
         .show(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
-            if nav_item(ui, Icon::Back, lang.tr("Back"), false, nav_text, nav_sel).clicked() {
+            // The line between the side bar and the page, which are close in colour.
+            let edge = ui.max_rect().expand2(vec2(0.0, 10.0));
+            ui.painter().vline(edge.right() - 0.5, edge.y_range(), Stroke::new(1.0, nav.edge));
+            if nav_item(ui, Icon::Back, lang.tr("Back"), false, &nav).clicked() {
                 out.close = true;
             }
             ui.add_space(10.0);
             for page in [Page::Home, Page::New, Page::Open] {
-                if nav_item(ui, page.icon(), lang.tr(page.label()), bs.page == page, nav_text, nav_sel).clicked() {
+                if nav_item(ui, page.icon(), lang.tr(page.label()), bs.page == page, &nav).clicked() {
                     out.page = Some(page);
                 }
             }
-            nav_separator(ui, nav_text);
-            if nav_item(ui, Page::Info.icon(), lang.tr("Info"), bs.page == Page::Info, nav_text, nav_sel).clicked() {
+            nav_separator(ui, nav.text);
+            if nav_item(ui, Page::Info.icon(), lang.tr("Info"), bs.page == Page::Info, &nav).clicked() {
                 out.page = Some(Page::Info);
             }
-            if nav_item(ui, Icon::Save, lang.tr("Save"), false, nav_text, nav_sel).clicked() {
+            if nav_item(ui, Icon::Save, lang.tr("Save"), false, &nav).clicked() {
                 save(app, &mut out);
             }
             for page in [Page::SaveAs, Page::Print, Page::Export] {
-                if nav_item(ui, page.icon(), lang.tr(page.label()), bs.page == page, nav_text, nav_sel).clicked() {
+                if nav_item(ui, page.icon(), lang.tr(page.label()), bs.page == page, &nav).clicked() {
                     out.page = Some(page);
                 }
             }
-            if nav_item(ui, Icon::Close, lang.tr("Close"), false, nav_text, nav_sel).clicked() {
+            if nav_item(ui, Icon::Close, lang.tr("Close"), false, &nav).clicked() {
                 // A cell still being edited is part of the workbook; Close keeps the unsaved prompt.
                 if app.commit_edit(0, 0, false, false) {
                     app.run_or_alert("file.close", json!({}));
@@ -206,7 +208,7 @@ pub fn show(app: &mut SheetApp, ui: &mut Ui) {
             // Bottom up: Account sits just above Options, as in Excel.
             ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
                 for page in [Page::Options, Page::Account] {
-                    if nav_item(ui, page.icon(), lang.tr(page.label()), bs.page == page, nav_text, nav_sel).clicked() {
+                    if nav_item(ui, page.icon(), lang.tr(page.label()), bs.page == page, &nav).clicked() {
                         out.page = Some(page);
                     }
                 }
@@ -268,19 +270,41 @@ fn save(app: &mut SheetApp, out: &mut Outcome) {
 
 // ---------------------------------------------------------------- navigation
 
+/// The File page's side bar colours. NexusOffice: a light surface with the theme's text, the open
+/// page tinted with the app's accent and marked by an accent bar, as the side bars of the other
+/// Nexus apps are; upstream fills it with the accent. All from the theme's tokens.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct NavColors {
+    bg: Color32,
+    text: Color32,
+    /// The open page's row.
+    selected: Color32,
+    /// The bar at the start of the open page's row.
+    marker: Color32,
+    hover: Color32,
+    /// The line between the side bar and the page.
+    edge: Color32,
+}
+
+impl NavColors {
+    fn of(t: &Tokens) -> NavColors {
+        NavColors { bg: t.window, text: t.text, selected: t.accent_soft, marker: t.accent, hover: t.hover, edge: t.separator }
+    }
+}
+
 /// Allocates and paints one Backstage navigation row: selected or hover fill, icon, label and button semantics. Returns the row's click response.
-fn nav_item(ui: &mut Ui, icon: Icon, label: &str, selected: bool, text: Color32, sel: Color32) -> egui::Response {
+fn nav_item(ui: &mut Ui, icon: Icon, label: &str, selected: bool, nav: &NavColors) -> egui::Response {
     let (rect, resp) = ui.allocate_exact_size(vec2(NAV_W, 38.0), Sense::click());
     resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, selected, label));
     let p = ui.painter();
     if selected {
-        p.rect_filled(rect, 0.0, sel);
-        p.rect_filled(Rect::from_min_size(rect.min, vec2(4.0, rect.height())), 0.0, text);
+        p.rect_filled(rect, 0.0, nav.selected);
+        p.rect_filled(Rect::from_min_size(rect.min, vec2(4.0, rect.height())), 0.0, nav.marker);
     } else if resp.hovered() {
-        p.rect_filled(rect, 0.0, sel.gamma_multiply(0.55));
+        p.rect_filled(rect, 0.0, nav.hover);
     }
-    icons::paint(p, Rect::from_center_size(pos2(rect.left() + 30.0, rect.center().y), vec2(17.0, 17.0)), icon, text);
-    p.text(pos2(rect.left() + 50.0, rect.center().y), Align2::LEFT_CENTER, label, theme::ui_font(14.0), text);
+    icons::paint(p, Rect::from_center_size(pos2(rect.left() + 30.0, rect.center().y), vec2(17.0, 17.0)), icon, nav.text);
+    p.text(pos2(rect.left() + 50.0, rect.center().y), Align2::LEFT_CENTER, label, theme::ui_font(14.0), nav.text);
     resp
 }
 
@@ -831,6 +855,33 @@ fn account(app: &mut SheetApp, ui: &mut Ui) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// NexusOffice: the File page's side bar is a surface of the theme with the theme's text on
+    /// it, not a fill of the accent: in a light theme it is lighter than its text and in a dark
+    /// one darker; the open page's row differs from the bar and carries the accent's hue; text
+    /// reads on the bar, on the open row and on a hovered one.
+    #[test]
+    fn the_side_bar_is_a_surface_with_the_open_page_tinted() {
+        for t in [Tokens::light(), Tokens::dark()] {
+            let nav = NavColors::of(&t);
+            let lighter = theme::luminance(nav.bg) > theme::luminance(nav.text);
+            assert_eq!(lighter, !t.dark, "dark={}: the bar {:?} against its text {:?}", t.dark, nav.bg, nav.text);
+            assert_ne!(nav.bg, t.accent, "dark={}: not the accent itself", t.dark);
+            assert_ne!(nav.selected, nav.bg, "dark={}: the open page shows", t.dark);
+            assert_ne!(nav.hover, nav.bg, "dark={}: a hovered row shows", t.dark);
+            // The side bar is as light (or dark) as the page beside it, give or take.
+            assert!(theme::contrast(nav.bg, t.ribbon) < 1.5, "dark={}: the bar and the page are one kind of surface", t.dark);
+            for (what, fill) in [("the bar", nav.bg), ("the open page's row", nav.selected), ("a hovered row", nav.hover)] {
+                let ratio = theme::contrast(nav.text, fill);
+                assert!(ratio >= 4.5, "dark={}: text on {what} is {ratio:.2}:1", t.dark);
+            }
+            assert!(theme::contrast(nav.marker, nav.selected) >= 3.0, "dark={}: the marker shows on the open row", t.dark);
+            // The open row is the accent's tint: nearer the accent's hue than the bar is.
+            let greenness = |c: Color32| i32::from(c.g()) - (i32::from(c.r()) + i32::from(c.b())) / 2;
+            let accent_lean = greenness(t.accent).signum();
+            assert!(greenness(nav.selected) * accent_lean > greenness(nav.bg) * accent_lean, "dark={}: the open row leans to the accent", t.dark);
+        }
+    }
 
     #[test]
     fn ages_are_told_in_words() {
