@@ -91,6 +91,8 @@ fn inside_the_list_the_dialog_proposes_the_list_and_ok_builds_the_report() {
     let range = RangeRef::parse(&source.rsplit_once('!').map_or(source.as_str(), |(_, r)| r).replace('$', "")).expect("a range");
     assert_eq!((range.start.row, range.start.col, range.end.col), (2, 0, 6), "{source}");
     assert!(range.end.row >= 10, "{source}");
+    // The row of totals under the sales is not data: summed with them it would double the sums.
+    assert_eq!(range.end.row, 10, "the last sale, not \"Tổng cộng\" under it: {source}");
     let done = control(&mut h, "ui.dialog.confirm", json!({}));
     assert_eq!(done["ok"], json!(true), "{done}");
     h.run_steps(3);
@@ -116,4 +118,17 @@ fn a_source_without_column_labels_is_refused_with_the_reason() {
     assert!(h.query_all_by_label_contains(&shown).next().is_some(), "the reason is what the box shows");
     assert!(h.query_all_by_label_contains(catch_all).next().is_none());
     assert_eq!(pivots(&h), 0);
+}
+
+#[test]
+fn a_last_row_that_is_data_stays_in_the_proposed_source() {
+    let mut s = sales_book();
+    // Row 12 is one more sale here, not the totals.
+    s.execute("range.setValues", json!({"range": "A12", "values": [[9, "Bánh", "2026-10-13", 5, 25_000, 125_000, 0.1]]})).unwrap();
+    s.execute("selection.set", json!({"cell": "C6"})).unwrap();
+    let mut h = vietnamese(s);
+    press_pivot_table(&mut h);
+    let source = field(&h, "source");
+    let range = RangeRef::parse(&source.rsplit_once('!').map_or(source.as_str(), |(_, r)| r).replace('$', "")).expect("a range");
+    assert_eq!((range.start.row, range.end.row), (2, 11), "{source}");
 }
