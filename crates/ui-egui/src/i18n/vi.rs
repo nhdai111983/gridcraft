@@ -2125,6 +2125,66 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "finish or stop the running action first (automate.stopAction)" => "Hãy hoàn tất hoặc dừng thao tác đang chạy trước.",
         "Finish or stop the macro first" => "Hãy chạy xong hoặc dừng macro trước.",
         "select a value cell in a PivotTable" => "Hãy chọn một ô giá trị trong bảng tổng hợp.",
+        // NexusOffice: the New PivotTable window and what the PivotTable commands answer when they refuse.
+        "New PivotTable" => "Tạo bảng tổng hợp",
+        "Source data:" => "Vùng dữ liệu nguồn:",
+        "Put the report at:" => "Đặt bảng tại:",
+        "The first row of the source data holds the column labels. Leave the place blank to put the report on a new sheet." => {
+            "Hàng đầu của vùng nguồn là tiêu đề cột. Để trống vị trí nếu muốn đặt bảng trên một trang tính mới."
+        }
+        "The PivotTable field name is not valid. To create a PivotTable, you must use data that is organized as a list with labeled columns." => {
+            "Vùng nguồn chưa có đủ tiêu đề cột. Bảng tổng hợp cần dữ liệu dạng danh sách, hàng đầu tiên ghi tên cho từng cột."
+        }
+        "The table needs a header row to be used as a PivotTable source." => {
+            "Bảng cần có hàng tiêu đề thì mới dùng làm nguồn cho bảng tổng hợp được."
+        }
+        "The source range is too large for a PivotTable." => "Vùng nguồn quá lớn đối với bảng tổng hợp.",
+        "A PivotTable with that name already exists." => "Đã có bảng tổng hợp mang tên đó.",
+        "The PivotTable report will not fit on the sheet. Choose a different location." => {
+            "Bảng tổng hợp không nằm vừa trang tính. Hãy chọn vị trí khác."
+        }
+        "The PivotTable report will not fit on the sheet." => "Bảng tổng hợp không nằm vừa trang tính.",
+        "The PivotTable report is too large." => "Bảng tổng hợp quá lớn.",
+        "The PivotTable report is out of date. Refresh it first." => "Bảng tổng hợp chưa được cập nhật theo dữ liệu nguồn. Hãy làm mới trước.",
+        "The stored report no longer matches the source. Refresh the PivotTable." => {
+            "Bảng đã lưu không còn khớp với dữ liệu nguồn. Hãy làm mới bảng tổng hợp."
+        }
+        "The PivotTable has no report." => "Bảng tổng hợp này chưa có kết quả nào.",
+        "A PivotTable report cannot overlap another PivotTable report." => "Bảng tổng hợp không được chồng lên bảng tổng hợp khác.",
+        "The PivotTable report can't overlap its source data. Choose a different location." => {
+            "Bảng tổng hợp không được chồng lên dữ liệu nguồn của nó. Hãy chọn vị trí khác."
+        }
+        "A PivotTable report cannot overlap a table." => "Bảng tổng hợp không được chồng lên một bảng.",
+        "There's no such PivotTable." => "Không có bảng tổng hợp đó.",
+        "There's no such sheet." => "Không có trang tính đó.",
+        "Show Details is turned off for this PivotTable." => "Bảng tổng hợp này đã tắt Hiện chi tiết.",
+        "The field you are moving cannot be placed in that PivotTable area." => "Không đặt được trường này vào khu vực đó của bảng tổng hợp.",
+        "A calculated field can only be placed in the Values area." => "Trường tính toán chỉ đặt được trong khu vực Giá trị.",
+        "A calculated field can't refer to cells or tables; use field names." => {
+            "Trường tính toán không tham chiếu được tới ô hay bảng; hãy dùng tên trường."
+        }
+        "A calculated field can't use {function}: it builds an array." => "Trường tính toán không dùng được hàm {function} vì hàm này trả về mảng.",
+        "A PivotTable can have at most {max} row and column fields." => "Bảng tổng hợp có tối đa {max} trường hàng và cột.",
+        "A PivotTable can have at most {max} value fields." => "Bảng tổng hợp có tối đa {max} trường giá trị.",
+        "A PivotTable can have at most {max} calculated fields." => "Bảng tổng hợp có tối đa {max} trường tính toán.",
+        "A PivotTable report can have at most {max} value cells." => "Bảng tổng hợp có tối đa {max} ô giá trị.",
+        "PivotTable field name already exists." => "Tên trường này đã có trong bảng tổng hợp.",
+        "There's no such calculated field." => "Không có trường tính toán đó.",
+        "There's no field named '{name}'." => "Không có trường nào tên là '{name}'.",
+        "The name isn't valid." => "Tên không hợp lệ.",
+        "You must select at least one item." => "Phải chọn ít nhất một mục.",
+        "Cannot group that selection." => "Không nhóm được vùng đang chọn.",
+        "The formula is empty." => "Công thức đang để trống.",
+        "The formula is too long." => "Công thức quá dài.",
+        "The formula has an unterminated text value." => "Công thức có chuỗi văn bản chưa đóng dấu nháy.",
+        "The formula has an unterminated field name." => "Công thức có tên trường chưa đóng dấu nháy.",
+        "The formula contains an error." => "Công thức có lỗi.",
+        "Refresh the PivotTable before adding a PivotChart." => "Hãy làm mới bảng tổng hợp trước khi thêm biểu đồ tổng hợp.",
+        "Add a field to the Values area and one to Rows or Columns before creating a PivotChart." => {
+            "Hãy thêm một trường vào khu vực Giá trị và một trường vào Hàng hoặc Cột trước khi tạo biểu đồ tổng hợp."
+        }
+        "no sheet named `{name}`" => "Không có trang tính tên “{name}”.",
+        "not a cell: `{text}`" => "“{text}” không phải là một ô.",
         "The cell or chart you're trying to change is on a protected sheet." => "Ô hoặc biểu đồ bạn muốn sửa nằm trên trang tính đang được bảo vệ.",
         "The cell you're trying to change is on a protected sheet." => "Ô bạn muốn sửa nằm trên trang tính đang được bảo vệ.",
         "You can't change cell protection on a protected sheet. Unprotect it first." => {
