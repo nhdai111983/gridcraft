@@ -1,5 +1,9 @@
 use super::{Json, SheetApp, json, now_ms, printing};
 
+/// What Print answers where nothing can take a print job. The message box that shows it offers
+/// Export as PDF beside OK (see [`crate::widgets::message_box`]).
+pub(crate) const PRINT_UNAVAILABLE: &str = "Printing is unavailable here; export a PDF instead.";
+
 impl SheetApp {
     /// Web: `file.exportPdf` without a path returns the PDF as base64; hand it to the browser as a download.
     pub(super) fn deliver_pdf(&self, result: &Json) {
@@ -67,7 +71,7 @@ impl SheetApp {
         } else if let Some(print) = &self.services.print {
             print(&bytes);
         } else {
-            return Err("Printing is unavailable here; export a PDF instead.".into());
+            return Err(PRINT_UNAVAILABLE.into());
         }
         Ok(json!({"printing": true, "bytes": len, "pending": self.services.print_native.is_some()}))
     }

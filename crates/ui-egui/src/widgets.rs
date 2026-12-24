@@ -636,9 +636,12 @@ fn palette(ui: &mut Ui, theme_colors: &[u32; 12], none_label: &str, more_colors:
 /// Draws the modal warning/error message; OK, Enter or Esc clears it and restores editor focus when an edit exists.
 pub fn message_box(app: &mut SheetApp, ctx: &egui::Context) {
     let Some((title, msg)) = app.message.clone() else { return };
+    // The message that sends the user to Export as PDF takes them there, too.
+    let offer_pdf = msg == crate::app::PRINT_UNAVAILABLE;
     let title = app.ui.language.tr(&title).to_owned();
     let msg = app.ui.language.tr_error(&msg);
     let mut close = false;
+    let mut export_pdf = false;
     egui::Modal::new(egui::Id::unique("message_box")).frame(form::prompt_frame(ctx)).show(ctx, |ui| {
         ui.set_width(380.0);
         ui.horizontal(|ui| {
@@ -657,6 +660,10 @@ pub fn message_box(app: &mut SheetApp, ctx: &egui::Context) {
             {
                 close = true;
             }
+            if offer_pdf && ui.add(form::button(app.ui.language.tr("Export as PDF…"))).clicked() {
+                close = true;
+                export_pdf = true;
+            }
         });
     });
     if close {
@@ -666,6 +673,9 @@ pub fn message_box(app: &mut SheetApp, ctx: &egui::Context) {
         if let Some(ed) = &mut app.editor {
             ed.request_focus = true;
         }
+    }
+    if export_pdf {
+        app.run_or_alert("file.exportPdf", serde_json::json!({}));
     }
 }
 
