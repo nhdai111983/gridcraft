@@ -510,7 +510,7 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "AutoSum functions" => "Hàm tính tổng tự động",
         "Write a macro step by step" => "Viết macro theo từng bước",
         "Run a macro on the selection" => "Chạy macro trên vùng đang chọn",
-        "Check for\nUpdates…" => "Kiểm tra\ncập nhật…",
+        "Check for\nUpdates…" => "Kiểm tra\ncập nhật",
         "Look for a newer GridCraft release" => "Tìm bản mới hơn",
         "Resize\nTable" => "Đổi kích thước\nbảng",
         "Data Table: With Legend Keys" => "Bảng số liệu: kèm ký hiệu chú giải",
@@ -635,7 +635,7 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
             "Kiểm tra cho thấy trên lưới những ô macro đọc và ghi. Bấm vào lề của một bước để đặt điểm dừng."
         }
         "No steps yet. Add Step picks a command, or record one with Automate › Record Macro." => {
-            "Chưa có bước nào. Thêm bước để chọn một lệnh, hoặc ghi lại bằng Tự động hóa › Ghi Macro."
+            "Chưa có bước nào. Thêm bước để chọn một lệnh, hoặc ghi lại bằng Tự động hóa › Ghi macro."
         }
         "Select a step to see its settings." => "Chọn một bước để xem thiết lập của bước đó.",
         "No macros in this workbook" => "Sổ làm việc này chưa có macro",
@@ -1945,13 +1945,13 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Split" => "Chia tách",
         "Switch Window" => "Chuyển cửa sổ",
         "Workbook Views" => "Dạng xem sổ làm việc",
-        "Record Macro" => "Ghi Macro",
-        "Stop Recording" => "Dừng Ghi",
-        "Use Relative References" => "Dùng Tham chiếu Tương đối",
-        "Run\nMacro" => "Chạy Macro",
+        "Record Macro" => "Ghi macro",
+        "Stop Recording" => "Dừng ghi",
+        "Use Relative References" => "Dùng tham chiếu tương đối",
+        "Run\nMacro" => "Chạy macro",
         "Macros…" => "Macro…",
         "Recording" => "Đang ghi",
-        "New Macro" => "Macro Mới",
+        "New Macro" => "Macro mới",
         "Collapse dialog" => "Thu gọn hộp thoại",
         "Expand dialog" => "Mở rộng hộp thoại",
         "Distinct Count" => "Đếm riêng biệt",
