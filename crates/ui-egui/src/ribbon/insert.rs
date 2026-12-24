@@ -325,7 +325,8 @@ pub(super) fn draw(app: &mut SheetApp, ui: &mut Ui) {
     });
     sep(ui);
     group(ui, app, "Pens", |ui, app| {
-        for (label, color) in [("Pen\nBlue", "#1F5FC9"), ("Pen\nBlack", "#000000"), ("Pen\nRed", "#D13B2F"), ("Highlighter", "#F2E33A")] {
+        // NexusOffice: black first, as the suite's other applications offer their pens.
+        for (label, color) in [("Pen\nBlack", "#000000"), ("Pen\nRed", "#D13B2F"), ("Pen\nBlue", "#1F5FC9"), ("Highlighter", "#F2E33A")] {
             let on = tool == "pen" && app.session.draw_color.eq_ignore_ascii_case(color);
             let r = big_button(ui, Icon::Pen, label, "Draw with ink", false);
             if on {

@@ -1319,7 +1319,7 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Hide" => "Ẩn",
         "Hide Sheet" => "Ẩn trang tính",
         "Hierarchy & more" => "Phân cấp và khác",
-        "Highlighter" => "Bút đánh dấu",
+        "Highlighter" => "Bút tô sáng",
         "How agents drive GridCraft (MCP / control channel)" => "Cách tác tử điều khiển GridCraft (MCP / kênh điều khiển)",
         "Import a text or CSV file" => "Nhập tệp văn bản hoặc CSV",
         "Insert Function" => "Chèn hàm",

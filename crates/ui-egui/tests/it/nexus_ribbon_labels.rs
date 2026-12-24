@@ -1,6 +1,7 @@
 //! NexusOffice: the ribbon's Vietnamese labels are written one way: a capital on the first word
 //! only (names apart), and no "…" at the end of a label on the ribbon.
 
+use egui_kittest::kittest::Queryable as _;
 use gridcraft_ui_egui::i18n::Language;
 
 /// The tabs every workbook shows.
@@ -74,4 +75,33 @@ fn vietnamese_ribbon_labels_have_one_capital_and_no_ellipsis() {
         }
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// Draw offers its pens black first, then red and blue, the highlighter under the name the
+/// suite's other applications give it, and the eraser last; each still draws in its own colour.
+#[test]
+fn pens_come_black_first_and_keep_their_colours() {
+    for compact in [false, true] {
+        let mut h = vietnamese(compact);
+        h.state_mut().ui.ribbon_tab = "Draw".into();
+        h.run_steps(3);
+        let left = |h: &crate::common::Harness, label: &str| h.get_by_role_and_label(egui::accesskit::Role::Button, label).rect().left();
+        let order = ["Bút đen", "Bút đỏ", "Bút xanh", "Bút tô sáng", "Tẩy"];
+        for pair in order.windows(2) {
+            assert!(left(&h, pair[0]) < left(&h, pair[1]), "compact {compact}: {} comes before {}", pair[0], pair[1]);
+        }
+        // Each pen draws in the colour its name says: (red, green, blue) of the session's ink.
+        let mut ink = |label: &str| {
+            h.get_by_role_and_label(egui::accesskit::Role::Button, label).click();
+            h.run_steps(3);
+            let hex = h.state().session.draw_color.clone();
+            let channel = |at: usize| hex.get(at..at + 2).and_then(|c| u8::from_str_radix(c, 16).ok()).unwrap_or(0);
+            (channel(1), channel(3), channel(5))
+        };
+        let (black, red, blue, highlighter) = (ink("Bút đen"), ink("Bút đỏ"), ink("Bút xanh"), ink("Bút tô sáng"));
+        assert!(black.0 < 64 && black.1 < 64 && black.2 < 64, "compact {compact}: black is {black:?}");
+        assert!(red.0 > red.1 && red.0 > red.2, "compact {compact}: red is {red:?}");
+        assert!(blue.2 > blue.0 && blue.2 > blue.1, "compact {compact}: blue is {blue:?}");
+        assert!(highlighter.0 > 128 && highlighter.1 > 128, "compact {compact}: the highlighter is light: {highlighter:?}");
+    }
 }
