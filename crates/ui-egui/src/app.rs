@@ -23,6 +23,7 @@ mod keys;
 mod nexus;
 mod prefs;
 mod print;
+pub(crate) use print::PRINT_UNAVAILABLE;
 mod quit;
 mod view;
 

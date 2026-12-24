@@ -4,10 +4,12 @@
 //! reads (`=SUM(B2:B5)` over `1.234,50` shows `2.001.979,25`, not `2001979`), for formulas
 //! that keep their inputs' unit: SUM-like functions, rounding, and plain arithmetic.
 //!
-//! QC-SHT-10: typing a date or a formatted number into a column of default width
-//! widens the column to show it, as Excel does, instead of leaving `#######`. A column whose width
-//! someone set is left alone (Excel shows `###` there too), and so are General numbers (they
-//! narrow to fewer digits instead) and formulas. Giving numbers a number format they no longer fit
+//! QC-SHT-10: typing a date or a formatted number, or a formula that takes its inputs' number
+//! format (`=SUM(F4:F11)*8%`), into a
+//! default-width column widens the column to show it, instead of leaving `#######`. A column
+//! whose width someone set, here or in the file it came from, is left alone (it shows `###`: a
+//! form laid out for print keeps its columns), and so are General numbers (they narrow to fewer digits instead) and
+//! formulas that bring a format of their own (`=DATE(…)`). Giving numbers a number format they no longer fit
 //! in widens the same way, formulas' results included.
 
 use gridcraft_core::{CellRef, RangeRef, Value};
@@ -71,11 +73,10 @@ pub(crate) fn inherit_number_format(wb: &mut Workbook, sheet: usize, at: CellRef
 /// Widest column this ever makes (Excel's 255 characters).
 const MAX_WIDTH: f32 = 1785.0;
 
-/// Widens column `at.col` of `sheet` in `wb` when the number just typed at `at` doesn't fit.
-/// Returns whether the width changed.
-pub(crate) fn widen_for_typed_number(wb: &mut Workbook, sheet: usize, at: CellRef) -> bool {
-    let typed = wb.sheet(sheet).and_then(|sh| sh.cell(at)).is_some_and(|c| c.formula.is_none());
-    typed && widen_for_number(wb, sheet, at, None)
+/// Widens column `at.col` of `sheet` in `wb` when the number or date just entered at `at`, typed
+/// or calculated by the formula typed there, doesn't fit. Returns whether the width changed.
+pub(crate) fn widen_for_entered(wb: &mut Workbook, sheet: usize, at: CellRef) -> bool {
+    widen_for_number(wb, sheet, at, None)
 }
 
 /// Most cells one number-format command measures: past it a huge selection keeps its widths.

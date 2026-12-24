@@ -211,11 +211,17 @@ pub(super) fn cell_set(s: &mut Session, p: &Json) -> Result<Json> {
             }
         }
         crate::cmd::data::grow_autofilter(sh, at);
-        // NexusOffice: typed in the grid (`typed`), a date or formatted number widens a
-        // default-width column instead of showing ##### (QC-SHT-10).
+        // NexusOffice: typed in the grid (`typed`), a date or formatted number, or a formula that
+        // shows its inputs' format, widens a column nobody sized here instead of showing #####
+        // (QC-SHT-10); the commit does it once the formula is calculated.
         if typed {
-            crate::nexus_typed::inherit_number_format(&mut cx.wb, sheet, at);
-            crate::nexus_typed::widen_for_typed_number(&mut cx.wb, sheet, at);
+            let inherited = crate::nexus_typed::inherit_number_format(&mut cx.wb, sheet, at);
+            // A formula widens its column for the format it took from the cells it reads
+            // (`=SUM(F4:F11)*8%`); one that brings its own (`=DATE(…)`) leaves the width, as before.
+            let formula = cx.wb.sheet(sheet).and_then(|sh| sh.cell(at)).is_some_and(|c| c.formula.is_some());
+            if inherited || !formula {
+                cx.typed.push((sheet, at));
+            }
         }
         cx.touch(sheet, at);
         Ok(Json::Null)

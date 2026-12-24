@@ -398,6 +398,10 @@ pub struct Ctx<'a> {
     /// The structural edits the command made, in order (the sheet's name, the edit), as
     /// references were rewritten for them.
     pub edits: Vec<(String, gridcraft_formula::adjust::Edit)>,
+    /// NexusOffice: cells typed in the grid (sheet, cell). Once the edit is calculated, a number
+    /// or date one of them shows that doesn't fit its column widens it, in the same undo step
+    /// ([`crate::nexus_typed::widen_for_entered`]).
+    pub typed: Vec<(usize, gridcraft_core::CellRef)>,
 }
 
 pub(crate) fn edit<R>(s: &mut Session, f: impl FnOnce(&mut Ctx) -> Result<R>) -> Result<R> {
@@ -434,9 +438,10 @@ pub(crate) fn commit<R>(d: &mut DocState, f: impl FnOnce(&mut Ctx) -> Result<R>)
         fit_rows: Vec::new(),
         protection_checked: false,
         edits: Vec::new(),
+        typed: Vec::new(),
     };
     let r = f(&mut ctx)?;
-    let Ctx { mut wb, mut changed, structural, recalc_all, mut fit_rows, protection_checked, edits, .. } = ctx;
+    let Ctx { mut wb, mut changed, structural, recalc_all, mut fit_rows, protection_checked, edits, typed, .. } = ctx;
     // Equations whose source changed (or that arrived without a layout, as from a paste) are
     // laid out here, so painting only ever reads the cache.
     wb.refresh_equations();
@@ -477,6 +482,10 @@ pub(crate) fn commit<R>(d: &mut DocState, f: impl FnOnce(&mut Ctx) -> Result<R>)
         d.calc.cells_changed(&mut wb, &changed);
     }
     controls::sync_linked_values(&mut wb);
+    // NexusOffice: after the calculation, so a formula's result is measured too.
+    for (sheet, at) in typed {
+        crate::nexus_typed::widen_for_entered(&mut wb, sheet, at);
+    }
     if let Some(t0) = t0 {
         eprintln!("commit: + recalc {:?}", since(t0));
     }
