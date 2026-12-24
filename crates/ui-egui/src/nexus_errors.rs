@@ -39,7 +39,8 @@ pub const UNKNOWN_QUESTION: &str = "Nexus Sheet needs your confirmation to go on
 /// language translates is used. Each has a row in the catalogue (`i18n/vi.rs`).
 ///
 /// Placeholders that hold a message of their own (`detail`, `reason`, `error`) are translated in
-/// turn; `what` is an interface word (Sorting, Filtering); `signature` is a function's syntax,
+/// turn; `what` is an interface word (Sorting, Filtering) or a reason that may have a translation
+/// of its own, and is shown as it is when it has none; `signature` is a function's syntax,
 /// written with the language's argument separator. Other values (file and sheet names, cells,
 /// counts) are shown as they are.
 pub const TEMPLATES: &[&str] = &[
@@ -99,6 +100,51 @@ pub const TEMPLATES: &[&str] = &[
     "There's no field named '{name}'.",
     "no sheet named `{name}`",
     "not a cell: `{text}`",
+    // Data Analysis, Solver, Go To, names, scenarios, buttons and the macro runner.
+    "Enter the known variance `{key}` (a positive number).",
+    "Fourier Analysis needs 1, 2, 4, 8 … {max} input values (a power of two).",
+    "Input X range must have {max} columns or fewer.",
+    "Random Number Generation writes at most {max} numbers.",
+    "Sampling takes at most {max} samples.",
+    "The number of trials must be at most {max}.",
+    "The output range {range} already holds data; pass overwrite: true to replace it.",
+    "The range {range} already holds data ({cell} isn't empty); pass overwrite: true to replace it.",
+    "A button can't run {id}: {what}.",
+    "'{name}' can't run {id}: {what}.",
+    "Run {id} from '{name}'? It {what}.",
+    "Go To selects at most {max} areas.",
+    "The timeline must hold numbers or dates ({cell} isn't one).",
+    "There's no name \"{name}\" to paste.",
+    "No {what} cells.",
+    "A macro called '{name}' already exists. Pass `replace: true` to replace it.",
+    "A macro called '{name}' already exists.",
+    "There is no macro called '{name}'.",
+    "Too many constraints (at most {max} cells).",
+    "Too many constraints (at most {max}).",
+    "Too many variable cells (at most {max}).",
+    "The range is too large for a saved model (at most {max} cells).",
+    "The saved model's options fill {range}, but {what}; choose another place to save it.",
+    "The saved model's options need {width} cells to the right from {cell}; choose another place to save it.",
+    "{cell} is a cell of the model",
+    "{cell} holds the values of another formula",
+    "{cell} isn't empty",
+    "A scenario named '{name}' already exists on this sheet.",
+    "Macro '{name}' is being debugged. Stop it first.",
+    "A macro called “{name}” is kept from a newer version of Nexus Sheet. Choose another name.",
+    "A macro called “{name}” already exists. Choose another name.",
+    "Repeat and If steps can nest at most {max} deep.",
+    "This macro is too large to keep in the workbook ({max} characters at most).",
+    "The name '{name}' doesn't refer to a range.",
+    "The table '{name}' has no data rows.",
+    "There is no name or table called '{name}'.",
+    "There is no sheet named '{name}'.",
+    "If looks at one cell; {range} is {count} cells.",
+    "It changed the size of the range Repeat {range} goes over.",
+    "It deleted the cells of {what}.",
+    "Macro '{name}' would write over cells that hold data ({cells}). Nothing was changed.",
+    "Repeat over {range} has {count} {what}, more than its limit of {max}.",
+    "The macro ran longer than {max} seconds and was stopped.",
+    "The macro ran more than {max} steps and was stopped.",
     // Questions and macros.
     "The question was about “{book}”, which is no longer the active workbook, so nothing was done.",
     "Run macro '{name}'? It {asks}.",
@@ -199,7 +245,9 @@ fn translate(lang: Language, message: &str) -> Option<String> {
                         value.to_owned()
                     }
                 },
-                "what" => row(lang, value).unwrap_or_else(|| value.to_owned()),
+                // An interface word (Sorting), or a reason that is a message of its own; one with
+                // no translation is shown as it is.
+                "what" => translate(lang, value).unwrap_or_else(|| value.to_owned()),
                 "signature" if lang.formula_locale().list_separator() != ',' => {
                     value.replace(',', &lang.formula_locale().list_separator().to_string())
                 }
@@ -385,6 +433,119 @@ mod tests {
             ("A PivotTable can have at most 256 value fields.", "256"),
         ] {
             assert!(tr_error(VI, raw).contains(value), "{raw:?} => {:?}", tr_error(VI, raw));
+        }
+    }
+
+    /// The sentences the engine's commands can refuse with, read from the engine's source: the
+    /// string literals that read as a sentence (a capital first, a full stop or a question mark
+    /// last) on the lines that build an error. Each comes with its file.
+    fn engine_error_sentences() -> Vec<(String, String)> {
+        fn sources(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+            let mut entries: Vec<_> = std::fs::read_dir(dir).unwrap().map(|e| e.unwrap().path()).collect();
+            entries.sort();
+            for path in entries {
+                if path.is_dir() {
+                    sources(&path, out);
+                } else if path.extension().is_some_and(|e| e == "rs") {
+                    out.push(path);
+                }
+            }
+        }
+        /// The string literals of one line of Rust, unescaped.
+        fn literals(line: &str) -> Vec<String> {
+            let chars: Vec<char> = line.chars().collect();
+            let (mut out, mut i) = (Vec::new(), 0);
+            while i < chars.len() {
+                // A quote as a character ('"') opens nothing.
+                if chars[i] == '\'' && chars.get(i + 1) == Some(&'"') && chars.get(i + 2) == Some(&'\'') {
+                    i += 3;
+                    continue;
+                }
+                if chars[i] != '"' {
+                    i += 1;
+                    continue;
+                }
+                let mut text = String::new();
+                i += 1;
+                while i < chars.len() && chars[i] != '"' {
+                    if chars[i] == '\\' {
+                        i += 1;
+                        match chars.get(i) {
+                            Some('n') => text.push('\n'),
+                            Some(c) => text.push(*c),
+                            None => {}
+                        }
+                    } else {
+                        text.push(chars[i]);
+                    }
+                    i += 1;
+                }
+                i += 1;
+                out.push(text);
+            }
+            out
+        }
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../engine/src");
+        let mut files = Vec::new();
+        sources(&root, &mut files);
+        let mut out: Vec<(String, String)> = Vec::new();
+        for file in files {
+            let name = file.strip_prefix(&root).unwrap().to_string_lossy().replace('\\', "/");
+            if name.contains("tests") {
+                continue;
+            }
+            let text = std::fs::read_to_string(&file).unwrap();
+            let code = text.split("#[cfg(test)]").next().unwrap_or_default();
+            for line in code.lines().filter(|l| ["Err(", "other(", "ok_or", "map_err", "bad(", "EngineError"].iter().any(|m| l.contains(m))) {
+                for literal in literals(line) {
+                    let sentence =
+                        literal.starts_with(|c: char| c.is_ascii_uppercase()) && literal.contains(' ') && literal.ends_with(['.', '!', '?']);
+                    if sentence && !out.iter().any(|(_, seen)| *seen == literal) {
+                        out.push((name.clone(), literal));
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    /// `literal` as the engine sends it: each `{…}` of the format string filled with a value
+    /// (a constant of the engine's with its own text).
+    fn filled(literal: &str) -> String {
+        let literal = literal.replace("{OVERWRITE_ERROR}", gridcraft_engine::cmd::analysis::OVERWRITE_ERROR);
+        let (mut out, mut rest) = (String::new(), literal.as_str());
+        while let Some(open) = rest.find('{') {
+            let Some(close) = rest[open..].find('}') else { break };
+            out.push_str(&rest[..open]);
+            out.push('7');
+            rest = &rest[open + close + 1..];
+        }
+        out + rest
+    }
+
+    /// Sentences of [`engine_error_sentences`] left without Vietnamese on purpose, each with why.
+    const LEFT_IN_ENGLISH: &[(&str, &str)] = &[];
+
+    /// A person never gets the catch-all sentence for a refusal the engine explains: every
+    /// sentence it can answer with has Vietnamese text, or is listed with the reason it has none.
+    #[test]
+    fn every_refusal_the_engine_explains_has_vietnamese_text() {
+        let generic = tr_error(VI, "Something new the catalogue has never seen.");
+        let sentences = engine_error_sentences();
+        assert!(sentences.len() > 100, "the engine's source was read: {} sentences", sentences.len());
+        let mut missing = Vec::new();
+        for (file, literal) in &sentences {
+            let listed = LEFT_IN_ENGLISH.iter().any(|(text, _)| text == literal);
+            let translated = tr_error(VI, &filled(literal)) != generic;
+            if !translated && !listed {
+                missing.push(format!("{file}: {literal:?}"));
+            }
+            assert!(!(translated && listed), "{literal:?} has Vietnamese text now: take it off the list");
+        }
+        assert!(missing.is_empty(), "{} refusals without Vietnamese text:\n{}", missing.len(), missing.join("\n"));
+        for (text, why) in LEFT_IN_ENGLISH {
+            assert!(sentences.iter().any(|(_, literal)| literal == text), "{text:?} is no longer in the engine: take it off the list");
+            assert!(!why.is_empty(), "{text:?} needs its reason");
         }
     }
 

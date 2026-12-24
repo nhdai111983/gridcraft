@@ -510,7 +510,7 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "AutoSum functions" => "Hàm tính tổng tự động",
         "Write a macro step by step" => "Viết macro theo từng bước",
         "Run a macro on the selection" => "Chạy macro trên vùng đang chọn",
-        "Check for\nUpdates…" => "Kiểm tra\ncập nhật…",
+        "Check for\nUpdates…" => "Kiểm tra\ncập nhật",
         "Look for a newer GridCraft release" => "Tìm bản mới hơn",
         "Resize\nTable" => "Đổi kích thước\nbảng",
         "Data Table: With Legend Keys" => "Bảng số liệu: kèm ký hiệu chú giải",
@@ -635,7 +635,7 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
             "Kiểm tra cho thấy trên lưới những ô macro đọc và ghi. Bấm vào lề của một bước để đặt điểm dừng."
         }
         "No steps yet. Add Step picks a command, or record one with Automate › Record Macro." => {
-            "Chưa có bước nào. Thêm bước để chọn một lệnh, hoặc ghi lại bằng Tự động hóa › Ghi Macro."
+            "Chưa có bước nào. Thêm bước để chọn một lệnh, hoặc ghi lại bằng Tự động hóa › Ghi macro."
         }
         "Select a step to see its settings." => "Chọn một bước để xem thiết lập của bước đó.",
         "No macros in this workbook" => "Sổ làm việc này chưa có macro",
@@ -1319,7 +1319,7 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Hide" => "Ẩn",
         "Hide Sheet" => "Ẩn trang tính",
         "Hierarchy & more" => "Phân cấp và khác",
-        "Highlighter" => "Bút đánh dấu",
+        "Highlighter" => "Bút tô sáng",
         "How agents drive GridCraft (MCP / control channel)" => "Cách tác tử điều khiển GridCraft (MCP / kênh điều khiển)",
         "Import a text or CSV file" => "Nhập tệp văn bản hoặc CSV",
         "Insert Function" => "Chèn hàm",
@@ -1945,13 +1945,13 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Split" => "Chia tách",
         "Switch Window" => "Chuyển cửa sổ",
         "Workbook Views" => "Dạng xem sổ làm việc",
-        "Record Macro" => "Ghi Macro",
-        "Stop Recording" => "Dừng Ghi",
-        "Use Relative References" => "Dùng Tham chiếu Tương đối",
-        "Run\nMacro" => "Chạy Macro",
+        "Record Macro" => "Ghi macro",
+        "Stop Recording" => "Dừng ghi",
+        "Use Relative References" => "Dùng tham chiếu tương đối",
+        "Run\nMacro" => "Chạy macro",
         "Macros…" => "Macro…",
         "Recording" => "Đang ghi",
-        "New Macro" => "Macro Mới",
+        "New Macro" => "Macro mới",
         "Collapse dialog" => "Thu gọn hộp thoại",
         "Expand dialog" => "Mở rộng hộp thoại",
         "Distinct Count" => "Đếm riêng biệt",
@@ -2184,6 +2184,170 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
             "Hãy thêm một trường vào khu vực Giá trị và một trường vào Hàng hoặc Cột trước khi tạo biểu đồ tổng hợp."
         }
         "no sheet named `{name}`" => "Không có trang tính tên “{name}”.",
+        // NexusOffice: what Data Analysis, Solver, Forecast, the macro runner and other commands answer when they refuse.
+        "Anova needs at least two groups, each with at least one number." => "Anova cần ít nhất hai nhóm, mỗi nhóm có ít nhất một số.",
+        "Anova needs at least two rows and two columns of numbers." => "Anova cần ít nhất hai hàng và hai cột số.",
+        "Anova needs at least two samples and two columns of numbers." => "Anova cần ít nhất hai mẫu và hai cột số.",
+        "Each input range needs at least one number." => "Mỗi vùng đầu vào cần có ít nhất một số.",
+        "Each input range needs at least two numbers." => "Mỗi vùng đầu vào cần có ít nhất hai số.",
+        "Input Y range and input X range must have the same number of rows." => "Vùng Y đầu vào và vùng X đầu vào phải có cùng số hàng.",
+        "Input Y range must be a single column." => "Vùng Y đầu vào phải là một cột.",
+        "Input range contains non-numeric data." => "Vùng đầu vào có dữ liệu không phải là số. Hãy chọn lại vùng chỉ chứa số.",
+        "Input range must be a single row or column." => "Vùng đầu vào phải là một hàng hoặc một cột.",
+        "Input range must hold numbers or complex numbers such as 3+4i." => "Vùng đầu vào phải chứa số hoặc số phức, ví dụ 3+4i.",
+        "Input ranges must have the same number of values." => "Các vùng đầu vào phải có cùng số giá trị.",
+        "Lambda must be greater than 0 and at most 100000." => "Lambda phải lớn hơn 0 và không quá 100000.",
+        "Rows per sample must be a whole number of at least 2 that divides the number of data rows." => {
+            "Số hàng mỗi mẫu phải là số nguyên từ 2 trở lên và chia hết số hàng dữ liệu."
+        }
+        "The X variables are collinear; the regression can't be computed." => {
+            "Các biến X phụ thuộc tuyến tính với nhau nên không tính được hồi quy. Hãy bỏ bớt cột X trùng thông tin."
+        }
+        "The bin range holds no numbers." => "Vùng nhóm không có số nào.",
+        "The damping factor must be between 0 and 1." => "Hệ số giảm chấn phải nằm trong khoảng từ 0 đến 1.",
+        "The distribution could not be tabulated." => "Không lập được bảng cho phân phối này. Hãy kiểm tra lại các tham số.",
+        "The input range holds no numbers." => "Vùng đầu vào không có số nào.",
+        "The input range must hold a row of labels and at least two samples." => "Vùng đầu vào phải có một hàng nhãn và ít nhất hai mẫu.",
+        "The interval must be a whole number from 1 to the number of data points." => "Khoảng phải là số nguyên từ 1 đến số điểm dữ liệu.",
+        "The p value must be between 0 and 1." => "Giá trị p phải nằm trong khoảng từ 0 đến 1.",
+        "The pattern must run from a smaller number to a larger one in positive steps." => {
+            "Dãy mẫu phải đi từ số nhỏ đến số lớn hơn, với bước dương."
+        }
+        "The period must be at most the number of input values." => "Chu kỳ không được lớn hơn số giá trị đầu vào.",
+        "The probabilities must be between 0 and 1 and add up to 1." => "Các xác suất phải nằm trong khoảng từ 0 đến 1 và có tổng bằng 1.",
+        "The random seed must be a whole number from 0." => "Hạt giống ngẫu nhiên phải là số nguyên từ 0 trở lên.",
+        "The report doesn't fit on the sheet below and right of the output cell." => {
+            "Báo cáo không nằm vừa trang tính tính từ ô đầu ra. Hãy chọn ô đầu ra khác."
+        }
+        "The standard deviation must not be negative." => "Độ lệch chuẩn không được âm.",
+        "The value and probability input range must have two columns." => "Vùng giá trị và xác suất phải có hai cột.",
+        "Too few observations for this many X variables." => "Quá ít quan sát so với số biến X. Hãy thêm dữ liệu hoặc bớt biến X.",
+        "Multi-cell array formulas aren't allowed in tables." => "Không dùng được công thức mảng nhiều ô trong bảng.",
+        "Getting a page from the web needs the desktop app; pass the page as `html` or a saved page's `path`." => {
+            "Lấy dữ liệu từ web chỉ dùng được trong ứng dụng trên máy tính."
+        }
+        "Stop Action runs on its own, not as a step of a script or macro." => {
+            "Lệnh Dừng thao tác chỉ chạy riêng, không dùng làm một bước của tập lệnh hay macro."
+        }
+        "The cell has no formula." => "Ô này không có công thức.",
+        "There isn't room on the sheet for the list of names." => "Trang tính không đủ chỗ cho danh sách tên. Hãy chọn ô khác để dán.",
+        "This workbook has no names to paste." => "Sổ làm việc này chưa có tên nào để dán.",
+        "No precedent cells." => "Ô này không tham chiếu tới ô nào.",
+        "No dependent cells." => "Không có ô nào phụ thuộc vào ô này.",
+        "Select a cell inside a table first, or pass `table`." => "Hãy chọn một ô nằm trong bảng trước.",
+        "There are no scenarios on this sheet." => "Trang tính này chưa có kịch bản nào.",
+        "The fill is too large." => "Vùng điền quá lớn.",
+        "The weekday series runs past the supported date range." => "Chuỗi ngày làm việc vượt quá khoảng ngày được hỗ trợ.",
+        "Select a timeline column and a values column for the forecast." => "Hãy chọn một cột thời gian và một cột giá trị để dự báo.",
+        "The forecast end must be after the last point of the timeline." => "Điểm kết thúc dự báo phải nằm sau mốc cuối cùng của dữ liệu.",
+        "The forecast start is too early for this much history: choose a later forecast start or less history." => {
+            "Điểm bắt đầu dự báo quá sớm so với lượng dữ liệu lịch sử đã chọn. Hãy chọn điểm bắt đầu muộn hơn hoặc dùng ít dữ liệu lịch sử hơn."
+        }
+        "The forecast start needs at least two values before it to fit the forecast." => "Cần có ít nhất hai giá trị trước điểm bắt đầu dự báo.",
+        "The timeline needs at least two points a constant step apart." => "Cột thời gian cần ít nhất hai mốc cách đều nhau.",
+        "There are no values to forecast." => "Không có giá trị nào để dự báo.",
+        "This sheet has no saved Solver model." => "Trang tính này chưa lưu mô hình Solver nào.",
+        "Constraint cells must be on the objective cell's sheet." => "Các ô ràng buộc phải nằm cùng trang tính với ô mục tiêu.",
+        "Integer and binary constraints must be on variable cells." => "Ràng buộc số nguyên và nhị phân chỉ đặt được trên các ô biến.",
+        "Save Model needs each side of a constraint to be one range." => "Để lưu mô hình, mỗi vế của ràng buộc phải là một vùng duy nhất.",
+        "The constraint's two sides must be the same size (or the right side one cell)." => {
+            "Hai vế của ràng buộc phải cùng kích thước (hoặc vế phải là một ô)."
+        }
+        "The objective cell must contain a formula." => "Ô mục tiêu phải chứa công thức.",
+        "The objective must be a single cell." => "Mục tiêu phải là một ô duy nhất.",
+        "The range doesn't hold a Solver model saved with Save Model." => "Vùng này không chứa mô hình Solver nào đã lưu.",
+        "The variable cells must be a reference like B2:B4." => "Ô biến phải là một tham chiếu, ví dụ B2:B4.",
+        "The variable cells must be on the objective cell's sheet." => "Các ô biến phải nằm cùng trang tính với ô mục tiêu.",
+        "Variable cells must hold constants, not formulas." => "Ô biến phải chứa giá trị, không phải công thức.",
+        "Load Model reads a model of the active sheet." => "Chỉ tải được mô hình của trang tính đang mở.",
+        "Load Model reads a model saved on the active sheet." => "Chỉ tải được mô hình đã lưu trên trang tính đang mở.",
+        "The saved model doesn't fit below that cell." => "Mô hình lưu không nằm vừa phía dưới ô đó. Hãy chọn ô khác.",
+        "Solver did not reach an optimal solution, so the Sensitivity report was not written." => {
+            "Solver chưa tìm được lời giải tối ưu nên không lập báo cáo Độ nhạy."
+        }
+        "The Limits report doesn't apply to models with integer or binary constraints." => {
+            "Báo cáo Giới hạn không áp dụng cho mô hình có ràng buộc số nguyên hoặc nhị phân."
+        }
+        "The Limits report is available for Simplex LP and GRG Nonlinear." => "Báo cáo Giới hạn chỉ có với phương pháp Simplex LP và GRG phi tuyến.",
+        "Too many report sheets." => "Đã có quá nhiều trang báo cáo. Hãy xóa bớt trang báo cáo cũ.",
+        "merged cells are in the way" => "có ô gộp nằm chắn chỗ",
+        "a table is in the way" => "có một bảng nằm chắn chỗ",
+        "The workbook where recording started was closed, so the recording was not saved." => {
+            "Sổ làm việc nơi bắt đầu ghi đã bị đóng nên bản ghi macro không được lưu."
+        }
+        "No macro is being debugged. Start one with action: start." => "Chưa có macro nào đang được gỡ lỗi.",
+        "The macro debugger runs on its own, not as a step of a script or macro." => {
+            "Trình gỡ lỗi macro chỉ chạy riêng, không dùng làm một bước của tập lệnh hay macro."
+        }
+        "A macro name cannot hold line breaks or other control characters." => "Tên macro không được chứa dấu xuống dòng hay ký tự điều khiển.",
+        "Every step must be an object." => "Mỗi bước của macro phải là một đối tượng.",
+        "The step's parameters nest too deeply." => "Tham số của bước lồng nhau quá sâu.",
+        "The workbook was closed." => "Sổ làm việc đã bị đóng.",
+        "writes a file" => "ghi ra một tệp",
+        "reads a file" => "đọc một tệp",
+        "came with a workbook you opened" => "đi kèm một sổ làm việc bạn đã mở",
+        "Enter the known variance `{key}` (a positive number)." => "Hãy nhập phương sai đã biết ({key}) là một số dương.",
+        "Fourier Analysis needs 1, 2, 4, 8 … {max} input values (a power of two)." => {
+            "Phân tích Fourier cần số giá trị đầu vào là lũy thừa của hai: 1, 2, 4, 8 … {max}."
+        }
+        "Input X range must have {max} columns or fewer." => "Vùng X đầu vào chỉ được có tối đa {max} cột.",
+        "Random Number Generation writes at most {max} numbers." => "Tạo số ngẫu nhiên ghi được tối đa {max} số.",
+        "Sampling takes at most {max} samples." => "Lấy mẫu lấy được tối đa {max} mẫu.",
+        "The number of trials must be at most {max}." => "Số lần thử không được quá {max}.",
+        "The output range {range} already holds data; pass overwrite: true to replace it." => {
+            "Vùng đầu ra {range} đã có dữ liệu. Hãy chọn vùng khác hoặc cho phép ghi đè."
+        }
+        "The range {range} already holds data ({cell} isn't empty); pass overwrite: true to replace it." => {
+            "Vùng {range} đã có dữ liệu (ô {cell} không trống). Hãy chọn vùng khác hoặc cho phép ghi đè."
+        }
+        "A button can't run {id}: {what}." => "Nút không chạy được lệnh {id}: {what}.",
+        "'{name}' can't run {id}: {what}." => "'{name}' không chạy được lệnh {id}: {what}.",
+        "Run {id} from '{name}'? It {what}." => "Chạy lệnh {id} từ '{name}'? Lệnh này: {what}.",
+        "Go To selects at most {max} areas." => "Đi tới chỉ chọn được tối đa {max} vùng.",
+        "The timeline must hold numbers or dates ({cell} isn't one)." => "Cột thời gian phải chứa số hoặc ngày ({cell} không phải).",
+        "There's no name \"{name}\" to paste." => "Không có tên \"{name}\" để dán.",
+        "No {what} cells." => "Không có ô {what} nào.",
+        "A macro called '{name}' already exists. Pass `replace: true` to replace it." => {
+            "Đã có macro tên '{name}'. Hãy đặt tên khác hoặc thay macro cũ."
+        }
+        "A macro called '{name}' already exists." => "Đã có macro tên '{name}'.",
+        "There is no macro called '{name}'." => "Không có macro nào tên '{name}'.",
+        "Too many constraints (at most {max} cells)." => "Quá nhiều ràng buộc (tối đa {max} ô).",
+        "Too many constraints (at most {max})." => "Quá nhiều ràng buộc (tối đa {max}).",
+        "Too many variable cells (at most {max})." => "Quá nhiều ô biến (tối đa {max}).",
+        "The range is too large for a saved model (at most {max} cells)." => "Vùng quá lớn đối với một mô hình lưu (tối đa {max} ô).",
+        "The saved model's options fill {range}, but {what}; choose another place to save it." => {
+            "Các tùy chọn của mô hình lưu sẽ chiếm {range}, nhưng {what}. Hãy chọn chỗ khác để lưu."
+        }
+        "The saved model's options need {width} cells to the right from {cell}; choose another place to save it." => {
+            "Các tùy chọn của mô hình lưu cần {width} ô về bên phải tính từ {cell}. Hãy chọn chỗ khác để lưu."
+        }
+        "{cell} is a cell of the model" => "{cell} là một ô của mô hình",
+        "{cell} holds the values of another formula" => "{cell} đang chứa kết quả của một công thức khác",
+        "{cell} isn't empty" => "{cell} đang có dữ liệu",
+        "A scenario named '{name}' already exists on this sheet." => "Trang tính này đã có kịch bản tên '{name}'.",
+        "Macro '{name}' is being debugged. Stop it first." => "Macro '{name}' đang được gỡ lỗi. Hãy dừng gỡ lỗi trước.",
+        "A macro called “{name}” is kept from a newer version of Nexus Sheet. Choose another name." => {
+            "Macro tên “{name}” được giữ lại từ một phiên bản Nexus Sheet mới hơn. Hãy chọn tên khác."
+        }
+        "A macro called “{name}” already exists. Choose another name." => "Đã có macro tên “{name}”. Hãy chọn tên khác.",
+        "Repeat and If steps can nest at most {max} deep." => "Các bước Lặp và Nếu chỉ lồng nhau được tối đa {max} cấp.",
+        "This macro is too large to keep in the workbook ({max} characters at most)." => {
+            "Macro này quá lớn để lưu trong sổ làm việc (tối đa {max} ký tự)."
+        }
+        "The name '{name}' doesn't refer to a range." => "Tên '{name}' không trỏ tới một vùng.",
+        "The table '{name}' has no data rows." => "Bảng '{name}' không có hàng dữ liệu nào.",
+        "There is no name or table called '{name}'." => "Không có tên hay bảng nào là '{name}'.",
+        "There is no sheet named '{name}'." => "Không có trang tính tên '{name}'.",
+        "If looks at one cell; {range} is {count} cells." => "Bước Nếu chỉ xét một ô; {range} có {count} ô.",
+        "It changed the size of the range Repeat {range} goes over." => "Macro đã làm đổi kích thước vùng mà bước Lặp {range} đang duyệt.",
+        "It deleted the cells of {what}." => "Macro đã xóa các ô của {what}.",
+        "Macro '{name}' would write over cells that hold data ({cells}). Nothing was changed." => {
+            "Macro '{name}' sẽ ghi đè lên các ô đang có dữ liệu ({cells}). Chưa có gì bị thay đổi."
+        }
+        "Repeat over {range} has {count} {what}, more than its limit of {max}." => "Bước Lặp trên {range} có {count} {what}, vượt giới hạn {max}.",
+        "The macro ran longer than {max} seconds and was stopped." => "Macro chạy quá {max} giây nên đã bị dừng.",
+        "The macro ran more than {max} steps and was stopped." => "Macro chạy quá {max} bước nên đã bị dừng.",
         "not a cell: `{text}`" => "“{text}” không phải là một ô.",
         "The cell or chart you're trying to change is on a protected sheet." => "Ô hoặc biểu đồ bạn muốn sửa nằm trên trang tính đang được bảo vệ.",
         "The cell you're trying to change is on a protected sheet." => "Ô bạn muốn sửa nằm trên trang tính đang được bảo vệ.",

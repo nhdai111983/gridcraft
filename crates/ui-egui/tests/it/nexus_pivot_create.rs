@@ -91,6 +91,8 @@ fn inside_the_list_the_dialog_proposes_the_list_and_ok_builds_the_report() {
     let range = RangeRef::parse(&source.rsplit_once('!').map_or(source.as_str(), |(_, r)| r).replace('$', "")).expect("a range");
     assert_eq!((range.start.row, range.start.col, range.end.col), (2, 0, 6), "{source}");
     assert!(range.end.row >= 10, "{source}");
+    // The row of totals under the sales is not data: summed with them it would double the sums.
+    assert_eq!(range.end.row, 10, "the last sale, not \"Tổng cộng\" under it: {source}");
     let done = control(&mut h, "ui.dialog.confirm", json!({}));
     assert_eq!(done["ok"], json!(true), "{done}");
     h.run_steps(3);
@@ -116,4 +118,61 @@ fn a_source_without_column_labels_is_refused_with_the_reason() {
     assert!(h.query_all_by_label_contains(&shown).next().is_some(), "the reason is what the box shows");
     assert!(h.query_all_by_label_contains(catch_all).next().is_none());
     assert_eq!(pivots(&h), 0);
+}
+
+#[test]
+fn a_last_row_that_is_data_stays_in_the_proposed_source() {
+    let mut s = sales_book();
+    // Row 12 is one more sale here, not the totals.
+    s.execute("range.setValues", json!({"range": "A12", "values": [[9, "Bánh", "2026-10-13", 5, 25_000, 125_000, 0.1]]})).unwrap();
+    s.execute("selection.set", json!({"cell": "C6"})).unwrap();
+    let mut h = vietnamese(s);
+    press_pivot_table(&mut h);
+    let source = field(&h, "source");
+    let range = RangeRef::parse(&source.rsplit_once('!').map_or(source.as_str(), |(_, r)| r).replace('$', "")).expect("a range");
+    assert_eq!((range.start.row, range.end.row), (2, 11), "{source}");
+}
+
+/// A list at A1 (name, quantity, amount) with `last` as its last row, selected inside; the
+/// 0-based last row of the source the window proposes for it.
+fn proposed_last_row(sales: &[(&str, u32, u32)], last: [&str; 3]) -> u32 {
+    let mut s = crate::support::blank_session();
+    let mut rows = vec![json!(["Tên hàng", "Số lượng", "Thành tiền"])];
+    rows.extend(sales.iter().map(|(name, quantity, amount)| json!([name, quantity, amount])));
+    s.execute("range.setValues", json!({"range": "A1", "values": rows})).unwrap();
+    let row = sales.len() + 2;
+    for (column, input) in ["A", "B", "C"].iter().zip(last) {
+        s.execute("cell.set", json!({"cell": format!("{column}{row}"), "input": input})).unwrap();
+    }
+    s.execute("selection.set", json!({"cell": "B2"})).unwrap();
+    let mut h = vietnamese(s);
+    press_pivot_table(&mut h);
+    let source = field(&h, "source");
+    let range = RangeRef::parse(&source.rsplit_once('!').map_or(source.as_str(), |(_, r)| r).replace('$', "")).expect("a range");
+    assert_eq!((range.start.row, range.start.col, range.end.col), (0, 0, 2), "{source}");
+    range.end.row
+}
+
+/// A last row is left out only when it is named as a total and is one: a row of data whose name
+/// happens to open with such a word must stay, or the report would silently miss its figures.
+#[test]
+fn only_a_last_row_that_adds_up_the_rows_above_is_left_out() {
+    const SALES: &[(&str, u32, u32)] = &[("Gạo", 10, 250_000), ("Đường", 20, 500_000), ("Sữa", 30, 750_000)];
+    // Rows 0..=3 are the labels and the three sales; row 4 is the last row under test.
+    for (last, kept, why) in [
+        (["Tổng cộng", "60", "1500000"], false, "named a total, and its figures are the sums"),
+        (["Tổng cộng", "=SUM(B2:B4)", "=SUM(C2:C4)"], false, "named a total, and it sums the rows above"),
+        (["TONG", "=SUBTOTAL(9,B2:B4)", "abc"], false, "one column that adds up is enough"),
+        (["Tổng cộng", "60", "999"], false, "a column that doesn't add up is no proof against it"),
+        (["Tổng đài IP", "5", "4000000"], true, "a product whose name opens with Tổng"),
+        (["Sum Vina", "60", "1"], false, "named like a total and adding up: taken for one"),
+        (["Tổng công ty Điện lực", "7", "70"], true, "a customer whose name opens with Tổng"),
+        (["Bánh", "60", "1500000"], true, "figures that add up under another name"),
+    ] {
+        let end = proposed_last_row(SALES, last);
+        assert_eq!(end, if kept { 4 } else { 3 }, "{last:?}: {why}");
+    }
+    // Under one row of data, a row named a total proves nothing: equal figures are no sum.
+    assert_eq!(proposed_last_row(&SALES[..1], ["Tổng cộng", "10", "250000"]), 2);
+    assert_eq!(proposed_last_row(&SALES[..1], ["Tổng đài IP", "10", "250000"]), 2);
 }
