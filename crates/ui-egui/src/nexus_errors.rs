@@ -90,6 +90,15 @@ pub const TEMPLATES: &[&str] = &[
     "macros (VBA project) could not be read and were dropped: {detail_text}",
     "column {col}: every date is ambiguous, so it was read month first ({example})",
     "column {col}: it holds both day-first and month-first dates ({day} and {month}), so its dates stay text",
+    // PivotTables.
+    "A calculated field can't use {function}: it builds an array.",
+    "A PivotTable can have at most {max} row and column fields.",
+    "A PivotTable can have at most {max} value fields.",
+    "A PivotTable can have at most {max} calculated fields.",
+    "A PivotTable report can have at most {max} value cells.",
+    "There's no field named '{name}'.",
+    "no sheet named `{name}`",
+    "not a cell: `{text}`",
     // Questions and macros.
     "The question was about “{book}”, which is no longer the active workbook, so nothing was done.",
     "Run macro '{name}'? It {asks}.",
@@ -312,6 +321,71 @@ mod tests {
         let generic = tr_error(VI, "Something new the catalogue has never seen.");
         let shown = tr_error(VI, "A table can't overlap another table.");
         assert!(has_vietnamese(&shown) && shown != generic, "{shown}");
+    }
+
+    /// What the PivotTable commands answer when they refuse, as the engine writes it.
+    const PIVOT_ERRORS: &[&str] = &[
+        "The reference isn't valid.",
+        "The reference isn't valid. Select a cell in a range with labeled columns, or pass `source`.",
+        "The PivotTable field name is not valid. To create a PivotTable, you must use data that is organized as a list with labeled columns.",
+        "The table needs a header row to be used as a PivotTable source.",
+        "The source range is too large for a PivotTable.",
+        "A PivotTable with that name already exists.",
+        "The PivotTable report will not fit on the sheet. Choose a different location.",
+        "The PivotTable report will not fit on the sheet.",
+        "The PivotTable report is too large.",
+        "The PivotTable report is out of date. Refresh it first.",
+        "The stored report no longer matches the source. Refresh the PivotTable.",
+        "The PivotTable has no report.",
+        "A PivotTable report cannot overlap another PivotTable report.",
+        "The PivotTable report can't overlap its source data. Choose a different location.",
+        "A PivotTable report cannot overlap a table.",
+        "There's no such PivotTable.",
+        "There's no such sheet.",
+        "The workbook is protected and cannot be changed.",
+        "Show Details is turned off for this PivotTable.",
+        "The field you are moving cannot be placed in that PivotTable area.",
+        "A calculated field can only be placed in the Values area.",
+        "A calculated field can't use Distinct Count.",
+        "A calculated field can't refer to cells or tables; use field names.",
+        "A calculated field can't use SEQUENCE: it builds an array.",
+        "A PivotTable can have at most 256 row and column fields.",
+        "A PivotTable can have at most 256 value fields.",
+        "A PivotTable can have at most 64 calculated fields.",
+        "A PivotTable report can have at most 1000000 value cells.",
+        "PivotTable field name already exists.",
+        "There's no such calculated field.",
+        "There's no field named 'Doanh thu'.",
+        "The name isn't valid.",
+        "You must select at least one item.",
+        "Cannot group that selection.",
+        "The formula is empty.",
+        "The formula is too long.",
+        "The formula has an unterminated text value.",
+        "The formula has an unterminated field name.",
+        "The formula contains an error.",
+        "Refresh the PivotTable before adding a PivotChart.",
+        "Add a field to the Values area and one to Rows or Columns before creating a PivotChart.",
+        "invalid parameters for `insert.pivotTable`: no sheet named `Báo cáo`",
+        "invalid parameters for `insert.pivotTable`: not a cell: `đây`",
+    ];
+
+    #[test]
+    fn pivot_table_refusals_say_why() {
+        let generic = tr_error(VI, "Something new the catalogue has never seen.");
+        for raw in PIVOT_ERRORS {
+            let shown = tr_error(VI, raw);
+            assert!(shown != generic && shown != *raw, "{raw:?} => {shown:?}");
+            assert!(!shown.contains('`'), "no code names on screen: {raw:?} => {shown:?}");
+        }
+        // What the person gave is still there to recognise.
+        for (raw, value) in [
+            ("There's no field named 'Doanh thu'.", "Doanh thu"),
+            ("invalid parameters for `insert.pivotTable`: no sheet named `Báo cáo`", "Báo cáo"),
+            ("A PivotTable can have at most 256 value fields.", "256"),
+        ] {
+            assert!(tr_error(VI, raw).contains(value), "{raw:?} => {:?}", tr_error(VI, raw));
+        }
     }
 
     #[test]
