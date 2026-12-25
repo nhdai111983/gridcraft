@@ -2489,6 +2489,9 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "To prevent possible loss of data, cells can't be pushed off the end of the worksheet." => {
             "Để tránh mất dữ liệu, không thể đẩy ô ra ngoài cuối trang tính."
         }
+        "Cells in a table can't be merged. Convert the table to a range first." => {
+            "Không gộp được các ô trong bảng. Bấm “Chuyển thành vùng” ở thẻ Thiết kế bảng trước."
+        }
         "This operation isn't allowed: it would shift cells in a table on your worksheet." => {
             "Không thể thực hiện: thao tác này sẽ làm xê dịch ô trong một bảng trên trang tính."
         }
