@@ -519,6 +519,10 @@ pub(crate) fn selection_statistics(app: &SheetApp) -> Vec<String> {
     }
     let on = app.session.prefs.status_bar;
     let st = gridcraft_engine::display::stats(sh, &d.selection.ranges);
+    // NexusOffice: one value (a merged title, a block with one filled cell) is no statistic.
+    if st.count < 2 {
+        return vec![];
+    }
     // `0.####` leaves the decimal separator after a whole number: `6,` in Vietnamese.
     let point = gridcraft_engine::display::locale(&d.wb).decimal_separator();
     let fmt = |v: f64| {
@@ -644,6 +648,24 @@ mod tests {
         assert_eq!(shown(["1", "2", "3"]), ["Trung bình: 2", "Số lượng: 3", "Tổng: 6"]);
         assert_eq!(shown(["1", "2", "4.5"]), ["Trung bình: 2,5", "Số lượng: 3", "Tổng: 7,5"]);
         assert_eq!(shown(["1000", "2000", "3000"]), ["Trung bình: 2.000", "Số lượng: 3", "Tổng: 6.000"]);
+    }
+
+    /// NexusOffice: one value is no statistic, whether the selection is one cell, one merged cell
+    /// or a block with a single value in it.
+    #[test]
+    fn a_selection_with_one_value_shows_no_statistics() {
+        let mut session = gridcraft_engine::Session::default();
+        session.new_workbook();
+        let mut app = SheetApp::new(session, Default::default());
+        app.run("cell.set", json!({"cell": "A1", "input": "4"})).unwrap();
+        app.run("cell.set", json!({"cell": "A5", "input": "6"})).unwrap();
+        app.run("home.mergeCells", json!({"range": "A1:C1"})).unwrap();
+        for range in ["A1", "A1:C1", "A1:A3"] {
+            app.run("selection.set", json!({"range": range})).unwrap();
+            assert!(super::selection_statistics(&app).is_empty(), "{range}: {:?}", super::selection_statistics(&app));
+        }
+        app.run("selection.set", json!({"range": "A1:A5"})).unwrap();
+        assert_eq!(super::selection_statistics(&app), ["Average: 5", "Count: 2", "Sum: 10"]);
     }
 
     #[test]

@@ -434,6 +434,7 @@ fn sample() -> Workbook {
         source: None,
         by_rows: false,
         pivot: None,
+        font_sizes: Default::default(),
     };
     for kind in [
         ChartKind::ColumnClustered,
@@ -2274,6 +2275,7 @@ fn issue_778_xlsx_xml_import_save_reopen_roundtrip() {
         source: None,
         by_rows: false,
         pivot: None,
+        font_sizes: Default::default(),
     });
     wb.sheets[0] = Arc::new(s);
 

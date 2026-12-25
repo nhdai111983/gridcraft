@@ -32,6 +32,7 @@ fn chart(kind: ChartKind) -> Chart {
         source: None,
         by_rows: false,
         pivot: None,
+        font_sizes: Default::default(),
     }
 }
 

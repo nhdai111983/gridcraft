@@ -211,6 +211,11 @@ fn big_label(ui: &Ui, label: &str, dropdown: bool) -> (Vec<std::sync::Arc<egui::
     (lines, (text_w + 12.0).max(if compact { 36.0 } else { 44.0 }))
 }
 
+/// NexusOffice: the width [`big_button`] takes for `label`, for a layout planned before it is drawn.
+pub(crate) fn big_button_width(ui: &Ui, label: &str, dropdown: bool) -> f32 {
+    big_label(ui, tr(ui, label), dropdown).1
+}
+
 /// Paints a big button's label lines in `rect`, with the dropdown arrow beside the last one.
 fn paint_big_label(ui: &Ui, rect: Rect, lines: &[std::sync::Arc<egui::Galley>], dropdown: bool) {
     let t = Tokens::get(ui.ctx());

@@ -451,6 +451,7 @@ pub(crate) fn from_dml_chart(dc: DmlChart, root: Option<&El>) -> Chart {
         source: None,
         by_rows: false,
         pivot: dc.pivot_source.as_deref().map(strip_book).filter(|n| !n.is_empty()).map(str::to_string),
+        font_sizes: crate::nexus_chart_text::read(root, x_ax, y_ax),
     };
     // Series of one family are one chart; series of other families make a combination chart.
     ch.set_drawn_kinds(&drawn, first_kind);
@@ -880,9 +881,10 @@ fn trendline_xml(t: &Trendline, wb: &Workbook) -> String {
     x
 }
 
-fn dlbls(show: bool) -> String {
+fn dlbls(show: bool, size: Option<f32>) -> String {
     format!(
-        "<c:dLbls><c:showLegendKey val=\"0\"/><c:showVal val=\"{}\"/><c:showCatName val=\"0\"/><c:showSerName val=\"0\"/><c:showPercent val=\"0\"/><c:showBubbleSize val=\"0\"/></c:dLbls>",
+        "<c:dLbls>{}<c:showLegendKey val=\"0\"/><c:showVal val=\"{}\"/><c:showCatName val=\"0\"/><c:showSerName val=\"0\"/><c:showPercent val=\"0\"/><c:showBubbleSize val=\"0\"/></c:dLbls>",
+        crate::nexus_chart_text::tx_pr(size),
         show as u8
     )
 }
@@ -891,7 +893,7 @@ fn dlbls(show: bool) -> String {
 fn group_xml(g: G, series: &[(usize, &Series)], kinds: &[ChartKind], ch: &Chart, axes: (u32, u32), wb: &Workbook, si: usize) -> String {
     let sers: String =
         series.iter().map(|(i, s)| series_xml(s, *i, g, kinds.get(*i).copied().unwrap_or(ChartKind::ColumnClustered), wb, si)).collect();
-    let dl = dlbls(ch.data_labels);
+    let dl = dlbls(ch.data_labels, ch.font_sizes.labels);
     let ax = format!("<c:axId val=\"{}\"/><c:axId val=\"{}\"/>", axes.0, axes.1);
     match g {
         G::Bar { bar, grouping } => {
@@ -927,10 +929,10 @@ fn group_xml(g: G, series: &[(usize, &Series)], kinds: &[ChartKind], ch: &Chart,
     }
 }
 
-fn title_xml(t: &str) -> String {
+fn title_xml(t: &str, size: Option<f32>) -> String {
     let mut s = String::from("<c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/>");
     for line in t.split('\n') {
-        let _ = write!(s, "<a:p><a:pPr><a:defRPr/></a:pPr><a:r><a:t>{}</a:t></a:r></a:p>", esc(line));
+        let _ = write!(s, "<a:p><a:pPr>{}</a:pPr><a:r><a:t>{}</a:t></a:r></a:p>", crate::nexus_chart_text::def_rpr(size), esc(line));
     }
     s.push_str("</c:rich></c:tx><c:overlay val=\"0\"/></c:title>");
     s
@@ -945,6 +947,8 @@ struct Ax<'a> {
     grid: bool,
     title: Option<&'a str>,
     crosses_max: bool,
+    /// The sizes of the axis' title and of its labels, where the chart has its own.
+    sizes: (Option<f32>, Option<f32>),
 }
 
 fn axis_xml(a: &Ax<'_>) -> String {
@@ -959,11 +963,12 @@ fn axis_xml(a: &Ax<'_>) -> String {
         s.push_str("<c:majorGridlines/>");
     }
     if let Some(t) = a.title {
-        s.push_str(&title_xml(t));
+        s.push_str(&title_xml(t, a.sizes.0));
     }
     let _ = write!(
         s,
-        "<c:numFmt formatCode=\"General\" sourceLinked=\"1\"/><c:majorTickMark val=\"out\"/><c:minorTickMark val=\"none\"/><c:tickLblPos val=\"nextTo\"/><c:crossAx val=\"{}\"/><c:crosses val=\"{}\"/>",
+        "<c:numFmt formatCode=\"General\" sourceLinked=\"1\"/><c:majorTickMark val=\"out\"/><c:minorTickMark val=\"none\"/><c:tickLblPos val=\"nextTo\"/>{}<c:crossAx val=\"{}\"/><c:crosses val=\"{}\"/>",
+        crate::nexus_chart_text::tx_pr(a.sizes.1),
         a.cross,
         if a.crosses_max { "max" } else { "autoZero" }
     );
@@ -997,7 +1002,7 @@ pub fn write_chart(wb: &Workbook, si: usize, ch: &Chart, book_name: &str) -> Str
     s.push_str("<c:chart>");
     match &ch.title {
         Some(t) if !t.is_empty() => {
-            s.push_str(&title_xml(t));
+            s.push_str(&title_xml(t, ch.font_sizes.title));
             s.push_str("<c:autoTitleDeleted val=\"0\"/>");
         }
         _ => s.push_str("<c:autoTitleDeleted val=\"1\"/>"),
@@ -1095,6 +1100,7 @@ pub fn write_chart(wb: &Workbook, si: usize, ch: &Chart, book_name: &str) -> Str
             grid: false,
             title: ch.x_title.as_deref(),
             crosses_max: false,
+            sizes: (ch.font_sizes.axis_title, ch.font_sizes.categories),
         }));
         s.push_str(&axis_xml(&Ax {
             cat: false,
@@ -1105,6 +1111,7 @@ pub fn write_chart(wb: &Workbook, si: usize, ch: &Chart, book_name: &str) -> Str
             grid: ch.gridlines,
             title: ch.y_title.as_deref(),
             crosses_max: false,
+            sizes: (ch.font_sizes.axis_title, ch.font_sizes.values),
         }));
     }
     // The secondary axes: their categories (or x values) hidden, their values on the far side.
@@ -1115,8 +1122,28 @@ pub fn write_chart(wb: &Workbook, si: usize, ch: &Chart, book_name: &str) -> Str
         Axes::Category => (true, "b", "r"),
     };
     if !cat_pos.is_empty() {
-        s.push_str(&axis_xml(&Ax { cat, id: 3, cross: 4, pos: cat_pos, delete: true, grid: false, title: None, crosses_max: false }));
-        s.push_str(&axis_xml(&Ax { cat: false, id: 4, cross: 3, pos: val_pos, delete: false, grid: false, title: None, crosses_max: true }));
+        s.push_str(&axis_xml(&Ax {
+            cat,
+            id: 3,
+            cross: 4,
+            pos: cat_pos,
+            delete: true,
+            grid: false,
+            title: None,
+            crosses_max: false,
+            sizes: (None, None),
+        }));
+        s.push_str(&axis_xml(&Ax {
+            cat: false,
+            id: 4,
+            cross: 3,
+            pos: val_pos,
+            delete: false,
+            grid: false,
+            title: None,
+            crosses_max: true,
+            sizes: (None, ch.font_sizes.values),
+        }));
     }
     if let Some(t) = &ch.data_table {
         let _ = write!(
@@ -1137,7 +1164,11 @@ pub fn write_chart(wb: &Workbook, si: usize, ch: &Chart, book_name: &str) -> Str
         LegendPos::Right => Some("r"),
     };
     if let Some(p) = pos {
-        let _ = write!(s, "<c:legend><c:legendPos val=\"{p}\"/><c:overlay val=\"0\"/></c:legend>");
+        let _ = write!(
+            s,
+            "<c:legend><c:legendPos val=\"{p}\"/><c:overlay val=\"0\"/>{}</c:legend>",
+            crate::nexus_chart_text::tx_pr(ch.font_sizes.legend)
+        );
     }
     s.push_str("<c:plotVisOnly val=\"1\"/><c:dispBlanksAs val=\"gap\"/></c:chart></c:chartSpace>");
     s

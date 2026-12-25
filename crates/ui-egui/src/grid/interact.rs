@@ -1342,6 +1342,10 @@ fn chart_still_plots(app: &SheetApp, chart: u32, orig: RangeRef) -> bool {
 fn chart_data_target(geo: &Geo, sh: &Sheet, orig: RangeRef, corner: crate::objects::Handle, p: Pos2) -> RangeRef {
     let (sx, sy) = corner.sides();
     let (x, y) = (p.x.clamp(geo.cells.left() + 1.0, geo.cells.right() - 1.0), p.y.clamp(geo.cells.top() + 1.0, geo.cells.bottom() - 1.0));
+    // NexusOffice: on the freeze line itself the last frozen row (column) ends; the one scrolled
+    // under it starts elsewhere, so a pointer there must not jump to it.
+    let off_line = |v: f32, line: f32, frozen: f32| if frozen > 0.0 && (v - line - frozen).abs() < 0.5 { line + frozen - 0.5 } else { v };
+    let (x, y) = (off_line(x, geo.cells.left(), geo.frozen_w), off_line(y, geo.cells.top(), geo.frozen_h));
     // Gridline `k` is the top (left) edge of row (column) `k`; the last one closes the sheet.
     let row = geo.row_at(sh, y);
     let row_line = nearest_line(geo.y(sh, row), sh.row_height(row) * geo.z, row, y, MAX_ROWS);

@@ -8,6 +8,9 @@ use egui::{Color32, Painter, Pos2, Rect, Stroke, pos2, vec2};
 
 use crate::theme::{Cat, Tokens};
 
+// NexusOffice: our own pictures for commands that shared one.
+mod nexus;
+
 /// The glyph on a Function Library book ([`Icon::FnBook`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum FnGlyph {
@@ -193,6 +196,19 @@ pub enum Icon {
     RunTo,
     /// Stop: a square.
     StopSquare,
+    /// NexusOffice: a pen and a highlighter in the colour of their ink (Draw › Pens).
+    InkPen(Color32),
+    Marker(Color32),
+    /// NexusOffice: Zoom to 100%, and Zoom to Selection.
+    ZoomActual,
+    ZoomSelection,
+    /// NexusOffice: the Automate tab's Command Palette, Agent Control, Action Journal, Check for
+    /// Updates and New Macro.
+    CommandList,
+    Agent,
+    Journal,
+    Updates,
+    MacroNew,
 }
 
 struct G<'a> {
@@ -932,6 +948,15 @@ fn paint_with(p: &Painter, rect: Rect, icon: Icon, c: Color32, pal: &Palette) {
             g.line(&[(13.0, 3.0), (13.0, 9.0)], c, 1.1);
         }
         Icon::StopSquare => g.rect(3.0, 3.0, 10.0, 10.0, Some(pal.recording), None),
+        Icon::InkPen(_)
+        | Icon::Marker(_)
+        | Icon::ZoomActual
+        | Icon::ZoomSelection
+        | Icon::CommandList
+        | Icon::Agent
+        | Icon::Journal
+        | Icon::Updates
+        | Icon::MacroNew => nexus::paint(&g, icon, &nexus::Ink { main: c, light, paper, blue, green }),
     }
 }
 

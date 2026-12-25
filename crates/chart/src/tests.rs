@@ -7,6 +7,7 @@ use crate::*;
 
 mod budget;
 mod data_table;
+mod nexus_text_sizes;
 
 const ALL_KINDS: [ChartKind; 26] = [
     ChartKind::ColumnClustered,
@@ -56,6 +57,7 @@ fn chart(kind: ChartKind) -> Chart {
         source: None,
         by_rows: false,
         pivot: None,
+        font_sizes: Default::default(),
     }
 }
 
@@ -733,7 +735,7 @@ fn rasterize_bar_center_has_bar_color() {
     let bars: Vec<_> = prims
         .iter()
         .filter_map(|p| match p {
-            Prim::Rect { x, y, w, h, fill: Some(f), .. } if *f == east && *w > 10.0 => Some((*x, *y, *w, *h)),
+            Prim::Rect { x, y, w, h, fill: Some(f), .. } if *f == east && *w > 12.0 => Some((*x, *y, *w, *h)),
             _ => None,
         })
         .collect();

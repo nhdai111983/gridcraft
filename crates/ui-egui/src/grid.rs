@@ -56,9 +56,10 @@ use tables::filter_table_range;
 pub use tables::{TableHeading, filter_button_rect, heading_table, table_headings};
 
 pub const COL_HEADER_H: f32 = 21.0;
-/// Sheet units are 96-dpi pixels (as in XLSX); on screen one unit is drawn at this many points,
-/// which matches desktop spreadsheet density (a default 20 px row is 16 pt tall).
-pub const DISPLAY_SCALE: f32 = 0.8;
+/// Sheet units are 96-dpi pixels (as in XLSX); on screen one unit is drawn at this many points at
+/// 100% zoom. NexusOffice: one, so 100% is the real size (a default 15 pt row is 20 points tall,
+/// 11 pt text is 14.7); upstream draws the sheet at 0.8.
+pub const DISPLAY_SCALE: f32 = 1.0;
 
 /// The zoom percentages a Ctrl+wheel notch steps between: four per doubling (about 20% apart),
 /// so 25, 50, 100, 200 and 400 are on it. Excel steps 15 points a notch instead; the status bar's
