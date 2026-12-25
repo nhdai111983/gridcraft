@@ -324,6 +324,29 @@ fn save_as_offers_pdf_and_leaves_the_workbook_file_alone() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+#[test]
+fn the_message_that_print_is_unavailable_leads_to_export_as_pdf() {
+    // Nothing can take a print job here, and the message says to export a PDF: its own button
+    // goes there, so the user need not find the command after closing the box.
+    let dir = std::env::temp_dir().join(format!("gridcraft-print-to-pdf-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let target = dir.clone();
+    let mut h =
+        harness(Services { pick_save: Some(Box::new(move |_| Some(target.join("Printed").to_string_lossy().into_owned()))), ..Default::default() });
+    h.state_mut().run("cell.set", serde_json::json!({"cell": "A1", "input": "42"})).unwrap();
+    h.state_mut().run_or_alert("file.print", serde_json::json!({}));
+    h.run_steps(3);
+    assert!(h.state().message.is_some(), "Print is refused with a message");
+    click(&mut h, "Export as PDF…");
+    assert!(h.state().message.is_none(), "the button closes the message");
+    assert!(std::fs::read(dir.join("Printed.pdf")).unwrap().starts_with(b"%PDF-"), "and exports the PDF");
+    // Any other message has OK alone.
+    h.state_mut().message = Some(("Stop".into(), "Whole numbers only.".into()));
+    h.run_steps(3);
+    assert!(h.query_by_role_and_label(egui::accesskit::Role::Button, "Export as PDF…").is_none());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// The window's close button (or Alt+F4, or the OS quitting the app): steps until the request
 /// has been handled and returns the viewport commands the app answered with.
 fn request_window_close(h: &mut egui_kittest::Harness<'static, SheetApp>) -> Vec<egui::ViewportCommand> {

@@ -23,6 +23,7 @@ mod keys;
 mod nexus;
 mod prefs;
 mod print;
+pub(crate) use print::PRINT_UNAVAILABLE;
 mod quit;
 mod view;
 
@@ -255,6 +256,8 @@ impl SheetApp {
         if self.backstage.is_none() || self.keytips.prefix().is_some() {
             self.ribbon_keys(&ctx);
         }
+        // NexusOffice: F11 charts the data around the selection.
+        self.nexus_keys(&ctx);
         // NexusOffice: the WPS-style layout has no title bar (its top row carries the same tools).
         if self.chrome.title_bar && !self.wps {
             ribbon::title_bar(self, ui);

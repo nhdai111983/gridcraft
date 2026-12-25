@@ -60,6 +60,11 @@ fn mirror_shape(shape: &mut egui::Shape, axis: f32) {
         }
         Shape::QuadraticBezier(b) => b.points.iter_mut().for_each(flip),
         Shape::CubicBezier(b) => b.points.iter_mut().for_each(flip),
+        // NexusOffice: level text by its laid-out line, not its ink: the ink of a mark or a wide
+        // letter would move the line off the cell's edge, by more the larger the text.
+        Shape::Text(t) if t.angle == 0.0 && t.galley.rect.is_finite() => {
+            t.pos.x = axis - t.pos.x - t.galley.rect.left() - t.galley.rect.right();
+        }
         _ => {
             let b = shape.visual_bounding_rect();
             if b.is_finite() {

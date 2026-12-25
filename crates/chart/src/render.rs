@@ -15,6 +15,7 @@ mod frame;
 mod kinds;
 mod legend;
 mod lines;
+mod nexus_text;
 mod table;
 mod trend;
 
@@ -34,9 +35,8 @@ const STOCK: Rgba = [0x40, 0x40, 0x40, 0xFF];
 pub(crate) const UP: Rgba = [0x3E, 0x9B, 0x5F, 0xFF];
 pub(crate) const DOWN: Rgba = [0xD6, 0x4F, 0x45, 0xFF];
 
-const TITLE_SIZE: f32 = 14.0;
-const LABEL_SIZE: f32 = 9.0;
-const AXIS_TITLE_SIZE: f32 = 10.0;
+/// NexusOffice: 10 pt, in pixels at 96 dpi: text the file gives no size (see `nexus_text`).
+const LABEL_SIZE: f32 = 10.0 * 96.0 / 72.0;
 /// Most categories drawn by category-axis charts.
 const MAX_CATS: usize = 20_000;
 /// Lines with more points than this are decimated (min/max per pixel column).
@@ -56,6 +56,8 @@ pub(crate) const MAX_WEDGES: usize = 2_048;
 struct Ctx<'a> {
     out: Vec<Prim>,
     m: &'a dyn Measure,
+    /// NexusOffice: the sizes the chart's text is drawn at.
+    size: nexus_text::Sizes,
 }
 
 #[cfg(test)]
@@ -222,12 +224,12 @@ pub fn render(chart: &Chart, data: &ChartData, w: f32, h: f32, m: &dyn Measure) 
         return vec![];
     }
     let data = sanitized(data);
-    let mut ctx = Ctx { out: Vec::new(), m };
+    let mut ctx = Ctx { out: Vec::new(), m, size: nexus_text::Sizes::of(chart) };
     ctx.out.push(Prim::Rect { x: 0.0, y: 0.0, w, h, fill: Some(WHITE), stroke: Some((GRID, 1.0)), radius: 0.0 });
     let pad = (w.min(h) * 0.04).clamp(2.0, 10.0);
     let mut area = Bx { x: pad, y: pad, w: w - 2.0 * pad, h: h - 2.0 * pad };
     if let Some(t) = chart_title(chart, &data) {
-        let size = TITLE_SIZE.min(h * 0.12).max(4.0);
+        let size = ctx.size.title.min(h * 0.12).max(4.0);
         let t = ctx.fit(&t, size, area.w);
         ctx.text(w / 2.0, area.y, &t, size, TEXT, (HAlign::Center, VAlign::Top));
         let used = size * 1.3 + 4.0;

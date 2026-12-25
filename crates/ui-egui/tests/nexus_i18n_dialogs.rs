@@ -226,6 +226,7 @@ fn dialogs() -> Vec<(&'static str, Json)> {
         "sparkline",
         "diagram",
         "pivotCalculatedField",
+        "createPivotTable",
         "saveCopy",
         "formatCells",
         "macros",

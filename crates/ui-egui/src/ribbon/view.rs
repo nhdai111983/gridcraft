@@ -1,3 +1,5 @@
+use crate::nexus_wps::{setting, setting_width};
+
 use super::controls::{act, checkbox_on, control_keytip, group, invoke, keytip, menu_items, popup_command, sep, stack};
 use super::{Icon, Rect, SheetApp, Tokens, Ui, big_button, json, keytip_table, pos2, theme, vec2};
 
@@ -73,12 +75,12 @@ pub(super) fn view(app: &mut SheetApp, ui: &mut Ui) {
         if __k.clicked() {
             app.open_dialog("zoom", json!({}));
         }
-        let __k = big_button(ui, Icon::Search, "100%", "Zoom to 100%", false);
+        let __k = big_button(ui, Icon::ZoomActual, "100%", "Zoom to 100%", false);
         control_keytip(app, ui, &__k, "view.zoom");
         if __k.clicked() || invoke(app, "view.zoom") {
             act(app, "view.zoom", json!({"percent": 100}));
         }
-        let __k = big_button(ui, Icon::Zoom, "Zoom to\nSelection", "Zoom to Selection", false);
+        let __k = big_button(ui, Icon::ZoomSelection, "Zoom to\nSelection", "Zoom to Selection", false);
         control_keytip(app, ui, &__k, "view.zoomToSelection");
         if __k.clicked() {
             let r = app.grid.cells_rect.unwrap_or(Rect::from_min_size(pos2(0.0, 0.0), vec2(1200.0, 700.0)));
@@ -118,25 +120,28 @@ pub(super) fn view(app: &mut SheetApp, ui: &mut Ui) {
         });
         switch_windows(app, ui);
         stack(ui, |ui| {
-            let label_response = ui.label(lang.tr("Display theme"));
             let mode = app.ui.theme_mode();
             let label = match mode {
                 "system" => "System",
                 "dark" => "Dark",
                 _ => "Light",
             };
-            craft_ui::ComboBox::from_id_salt("display_theme")
-                .selected_text(lang.tr(label))
-                .width(88.0)
-                .show_ui(ui, |ui| {
-                    for (value, label) in [("system", "System"), ("light", "Light"), ("dark", "Dark")] {
-                        if ui.selectable_label(mode == value, lang.tr(label)).clicked() {
-                            act(app, "view.theme", json!({"mode": value}));
+            let theme_label = lang.tr("Display theme");
+            // NexusOffice: a label and its box share a centre line.
+            setting(ui, setting_width(ui, &[theme_label]), theme_label, |ui, name| {
+                craft_ui::ComboBox::from_id_salt("display_theme")
+                    .selected_text(lang.tr(label))
+                    .width(88.0)
+                    .show_ui(ui, |ui| {
+                        for (value, label) in [("system", "System"), ("light", "Light"), ("dark", "Dark")] {
+                            if ui.selectable_label(mode == value, lang.tr(label)).clicked() {
+                                act(app, "view.theme", json!({"mode": value}));
+                            }
                         }
-                    }
-                })
-                .response
-                .labelled_by(label_response.id);
+                    })
+                    .response
+                    .labelled_by(name.id);
+            });
             let mut animations = app.ui.animations;
             let hint = lang.tr("Glide the selection outline to the cell you move to instead of jumping there");
             if ui.checkbox(&mut animations, lang.tr("Animations")).on_hover_text(hint).changed() {
@@ -146,40 +151,43 @@ pub(super) fn view(app: &mut SheetApp, ui: &mut Ui) {
     });
     sep(ui);
     group(ui, app, "Interface", |ui, app| {
-        // Interface size (issue #230): scales the whole window on top of the desktop's scale.
-        stack(ui, |ui| {
-            let label = ui.label(egui::RichText::new(lang.tr("Interface size")).font(theme::ui_font(11.5)).color(t.text_dim));
-            let current = app.ui.interface_scale;
-            let text = |v: u16| if v == 100 { lang.tr("Auto").to_string() } else { format!("{v}%") };
-            craft_ui::ComboBox::from_id_salt("ui_interface_size")
-                .width(120.0)
-                .selected_text(egui::RichText::new(text(current)).font(theme::ui_font(12.5)))
-                .show_ui(ui, |ui| {
-                    for v in [100, 75, 90, 110, 125, 150, 175, 200] {
-                        if ui.selectable_label(v == current, text(v)).clicked() {
-                            act(app, "view.interfaceScale", json!({"percent": v}));
+        // NexusOffice: the two settings stand one under the other, in two columns.
+        let (size_label, language_label) = (lang.tr("Interface size"), lang.tr("Interface language"));
+        let width = setting_width(ui, &[size_label, language_label]);
+        ui.vertical(|ui| {
+            // Interface size (issue #230): scales the whole window on top of the desktop's scale.
+            setting(ui, width, size_label, |ui, label| {
+                let current = app.ui.interface_scale;
+                let text = |v: u16| if v == 100 { lang.tr("Auto").to_string() } else { format!("{v}%") };
+                craft_ui::ComboBox::from_id_salt("ui_interface_size")
+                    .width(120.0)
+                    .selected_text(egui::RichText::new(text(current)).font(theme::ui_font(12.5)))
+                    .show_ui(ui, |ui| {
+                        for v in [100, 75, 90, 110, 125, 150, 175, 200] {
+                            if ui.selectable_label(v == current, text(v)).clicked() {
+                                act(app, "view.interfaceScale", json!({"percent": v}));
+                            }
                         }
-                    }
-                })
-                .response
-                .labelled_by(label.id);
-        });
-        // Interface language: settings live in the View tab, like Excel's Options. The label follows
-        // the current language so it stays readable; the choices are always shown in their own script.
-        stack(ui, |ui| {
-            let label = ui.label(egui::RichText::new(lang.tr("Interface language")).font(theme::ui_font(11.5)).color(t.text_dim));
-            craft_ui::ComboBox::from_id_salt("ui_language")
-                .width(120.0)
-                .selected_text(egui::RichText::new(lang.name()).font(theme::ui_font(12.5)))
-                .show_ui(ui, |ui| {
-                    for l in crate::i18n::Language::ALL {
-                        if ui.selectable_label(l == lang, l.name()).clicked() {
-                            act(app, "app.language.set", json!({"language": l.code()}));
+                    })
+                    .response
+                    .labelled_by(label.id);
+            });
+            // Interface language: settings live in the View tab, like Excel's Options. The label follows
+            // the current language so it stays readable; the choices are always shown in their own script.
+            setting(ui, width, language_label, |ui, label| {
+                craft_ui::ComboBox::from_id_salt("ui_language")
+                    .width(120.0)
+                    .selected_text(egui::RichText::new(lang.name()).font(theme::ui_font(12.5)))
+                    .show_ui(ui, |ui| {
+                        for l in crate::i18n::Language::ALL {
+                            if ui.selectable_label(l == lang, l.name()).clicked() {
+                                act(app, "app.language.set", json!({"language": l.code()}));
+                            }
                         }
-                    }
-                })
-                .response
-                .labelled_by(label.id);
+                    })
+                    .response
+                    .labelled_by(label.id);
+            });
         });
     });
 }

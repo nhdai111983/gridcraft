@@ -186,6 +186,13 @@ impl SheetApp {
         if id == "insert.recommendedCharts" && params.get("type").is_none() {
             return self.open_dialog("recommendedCharts", json!({}));
         }
+        // NexusOffice: PivotTable with no source named (ribbon button, key tip, menu, command
+        // search) asks for the source and the place first. On a selection that is no list (a
+        // sheet's title, an empty cell) the command could only refuse; programmatic callers of
+        // `run` still get a report from the selection.
+        if id == "insert.pivotTable" && ["source", "range"].iter().all(|k| params.get(*k).is_none_or(Json::is_null)) {
+            return self.open_dialog("createPivotTable", json!({}));
+        }
         // NexusOffice: a command that only answers with data opens the window its button opens.
         if params.as_object().is_none_or(serde_json::Map::is_empty) && crate::dialogs::show_answer(self, id) {
             return;

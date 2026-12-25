@@ -651,6 +651,23 @@ impl Default for ChartDataTable {
     }
 }
 
+/// NexusOffice: the font sizes, in points, a file gives the parts of a chart's text. `None`: the
+/// file says nothing, and the part is drawn at the default size.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ChartFontSizes {
+    pub title: Option<f32>,
+    /// The titles of the axes.
+    pub axis_title: Option<f32>,
+    /// The labels of the category (or x) axis.
+    pub categories: Option<f32>,
+    /// The labels of the value axis.
+    pub values: Option<f32>,
+    pub legend: Option<f32>,
+    /// Data labels.
+    pub labels: Option<f32>,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Chart {
     pub id: u32,
@@ -680,6 +697,9 @@ pub struct Chart {
     /// whenever the PivotTable is refreshed or its layout changes.
     #[serde(default)]
     pub pivot: Option<String>,
+    /// NexusOffice: the text sizes the file gives (see [`ChartFontSizes`]).
+    #[serde(default)]
+    pub font_sizes: ChartFontSizes,
 }
 
 /// Whether a series of kind `b` can be drawn in a chart of kind `a` without making it a combo:
@@ -1376,6 +1396,7 @@ mod series_kind_tests {
             source: None,
             by_rows: false,
             pivot: None,
+            font_sizes: Default::default(),
         }
     }
 
@@ -1526,6 +1547,7 @@ mod tests {
             source: None,
             by_rows: false,
             pivot: None,
+            font_sizes: Default::default(),
         };
         let mut json = serde_json::to_value(&chart).expect("serialize chart");
         json.as_object_mut().expect("chart object").remove("hole_size");

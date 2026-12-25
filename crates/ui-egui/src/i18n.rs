@@ -226,6 +226,14 @@ impl Language {
         self.translated(&format!("Tab|{tab}")).unwrap_or_else(|| self.tr(tab))
     }
 
+    /// NexusOffice: a built-in cell style's name as the gallery shows it. A language that words a
+    /// style differently from another label with the same English text ("Title", "Total",
+    /// "Input") keys it `Cell style|name`; otherwise the plain label's translation stands. The
+    /// workbook file and `home.cellStyle` keep the English name.
+    pub fn tr_cell_style(self, name: &str) -> &str {
+        self.translated(&format!("Cell style|{name}")).unwrap_or_else(|| self.tr(name))
+    }
+
     /// The catalog entry for `text`, if this language has one.
     fn translated(self, text: &str) -> Option<&'static str> {
         match self {

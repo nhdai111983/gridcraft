@@ -94,12 +94,12 @@ reason = "Tiêu đề hộp thoại: dialogs.rs vẽ qua app.ui.language.tr(&d.t
 
 [[allow]]
 path = "crates/ui-egui/src/i18n/*.rs"
-pattern = '\(?"(About GridCraft|About\\nGridCraft|How agents drive GridCraft \(MCP / control channel\)|Join the ArtCraft Discord)"(,| =>) "[^"]*"\)?'
+pattern = '\(?"(About GridCraft|About\\nGridCraft|How agents drive GridCraft \(MCP / control channel\)|Look for a newer GridCraft release|Join the ArtCraft Discord)"(,| =>) "[^"]*"\)?'
 reason = "Khoá + bản dịch catalog (mọi ngôn ngữ, kể cả các catalog upstream thêm ở đợt đồng bộ 2026-10-29); Language::tr() trả về qua brand() nên hiển thị 'Nexus Sheet'/'NexusOffice' (test interface_lookups_show_nexus_names_in_every_language). Khoá Discord không còn được dùng (About viết lại trong nexus.rs)"
 
 [[allow]]
 path = "crates/ui-egui/src/ribbon/automate.rs"
-pattern = 'big_button\(ui, Icon::Script, ("Agent\\nControl", "How agents drive GridCraft \(MCP / control channel\)"|"Check for\\nUpdates…", "Look for a newer GridCraft release"|"About\\nGridCraft")'
+pattern = 'big_button\(ui, Icon::(Agent|Updates|Info), ("Agent\\nControl", "How agents drive GridCraft \(MCP / control channel\)"|"Check for\\nUpdates…", "Look for a newer GridCraft release"|"About\\nGridCraft")'
 reason = "Nhãn và tooltip nút ribbon Automate là khoá catalog: widgets::big_button tra cả hai qua tr() → brand() nên hiển thị 'Nexus Sheet'"
 
 [[allow]]

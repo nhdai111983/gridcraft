@@ -27,6 +27,8 @@ mod names;
 mod nexus_locale;
 // NexusOffice: the shared "Lưu thay đổi?" prompt when embedded.
 mod nexus_save;
+// NexusOffice: the window that asks for a new PivotTable's source and place.
+mod nexus_pivot;
 // NexusOffice: Scenario Manager, Data Table, and the windows of commands that only answer.
 mod nexus_whatif;
 mod paste;
@@ -1089,6 +1091,7 @@ impl Dialog {
             ),
             "sort" => sort_dialog::open(app, &params)?,
             "dataTable" => nexus_whatif::data_table(&sel),
+            "createPivotTable" => nexus_pivot::create(app),
             "scenarioManager" => Dialog::custom("scenarioManager", "Scenario Manager", json!({})),
             "scenarioAdd" => nexus_whatif::scenario_form(&Json::Null, &sel),
             "nameManager" => Dialog::custom("nameManager", "Name Manager", json!({})),

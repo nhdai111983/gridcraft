@@ -84,51 +84,72 @@ pub(super) fn paint_table_swatch(ui: &Ui, r: Rect, wb: &gridcraft_engine::model:
     }
 }
 
+/// The built-in cell styles the gallery offers, by group. The names are the ones a workbook file
+/// and `home.cellStyle` know them by; the gallery shows them in the interface language.
+const CELL_STYLE_GROUPS: &[(&str, &[&str])] = &[
+    ("Good, Bad and Neutral", &["Normal", "Bad", "Good", "Neutral"]),
+    ("Data and Model", &["Calculation", "Check Cell", "Explanatory Text", "Input", "Linked Cell", "Note", "Output", "Warning Text"]),
+    ("Titles and Headings", &["Heading 1", "Heading 2", "Heading 3", "Heading 4", "Title", "Total"]),
+    (
+        "Themed Cell Styles",
+        &[
+            "20% - Accent1",
+            "20% - Accent2",
+            "20% - Accent3",
+            "20% - Accent4",
+            "20% - Accent5",
+            "20% - Accent6",
+            "40% - Accent1",
+            "40% - Accent2",
+            "40% - Accent3",
+            "40% - Accent4",
+            "40% - Accent5",
+            "40% - Accent6",
+            "60% - Accent1",
+            "60% - Accent2",
+            "60% - Accent3",
+            "60% - Accent4",
+            "60% - Accent5",
+            "60% - Accent6",
+            "Accent1",
+            "Accent2",
+            "Accent3",
+            "Accent4",
+            "Accent5",
+            "Accent6",
+        ],
+    ),
+    ("Number Format", &["Comma", "Comma [0]", "Currency", "Currency [0]", "Percent"]),
+];
+
+/// The gallery's tiles are at least this wide, and as wide as its longest name needs.
+const CELL_STYLE_TILE: f32 = 82.0;
+
 pub(super) fn cell_style_gallery(app: &mut SheetApp, ui: &mut Ui) {
     let t = Tokens::get(ui.ctx());
-    ui.set_width(520.0);
     let Some(wb) = app.session.active().map(|d| d.wb.clone()) else { return };
-    let groups: &[(&str, &[&str])] = &[
-        ("Good, Bad and Neutral", &["Normal", "Bad", "Good", "Neutral"]),
-        ("Data and Model", &["Calculation", "Check Cell", "Explanatory Text", "Input", "Linked Cell", "Note", "Output", "Warning Text"]),
-        ("Titles and Headings", &["Heading 1", "Heading 2", "Heading 3", "Heading 4", "Title", "Total"]),
-        (
-            "Themed Cell Styles",
-            &[
-                "20% - Accent1",
-                "20% - Accent2",
-                "20% - Accent3",
-                "20% - Accent4",
-                "20% - Accent5",
-                "20% - Accent6",
-                "40% - Accent1",
-                "40% - Accent2",
-                "40% - Accent3",
-                "40% - Accent4",
-                "40% - Accent5",
-                "40% - Accent6",
-                "60% - Accent1",
-                "60% - Accent2",
-                "60% - Accent3",
-                "60% - Accent4",
-                "60% - Accent5",
-                "60% - Accent6",
-                "Accent1",
-                "Accent2",
-                "Accent3",
-                "Accent4",
-                "Accent5",
-                "Accent6",
-            ],
-        ),
-        ("Number Format", &["Comma", "Comma [0]", "Currency", "Currency [0]", "Percent"]),
-    ];
-    for (g, names) in groups {
+    let language = crate::i18n::current(ui.ctx());
+    let font_of = |st: &gridcraft_engine::model::Style| {
+        egui::FontId::new((st.font.size).clamp(10.0, 15.0), theme::cell_family(&st.font.name, st.font.bold, st.font.italic))
+    };
+    // NexusOffice: a translated name can be longer than the English one; every tile is as wide
+    // as the longest needs, so none runs into its neighbour.
+    let mut tile = CELL_STYLE_TILE;
+    for n in CELL_STYLE_GROUPS.iter().flat_map(|(_, names)| names.iter()) {
+        let st = gridcraft_engine::cmd::format::builtin_cell_style(n, &wb.theme).unwrap_or_default();
+        let width = ui.painter().layout_no_wrap(language.tr_cell_style(n).to_string(), font_of(&st), t.cell_text).size().x;
+        tile = tile.max((width + 10.0).ceil());
+    }
+    ui.set_width(6.0 * (tile + 4.0) + 4.0);
+    for (g, names) in CELL_STYLE_GROUPS {
         ui.label(egui::RichText::new(tx(ui, g)).strong());
         egui::Grid::new(("csg", *g)).spacing(vec2(4.0, 4.0)).show(ui, |ui| {
             for (i, n) in names.iter().enumerate() {
                 let st = gridcraft_engine::cmd::format::builtin_cell_style(n, &wb.theme).unwrap_or_default();
-                let (r, resp) = ui.allocate_exact_size(vec2(82.0, 24.0), Sense::click());
+                let (r, resp) = ui.allocate_exact_size(vec2(tile, 24.0), Sense::click());
+                // The name shown, in the interface language; the command takes the file's name.
+                let shown = language.tr_cell_style(n);
+                resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, shown));
                 let fill = st
                     .fill
                     .fg
@@ -146,14 +167,7 @@ pub(super) fn cell_style_gallery(app: &mut SheetApp, ui: &mut Ui) {
                     );
                 }
                 let col = st.font.color.resolve(&wb.theme).map(theme::color32).unwrap_or(t.cell_text);
-                let fam = theme::cell_family(&st.font.name, st.font.bold, st.font.italic);
-                ui.painter().text(
-                    r.left_center() + vec2(4.0, 0.0),
-                    Align2::LEFT_CENTER,
-                    *n,
-                    egui::FontId::new((st.font.size).clamp(10.0, 15.0), fam),
-                    col,
-                );
+                ui.painter().text(r.left_center() + vec2(4.0, 0.0), Align2::LEFT_CENTER, shown, font_of(&st), col);
                 if resp.hovered() {
                     ui.painter().rect_stroke(r.expand(1.5), 2.0, Stroke::new(2.0, Tokens::get(ui.ctx()).cat(Cat::Orange)), StrokeKind::Outside);
                 }
