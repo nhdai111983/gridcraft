@@ -75,7 +75,7 @@ mod tests {
         let mut s = Session::new();
         s.execute("file.new", json!({})).unwrap();
         for r in 1..=400 {
-            s.execute("cell.set", json!({"cell": format!("A{r}"), "value": format!("{}", (r * 7919) % 10007)})).unwrap();
+            s.execute("cell.set", json!({"cell": format!("A{r}"), "input": format!("{}", (r * 7919) % 10007)})).unwrap();
         }
         let bytes = crate::io::save_bytes(&s.doc().unwrap().wb, "a.xlsx").unwrap();
         let find = |what: &[u8]| bytes.windows(what.len()).position(|w| w == what).unwrap();
