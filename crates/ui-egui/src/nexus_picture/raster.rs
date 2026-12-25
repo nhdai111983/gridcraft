@@ -92,10 +92,8 @@ pub(super) fn draw(primitives: &[ClippedPrimitive], textures: &Textures, ppp: f3
 }
 
 fn triangles(mesh: &Mesh) -> impl Iterator<Item = [&Vertex; 3]> {
-    mesh.indices.chunks_exact(3).filter_map(|i| {
-        let at = |k: usize| i.get(k).and_then(|i| mesh.vertices.get(*i as usize));
-        Some([at(0)?, at(1)?, at(2)?])
-    })
+    let at = |i: u32| mesh.vertices.get(i as usize);
+    mesh.indices.as_chunks::<3>().0.iter().filter_map(move |&[a, b, c]| Some([at(a)?, at(b)?, at(c)?]))
 }
 
 /// Twice the area of the triangle a, b, p; its sign says which side of a→b `p` is on.
