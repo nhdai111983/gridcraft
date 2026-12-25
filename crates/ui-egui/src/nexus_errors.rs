@@ -79,6 +79,17 @@ pub const TEMPLATES: &[&str] = &[
     "The data is too large to import ({max} cells at most).",
     "Links of type \"{scheme}:\" aren't opened. Only http, https and mailto links are allowed.",
     "internal error in `{command}` (the workbook was kept as it was): {detail_text}",
+    // Damaged files.
+    "Lost: everything on sheet \"{sheet}\".",
+    "Lost: row {from} of sheet \"{sheet}\", or a part of it.",
+    "Lost: rows {from} to {to} of sheet \"{sheet}\".",
+    "Lost: what sheet \"{sheet}\" held from row {from} on.",
+    "Lost: the text of {cells} cells on sheet \"{sheet}\", the first at {first}.",
+    "Lost: what sheet \"{sheet}\" had around its cells (merged cells, conditional formats, validation, drawings), all or some.",
+    "Sheet \"{sheet}\" was read, but some of its values may be wrong: its checksum doesn't match.",
+    "Lost: the part {part} (a drawing, chart, picture, table or comments).",
+    "{more} more losses are not listed here.",
+    "{path} is damaged; open it by itself first to see what can be read",
     // Import warnings.
     "{count} additional import warnings.",
     "Excel 2010 conditional format extension \"{kind}\" was partly skipped (only its solid fill is kept)",
@@ -579,6 +590,30 @@ mod tests {
         // The two unknown warnings are said once, not twice.
         assert!(paragraphs.len() < list.split("\n\n").count(), "{shown}");
         assert!(shown.contains('3'), "{shown}");
+    }
+
+    #[test]
+    fn every_loss_of_a_damaged_file_is_told_in_vietnamese() {
+        use gridcraft_engine::nexus_repair::{Loss, NOTHING_LOST, REPAIRED};
+        let sheet = || "Sổ \"quỹ\"".to_string();
+        let losses = [
+            Loss::Sheet { sheet: sheet() },
+            Loss::Rows { sheet: sheet(), from: 8, to: Some(8) },
+            Loss::Rows { sheet: sheet(), from: 8, to: Some(20) },
+            Loss::Rows { sheet: sheet(), from: 8, to: None },
+            Loss::Texts { sheet: sheet(), cells: 3, first: "C6".into() },
+            Loss::SheetExtras { sheet: sheet() },
+            Loss::Unverified { sheet: sheet() },
+            Loss::TextsUnverified,
+            Loss::SheetNames,
+            Loss::Formats,
+            Loss::Part { part: "xl/drawings/drawing1.xml".into() },
+        ];
+        let said = losses.iter().map(Loss::sentence).chain([REPAIRED.to_string(), NOTHING_LOST.to_string()]);
+        for text in said {
+            assert!(translate(VI, &text).is_some(), "no Vietnamese text for {text:?}");
+            assert_eq!(tr_error(VI, &text).contains("quỹ"), text.contains("quỹ"), "{text:?} keeps the sheet's name");
+        }
     }
 
     #[test]

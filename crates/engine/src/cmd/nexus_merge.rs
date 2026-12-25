@@ -48,8 +48,12 @@ fn merge(s: &mut Session, p: &Json) -> Result<Json> {
     let mut incoming: Vec<Workbook> = Vec::new();
     for path in &paths {
         let bytes = crate::io::read_file(path)?;
-        let cx = crate::io::OpenContext { locale, csv_as_text: false };
+        let cx = crate::io::OpenContext { locale, ..Default::default() };
         let (wb, _) = crate::io::open_bytes_in(path, &bytes, None, &cx)?;
+        // Merged in, what a damaged file lost would soon be forgotten.
+        if cx.repair.take().is_some() {
+            return Err(bad(ID, format!("{path} is damaged; open it by itself first to see what can be read")));
+        }
         let wb = renamed(wb, &mut taken)?;
         for t in wb.sheets.iter().flat_map(|sh| sh.tables.iter()) {
             if tables.contains(&t.name.to_lowercase()) {
