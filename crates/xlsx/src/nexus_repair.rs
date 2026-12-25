@@ -11,10 +11,11 @@
 //! The limits are those of an undamaged package ([`crate::package`]).
 
 use std::collections::{HashMap, HashSet};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use gridcraft_model::Workbook;
 
-use crate::package::{MAX_PART, MAX_TOTAL, ZipOut, normalize, resolve, split_dir};
+use crate::package::{MAX_ENTRIES, MAX_PART, MAX_TOTAL, ZipOut, normalize, resolve, split_dir};
 use crate::xml::{self, El, esc_attr};
 use crate::{IoError, ReadOptions, ReadReport, read};
 
@@ -29,6 +30,8 @@ use salvage::{Entry, State};
 const NS_RELS: &str = "http://schemas.openxmlformats.org/package/2006/relationships";
 const NS_DOC_RELS: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const NS_SHEET: &str = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+/// Smallest file that is searched for damage on a thread of its own.
+const THREAD_FROM: usize = 128 * 1024;
 /// Most losses listed one by one.
 const MAX_LOSSES: usize = 1000;
 
@@ -100,10 +103,14 @@ pub struct Repair {
 }
 
 /// Whether an XML part is damaged, though the reader may have passed over it: it closes what is
-/// open at the end of a part, and goes on after a tag that is no tag, without a word.
-fn hides_damage(bytes: &[u8]) -> bool {
+/// open at the end of a part, and goes on after a tag that is no tag, without a word. `stop` ends
+/// the search early; a part or a package over the limits is not damage.
+fn hides_damage(bytes: &[u8], stop: &AtomicBool) -> bool {
     let mut left = MAX_TOTAL;
-    for e in salvage::entries(bytes).iter().filter(|e| is_xml(&e.name)) {
+    for e in salvage::entries(bytes).unwrap_or_default().iter().filter(|e| is_xml(&e.name)) {
+        if stop.load(Ordering::Relaxed) {
+            return false;
+        }
         let (data, state) = e.unpack(MAX_PART.min(left));
         left = left.saturating_sub(data.len() as u64);
         match state {
@@ -115,6 +122,47 @@ fn hides_damage(bytes: &[u8]) -> bool {
         }
     }
     false
+}
+
+/// Reads the package, and meanwhile looks for damage the reader doesn't tell of: on a thread of
+/// its own, so that a good file opens as fast as before.
+fn read_and_look(bytes: &[u8], opts: ReadOptions<'_>) -> (Result<(Workbook, ReadReport), IoError>, bool) {
+    let stop = AtomicBool::new(false);
+    let read = || {
+        let first = read::read_xlsx(bytes, opts);
+        // What the reader says itself needs no search; nor does a limit.
+        let settled = match &first {
+            Ok((_, report)) => report.warnings.iter().any(|w| speaks_of_damage(w)).then_some(true),
+            Err(e) => (!may_be_damage(e)).then_some(false).or_else(|| (!matches!(e, IoError::TooLarge(_))).then_some(true)),
+        };
+        stop.store(settled.is_some(), Ordering::Relaxed);
+        (first, settled)
+    };
+    let look = || hides_damage(bytes, &stop);
+    #[cfg(not(target_arch = "wasm32"))]
+    if bytes.len() >= THREAD_FROM {
+        let both = std::thread::scope(|scope| {
+            let looking = std::thread::Builder::new().name("xlsx-check".into()).spawn_scoped(scope, look).ok()?;
+            let (first, settled) = read();
+            // A search that failed counts as none made: it is made again below.
+            Some((first, settled.or_else(|| looking.join().ok())))
+        });
+        if let Some((first, found)) = both {
+            return (first, found.unwrap_or_else(look));
+        }
+    }
+    let (first, settled) = read();
+    (first, settled.unwrap_or_else(look))
+}
+
+/// Whether an error may come from damage. A limit never does, but for one: a part that can't be
+/// unpacked to its end is charged as the largest there may be, which can use up the package's
+/// allowance. [`hides_damage`] then tells whether the package really is too large.
+fn may_be_damage(e: &IoError) -> bool {
+    match e {
+        IoError::TooLarge(m) => m.contains("package expands to more than"),
+        _ => true,
+    }
 }
 
 fn is_xml(part: &str) -> bool {
@@ -136,13 +184,7 @@ fn speaks_of_damage(warning: &str) -> bool {
 /// like opens as it always did, with the reader's warnings).
 pub fn read_or_repair<'a>(bytes: &[u8], opts: impl Into<ReadOptions<'a>>) -> Result<(Workbook, ReadReport, Option<Repair>), IoError> {
     let opts = opts.into();
-    let first = read::read_xlsx(bytes, opts);
-    let damaged = match &first {
-        Ok((_, report)) => report.warnings.iter().any(|w| speaks_of_damage(w)) || hides_damage(bytes),
-        // A part that can't be unpacked to its end is charged as the largest there may be.
-        Err(IoError::TooLarge(_)) => crate::oversized_part(bytes).is_none() && hides_damage(bytes),
-        Err(_) => true,
-    };
+    let (first, damaged) = read_and_look(bytes, opts);
     let whole = |r: Result<(Workbook, ReadReport), IoError>| r.map(|(wb, report)| (wb, report, None));
     if !damaged {
         return whole(first);
@@ -162,9 +204,11 @@ pub fn read_or_repair<'a>(bytes: &[u8], opts: impl Into<ReadOptions<'a>>) -> Res
     }
     match read::read_xlsx(&package, opts) {
         Ok((wb, mut report)) => {
-            report.warnings.retain(|w| !speaks_of_damage(w));
+            // Said better by the losses.
+            report.warnings.retain(|w| !w.starts_with("missing part ") && w != "no styles part");
             Ok((wb, report, Some(Repair { losses })))
         }
+        Err(limit @ IoError::TooLarge(_)) => Err(limit),
         Err(_) => whole(first),
     }
 }
@@ -238,8 +282,9 @@ impl Parts<'_> {
         let left = MAX_TOTAL.saturating_sub(self.unpacked);
         let (data, state) = entry.unpack(MAX_PART.min(left));
         self.unpacked = self.unpacked.saturating_add(data.len() as u64);
-        if state == State::TooLarge && left < MAX_PART {
-            return Err(IoError::TooLarge("package expands to more than 1 GB".into()));
+        // Over a limit nothing is repaired: the reader's own error stands.
+        if state == State::TooLarge {
+            return Err(IoError::TooLarge(format!("{part} expands to more than the limits allow")));
         }
         Ok(Some((data, state)))
     }
@@ -248,7 +293,7 @@ impl Parts<'_> {
     /// whether it was damaged.
     fn xml(&mut self, part: &str) -> Result<Option<(El, bool)>, IoError> {
         let Some((data, state)) = self.unpack(part)? else { return Ok(None) };
-        let Some(m) = mend(&data, Kind::Other) else { return Ok(None) };
+        let Some(m) = mend(&data, Kind::Other)? else { return Ok(None) };
         Ok(xml::parse(&m.xml).ok().map(|el| (el, m.cut || state != State::Whole)))
     }
 }
@@ -262,7 +307,7 @@ struct SheetEntry {
 /// Puts a damaged package together again: the new package and what is not in it. `None` when no
 /// workbook and no worksheet is left.
 fn repair(bytes: &[u8]) -> Result<Option<Rebuilt>, IoError> {
-    let entries = salvage::entries(bytes);
+    let Some(entries) = salvage::entries(bytes) else { return Err(IoError::TooLarge(format!("more than {MAX_ENTRIES} zip entries"))) };
     let mut index = HashMap::new();
     for (i, e) in entries.iter().enumerate() {
         index.entry(e.name.to_ascii_lowercase()).or_insert(i);
@@ -330,8 +375,9 @@ fn repair(bytes: &[u8]) -> Result<Option<Rebuilt>, IoError> {
     }
     // How many strings are left. They are named by number: past a break the numbers no longer
     // hold, so nothing after it is used.
-    let string_count = match &strings {
-        Some(p) => parts.unpack(p)?.and_then(|(data, _)| mend(&data, Kind::Strings)).map_or(0, |m| mend::strings(&m.xml)),
+    let string_data = strings.as_ref().map(|p| parts.unpack(p)).transpose()?.flatten();
+    let string_count = match string_data {
+        Some((data, _)) => mend(&data, Kind::Strings)?.map_or(0, |m| mend::strings(&m.xml)),
         None => 0,
     };
     let (package, losses) = write_all(parts, &Plan { sheets, styles, strings, string_count, fresh }, losses)?;
@@ -384,7 +430,7 @@ fn write_all(mut parts: Parts<'_>, plan: &Plan, mut losses: Vec<Loss>) -> Result
             None if is(&name, &plan.strings) => Kind::Strings,
             None => Kind::Other,
         };
-        let Some(m) = mend(&data, kind) else {
+        let Some(m) = mend(&data, kind)? else {
             losses.push(match sheet {
                 Some(sheet) => Loss::Sheet { sheet: sheet.into() },
                 None if is(&name, &plan.styles) => Loss::Formats,

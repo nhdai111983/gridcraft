@@ -63,8 +63,9 @@ fn next_record(b: &[u8], mut from: usize, kinds: &[&[u8]]) -> Option<usize> {
 }
 
 /// The files of the package: from its directory, else from the headers in front of each file.
-pub(super) fn entries(bytes: &[u8]) -> Vec<Entry<'_>> {
-    directory(bytes).unwrap_or_else(|| scan(bytes))
+/// `None` when there are more than a package may have.
+pub(super) fn entries(bytes: &[u8]) -> Option<Vec<Entry<'_>>> {
+    directory(bytes).or_else(|| scan(bytes))
 }
 
 /// The files the zip's directory lists; `None` when it is gone or doesn't read to its end.
@@ -106,12 +107,12 @@ fn directory(bytes: &[u8]) -> Option<Vec<Entry<'_>>> {
 }
 
 /// The files found by the header in front of each.
-fn scan(bytes: &[u8]) -> Vec<Entry<'_>> {
+fn scan(bytes: &[u8]) -> Option<Vec<Entry<'_>>> {
     let mut out = Vec::new();
     let mut from = 0;
     while let Some(at) = next_record(bytes, from, &[LOCAL]) {
         if out.len() >= MAX_ENTRIES {
-            break;
+            return None;
         }
         from = at + LOCAL.len();
         let field = |o: usize| u32_at(bytes, at + o);
@@ -137,7 +138,7 @@ fn scan(bytes: &[u8]) -> Vec<Entry<'_>> {
         // this one's rather than give up.
         from = if stop < bytes.len() { stop.max(from) } else { start.max(from) };
     }
-    out
+    Some(out)
 }
 
 /// Where data of unknown length that starts at `start` ends, with the checksum and size after it.
@@ -172,6 +173,9 @@ impl Entry<'_> {
 
     /// Unpacks the entry as far as it goes, `limit` bytes at most.
     pub(super) fn unpack(&self, limit: u64) -> (Vec<u8>, State) {
+        if self.size.is_some_and(|s| s > limit) {
+            return (Vec::new(), State::TooLarge);
+        }
         let Ok(packed) = u32::try_from(self.data.len()) else { return (Vec::new(), State::TooLarge) };
         // The entry alone, behind a header made for what is left of it.
         let mut header = LOCAL.to_vec();

@@ -1,6 +1,7 @@
 //! Making the markup of a damaged part whole: cut back to the last element that is complete, with
 //! what is open closed behind it.
 
+use crate::IoError;
 use crate::xml::{MAX_DEPTH, to_utf8};
 
 /// Most breaks in one sheet after which reading goes on.
@@ -206,6 +207,8 @@ enum End {
     Whole(usize),
     /// It broke; everything up to here is whole, with this many elements open.
     Broken { good: usize, depth: usize },
+    /// Nested deeper than any part may be: a limit, not damage.
+    TooDeep,
 }
 
 /// Reads `data` from `base` on, with `open` the elements open there.
@@ -228,7 +231,7 @@ fn run(data: &[u8], base: usize, kind: Kind, open: &mut Vec<Vec<u8>>, rows: &mut
                 }
                 if tag.form == Form::Start {
                     if open.len() >= MAX_DEPTH {
-                        return End::Broken { good, depth };
+                        return End::TooDeep;
                     }
                     open.push(tag.name.to_vec());
                     // The outer elements are kept open; deeper ones only count once they are whole.
@@ -267,7 +270,7 @@ fn close(out: &mut Vec<u8>, open: &mut Vec<Vec<u8>>, down_to: usize) {
 
 /// Makes the markup in `data` whole. In a sheet's part reading goes on after a break,
 /// with the next row. `None` when there is not even a root element.
-pub(super) fn mend(data: &[u8], kind: Kind) -> Option<Mended> {
+pub(super) fn mend(data: &[u8], kind: Kind) -> Result<Option<Mended>, IoError> {
     let data = to_utf8(data);
     let data = data.as_ref();
     let mut open: Vec<Vec<u8>> = Vec::new();
@@ -276,9 +279,10 @@ pub(super) fn mend(data: &[u8], kind: Kind) -> Option<Mended> {
     let (mut base, mut breaks) = (0, 0);
     loop {
         match run(data, base, kind, &mut open, &mut rows) {
+            End::TooDeep => return Err(IoError::TooLarge(format!("XML nested deeper than {MAX_DEPTH} levels"))),
             End::Whole(end) => {
                 m.xml.extend_from_slice(data.get(base..end).unwrap_or_default());
-                return Some(m);
+                return Ok(Some(m));
             }
             End::Broken { good, depth } => {
                 m.cut = true;
@@ -286,7 +290,8 @@ pub(super) fn mend(data: &[u8], kind: Kind) -> Option<Mended> {
                 open.truncate(depth);
                 if open.is_empty() {
                     // The root's own tag is damaged. A sheet still has its rows.
-                    let at = if kind == Kind::Sheet && base == 0 { find_tag(data, 0, b"", b"sheetData")? } else { return None };
+                    let at = if kind == Kind::Sheet && base == 0 { find_tag(data, 0, b"", b"sheetData") } else { None };
+                    let Some(at) = at else { return Ok(None) };
                     m.xml = SHEET_ROOT.to_vec();
                     m.extras = true;
                     open.push(b"worksheet".to_vec());
@@ -295,18 +300,18 @@ pub(super) fn mend(data: &[u8], kind: Kind) -> Option<Mended> {
                 }
                 if kind != Kind::Sheet {
                     close(&mut m.xml, &mut open, 0);
-                    return Some(m);
+                    return Ok(Some(m));
                 }
                 if open.get(1).is_none_or(|n| local(n) != b"sheetData") {
                     m.extras = true;
                     // Broken in front of the rows: they may still be there.
-                    let start = if rows.begun { None } else { find_tag(data, good, open.first()?, b"sheetData") };
+                    let start = if rows.begun { None } else { find_tag(data, good, open.first().map_or(&b""[..], Vec::as_slice), b"sheetData") };
                     let Some(at) = start else {
                         if !rows.begun {
                             m.gaps.push((1, rows.declared));
                         }
                         close(&mut m.xml, &mut open, 0);
-                        return Some(m);
+                        return Ok(Some(m));
                     };
                     close(&mut m.xml, &mut open, 1);
                     (base, rows.begun) = (at, true);
@@ -314,7 +319,11 @@ pub(super) fn mend(data: &[u8], kind: Kind) -> Option<Mended> {
                 }
                 close(&mut m.xml, &mut open, 2);
                 breaks += 1;
-                let next = if breaks <= MAX_BREAKS { next_row(data, good.max(rows.start + 1), open.get(1)?) } else { None };
+                let next = if breaks <= MAX_BREAKS {
+                    next_row(data, good.max(rows.start + 1), open.get(1).map_or(&b"sheetData"[..], Vec::as_slice))
+                } else {
+                    None
+                };
                 let lost = rows.first_lost();
                 match next {
                     // Between two rows that were both read.
@@ -326,7 +335,7 @@ pub(super) fn mend(data: &[u8], kind: Kind) -> Option<Mended> {
                 let Some((at, row)) = next else {
                     m.extras = true;
                     close(&mut m.xml, &mut open, 0);
-                    return Some(m);
+                    return Ok(Some(m));
                 };
                 base = at;
                 (rows.last, rows.open, rows.start) = (row.map_or(lost, |r| r.saturating_sub(1)), false, at);

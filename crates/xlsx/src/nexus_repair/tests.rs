@@ -5,7 +5,7 @@ use gridcraft_model::{Sheet, Workbook};
 
 use super::{Loss, Repair, read_or_repair};
 use crate::tests::{CT, ROOT_RELS, make_zip};
-use crate::{IoError, ReadOptions, read_xlsx, write_xlsx};
+use crate::{ReadOptions, read_xlsx, write_xlsx};
 
 const MAIN: &str = r#"xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships""#;
 const REL: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
@@ -192,10 +192,6 @@ fn a_wrong_checksum_is_said_even_when_all_can_be_read() {
 fn what_is_no_workbook_keeps_its_error() {
     let none = |b: &[u8]| read_or_repair(b, ReadOptions::default()).is_err();
     assert!(none(b"") && none(b"PK\x03\x04garbage") && none(&make_zip(&[("content.xml", b"<document/>")])));
-    // Too large is a limit, not damage.
-    let huge = format!("<worksheet {MAIN}><sheetData>{}", "<a>".repeat(400));
-    let bytes = with("xl/worksheets/sheet1.xml", |_| Some(huge.clone()));
-    assert!(!matches!(read_or_repair(&bytes, ReadOptions::default()), Err(IoError::Zip(_))));
 }
 
 /// Wherever a file is cut or changed: no panic, and a value is never gone without a word.
@@ -237,4 +233,54 @@ fn no_damage_passes_in_silence() {
             check(&with(part, |d| Some(format!("{}\0\0\0\0{}", &d[..n], &d[(n + 4).min(d.len())..]))), &format!("{part} with zeros at {n}"));
         }
     }
+}
+
+/// `package` with a number of one part's directory entry changed: `field` bytes into the entry.
+fn with_entry(mut package: Vec<u8>, part: &str, field: usize, value: u32) -> Vec<u8> {
+    let dir = find(&package, b"PK\x01\x02");
+    let at = dir + find(&package[dir..], part.as_bytes()) - 46 + field;
+    package[at..at + 4].copy_from_slice(&value.to_le_bytes());
+    package
+}
+
+/// Each limit gives the error (or the warning) it gave before there was a repair, and a file that
+/// is damaged as well is not repaired past a limit.
+#[test]
+fn a_limit_is_never_repaired() {
+    let same = |bytes: &[u8], what: &str| {
+        let plain = read_xlsx(bytes).map(|(_, r)| r.warnings).map_err(|e| e.to_string());
+        let now = read_or_repair(bytes, ReadOptions::default());
+        let repaired = now.as_ref().is_ok_and(|(_, _, r)| r.is_some());
+        assert!(!repaired, "{what}: repaired");
+        assert_eq!(now.map(|(_, r, _)| r.warnings).map_err(|e| e.to_string()), plain, "{what}");
+        plain
+    };
+    let good = package(&parts());
+    let sheet1 = "xl/worksheets/sheet1.xml";
+    // A part's declared size, whatever part it is, and with other damage beside it.
+    for part in [sheet1, "xl/sharedStrings.xml", "xl/workbook.xml", "xl/styles.xml"] {
+        assert!(same(&with_entry(good.clone(), part, 24, 540_278_731), part).is_err(), "{part}");
+    }
+    let damaged = with("xl/worksheets/sheet2.xml", |d| Some(d[..d.len() / 2].to_string()));
+    assert!(same(&with_entry(damaged, sheet1, 24, 540_278_731), "size and damage").is_err());
+    let nameless = with_entry(with_entry(good.clone(), sheet1, 24, 540_278_731), "xl/workbook.xml", 46, u32::from_le_bytes(*b"xx/w"));
+    assert!(same(&nameless, "size and no workbook").is_err());
+    // More entries than a package may have.
+    let empty = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+    let mut z = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    for i in 0..=crate::package::MAX_ENTRIES {
+        z.start_file(format!("{i}"), empty).unwrap();
+    }
+    let crowd = z.finish().unwrap().into_inner();
+    assert!(same(&crowd, "entries").is_err());
+    // The same crowd without its directory has only the headers to be counted by.
+    assert!(same(&crowd[..find(&crowd, b"PK\x01\x02")], "entries, cut").is_err());
+    // More sheets than a workbook may have.
+    let list: String = (1..=5000).map(|i| format!(r#"<sheet name="S{i}" sheetId="{i}" r:id="rId1"/>"#)).collect();
+    let sheets = with("xl/workbook.xml", |_| Some(format!("<workbook {MAIN}><sheets>{list}</sheets></workbook>")));
+    assert!(same(&sheets, "sheets").is_err());
+    // Nested too deep: the sheet is left out with a warning.
+    let deep = format!("<worksheet {MAIN}>{}{}</worksheet>", "<a>".repeat(400), "</a>".repeat(400));
+    let warnings = same(&with(sheet1, |_| Some(deep.clone())), "nesting").unwrap();
+    assert!(!warnings.is_empty());
 }
