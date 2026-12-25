@@ -162,6 +162,8 @@ pub(super) fn context_menu(app: &mut SheetApp, ui: &mut egui::Ui) {
             if let Some(item) = insert_copied {
                 items.insert(6, item);
             }
+            // NexusOffice: the cells as a picture.
+            items.splice(2..2, [("Copy as Picture", "ui.copyPicture"), ("Save as Picture…", "ui.savePicture")]);
             if link.is_some()
                 && let Some(i) = items.iter().position(|(_, id)| *id == "ui:insertLink")
             {

@@ -23,7 +23,7 @@ pub(crate) fn warnings(repair: &Repair) -> Vec<String> {
 }
 
 /// The message box of a repaired workbook, a paragraph for each loss.
-pub(crate) fn message(repair: &Repair) -> String {
+pub fn message(repair: &Repair) -> String {
     let mut all = warnings(repair);
     let more = all.len().saturating_sub(SHOWN + 1);
     if more > 0 {
@@ -33,11 +33,12 @@ pub(crate) fn message(repair: &Repair) -> String {
     all.join("\n\n")
 }
 
-/// `So quy (repaired).xlsx`: a workbook of its own, with no file yet.
-pub(crate) fn title(name: &str, locale: Locale) -> String {
+/// `So quy (repaired).xlsx`: a workbook of its own, with no file yet. `template` is the name in the
+/// interface's language, with `{name}` in it; without one the regional format decides.
+pub(crate) fn title(name: &str, template: Option<&str>, locale: Locale) -> String {
     let stem = std::path::Path::new(name).file_stem().and_then(std::ffi::OsStr::to_str).unwrap_or("Book");
-    let word = if locale == Locale::ViVn { "đã sửa" } else { "repaired" };
-    format!("{stem} ({word}).xlsx")
+    let own = if locale == Locale::ViVn { "{name} (đã sửa)" } else { "{name} (repaired)" };
+    format!("{}.xlsx", template.filter(|t| t.contains("{name}")).unwrap_or(own).replace("{name}", stem))
 }
 
 /// The losses for programs: `kind`, the sheet, the rows or cells, and the sentence.

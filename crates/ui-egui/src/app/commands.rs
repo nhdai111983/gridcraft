@@ -50,6 +50,14 @@ impl SheetApp {
         ) {
             self.commit_text_box_edit()?;
         }
+        // NexusOffice: a damaged workbook is named in the interface's language, whatever the region.
+        let mut params = params;
+        if id == "file.open"
+            && let Some(p) = params.as_object_mut()
+            && !p.is_empty()
+        {
+            p.entry("repairedTitle").or_insert_with(|| self.ui.language.tr("{name} (repaired)").into());
+        }
         // NexusOffice: the host's tabs take new workbooks; this one stays as it is.
         if id == "file.new"
             && let Some(new) = &self.services.new_document
@@ -262,6 +270,8 @@ impl SheetApp {
             }
             "ui.printSettings" => printing::settings(&mut self.printing, p, self.services.printers.as_ref()),
             "ui.printSubmit" => self.submit_print(p.clone()),
+            "ui.copyPicture" => self.copy_picture(p),
+            "ui.savePicture" => self.save_picture(p),
             "ui.ribbonTab" => {
                 self.ui.ribbon_tab = p.get("tab").and_then(Json::as_str).unwrap_or("Home").to_string();
                 Ok(Json::Null)

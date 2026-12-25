@@ -40,6 +40,11 @@ impl SheetApp {
             .fold((0u64, 0u64), |(uid, rev), d| (uid.wrapping_mul(31).wrapping_add(d.uid), rev.wrapping_mul(31).wrapping_add(d.revision)))
     }
 
+    /// The faces a picture of cells is drawn with: this window's, with the workbook's own fonts.
+    pub(crate) fn picture_fonts(&self) -> egui::FontDefinitions {
+        if self.prepared_fonts { theme::pinned_font_definitions() } else { theme::font_definitions_with(self.ui.language, &self.used_fonts()) }
+    }
+
     /// Installs the text-width closure once, on the first frame.
     pub(super) fn ensure_text_width(&mut self, ctx: &egui::Context) {
         if self.session.text_width.is_some() {

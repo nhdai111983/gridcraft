@@ -79,6 +79,10 @@ pub const TEMPLATES: &[&str] = &[
     "The data is too large to import ({max} cells at most).",
     "Links of type \"{scheme}:\" aren't opened. Only http, https and mailto links are allowed.",
     "internal error in `{command}` (the workbook was kept as it was): {detail_text}",
+    // The selection as a picture.
+    "The selection is too large for a picture ({width} × {height} pixels). Select fewer cells.",
+    "The picture couldn't be written: {detail_text}",
+    "not a range: `{text}`",
     // Damaged files.
     "Lost: everything on sheet \"{sheet}\".",
     "Lost: row {from} of sheet \"{sheet}\", or a part of it.",
@@ -609,6 +613,18 @@ mod tests {
             Loss::Formats,
             Loss::Part { part: "xl/drawings/drawing1.xml".into() },
         ];
+        // A new kind of loss has to be added here (and to the list above) before this compiles.
+        for loss in &losses {
+            match loss {
+                Loss::Sheet { .. } | Loss::Rows { .. } | Loss::Texts { .. } | Loss::SheetExtras { .. } | Loss::Unverified { .. } => {}
+                Loss::TextsUnverified | Loss::SheetNames | Loss::Formats | Loss::Part { .. } => {}
+            }
+        }
+        // The message box as a whole, with more losses than it lists.
+        let many = losses.iter().cloned().chain((1..=30).map(|n| Loss::Rows { sheet: sheet(), from: n * 10, to: Some(n * 10 + 5) })).collect();
+        let shown = tr_error(VI, &gridcraft_engine::nexus_repair::message(&gridcraft_engine::nexus_repair::Repair { losses: many }));
+        assert!(!["Lost", "losses", "listed", "sheet"].iter().any(|word| shown.contains(word)), "{shown}");
+        assert!(!shown.contains(VI.tr(UNKNOWN_ERROR)) && shown.contains("chưa liệt kê"), "{shown}");
         let said = losses.iter().map(Loss::sentence).chain([REPAIRED.to_string(), NOTHING_LOST.to_string()]);
         for text in said {
             assert!(translate(VI, &text).is_some(), "no Vietnamese text for {text:?}");

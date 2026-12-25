@@ -36,6 +36,9 @@ pub const OPEN_FILTERS: &[(&str, &[&str])] = &[
 
 /// The formats Save As writes, as (label, extension); the suggested name's own comes first.
 pub fn save_types(name: &str) -> Vec<(&'static str, &'static str)> {
+    if crate::nexus_picture::format_of(name).is_ok() {
+        return vec![("PNG Picture (.png)", "png"), ("JPEG Picture (.jpg)", "jpg")];
+    }
     const TYPES: [(&str, &str); 4] =
         [("Excel Workbook (.xlsx)", "xlsx"), ("CSV UTF-8 (.csv)", "csv"), ("Web Page (.html)", "html"), ("PDF (.pdf)", "pdf")];
     let ext = std::path::Path::new(name).extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase);
@@ -66,6 +69,8 @@ pub(crate) enum AfterPick {
     /// Save a copy there with this command (`file.saveAs`, `file.exportCsv`, `file.exportHtml`,
     /// `file.exportPdf`), in the format `ext` names.
     SaveCopy { command: String, ext: String },
+    /// Save the selected cells there as a picture, a PNG unless the name says JPEG.
+    SavePicture,
 }
 
 /// A dialog the host is showing; the answer arrives on `rx`.
@@ -142,6 +147,10 @@ impl SheetApp {
                     other => *other = json!({"path": path}),
                 }
                 self.run_or_alert("file.exportPdf", params);
+            }
+            AfterPick::SavePicture => {
+                let path = if crate::nexus_picture::format_of(&path).is_ok() { path } else { format!("{path}.png") };
+                self.run_or_alert("ui.savePicture", json!({"path": path}));
             }
             AfterPick::SaveCopy { command, ext } => {
                 // The dialog may keep another type's extension; the copy is written as `ext`.
