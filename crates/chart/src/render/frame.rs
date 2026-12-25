@@ -99,6 +99,40 @@ impl ValAxis<'_> {
     }
 }
 
+/// Draws the labels of a category axis under `plot`, `outer` levels included, placed as
+/// `placement` says (slanted ones have no outer levels). `left` is where the chart's area starts.
+fn category_labels(ctx: &mut Ctx, l: &[String], outer: &[Vec<String>], plot: Bx, left: f32, placement: Placement) {
+    let ls = ctx.size.categories;
+    let lh = ls * 1.4;
+    if let Placement::Slanted { step, depth } = placement {
+        return draw_slanted(ctx, l, ls, plot, left, (step, depth));
+    }
+    let n = l.len().max(1);
+    let cw = plot.w / n as f32;
+    let lw = l.iter().take(2000).map(|t| ctx.tw(t, ls)).fold(0.0f32, f32::max);
+    let k = (((lw + 6.0) / cw.max(1e-3)).ceil() as usize).clamp(1, n);
+    for (j, t) in l.iter().enumerate().step_by(k) {
+        let t = ctx.fit(t, ls, cw * k as f32 - 2.0);
+        ctx.text(plot.x + (j as f32 + 0.5) * cw, plot.bottom() + 3.0, &t, ls, TEXT, (HAlign::Center, VAlign::Top));
+    }
+    // Outer levels, one row each below the labels: a group's name centred under its
+    // categories, and a separator at each group boundary down through the rows.
+    for (i, level) in outer.iter().enumerate() {
+        let top = plot.bottom() + 3.0 + lh * (i as f32 + 1.0);
+        for (first, end) in level_groups(level, n) {
+            let (x0, x1) = (plot.x + first as f32 * cw, plot.x + end as f32 * cw);
+            if let Some(t) = level.get(first).filter(|t| !t.is_empty()) {
+                let t = ctx.fit(t, ls, x1 - x0 - 2.0);
+                ctx.text((x0 + x1) / 2.0, top, &t, ls, TEXT, (HAlign::Center, VAlign::Top));
+            }
+            if first > 0 {
+                ctx.vline(x0, plot.bottom(), top + lh - 2.0, AXIS, 0.75);
+            }
+        }
+        ctx.vline(plot.right(), plot.bottom(), top + lh - 2.0, AXIS, 0.75);
+    }
+}
+
 /// Draws gridlines, axis labels and the category axis line; returns the plot rectangle.
 pub(super) fn frame(ctx: &mut Ctx, area: Bx, cat: CatAxis, y: &ValAxis, y2: Option<&ValAxis>, horizontal: bool, grid: bool) -> Bx {
     // The labels along the bottom are `ls` large, those up the side `side`.
@@ -124,14 +158,9 @@ pub(super) fn frame(ctx: &mut Ctx, area: Bx, cat: CatAxis, y: &ValAxis, y2: Opti
             CatAxis::Numeric(..) | CatAxis::Table(..) => 0.0,
         };
         // NexusOffice: labels that don't fit side by side slant, and take the room that needs.
-        let placement = match &cat {
-            CatAxis::Labels(l, outer) if outer.is_empty() => place(ctx, l, ls, (area.w - left - right) / l.len().max(1) as f32, area.h),
-            _ => Placement::Level { step: 0 },
-        };
-        let (top, below) = match placement {
-            Placement::Slanted { depth, .. } => (side * 0.7, depth),
-            Placement::Level { .. } => (side * 0.7, lh),
-        };
+        let placement = place(ctx, &cat, area.w - left - right, area.h);
+        let top = side * 0.7;
+        let below = placement.depth().unwrap_or(lh);
         let plot = Bx { x: area.x + left, y: area.y + top, w: area.w - left - right, h: area.h - top - below - 4.0 - lh * levels };
         if !plot.ok() {
             return plot;
@@ -154,37 +183,7 @@ pub(super) fn frame(ctx: &mut Ctx, area: Bx, cat: CatAxis, y: &ValAxis, y2: Opti
         ctx.hline(plot.x, plot.right(), y0, AXIS, 0.75);
         match cat {
             CatAxis::Table(..) => {}
-            CatAxis::Labels(l, _) if matches!(placement, Placement::Slanted { .. }) => {
-                if let Placement::Slanted { step, depth } = placement {
-                    draw_slanted(ctx, l, ls, plot, area.x, (step, depth));
-                }
-            }
-            CatAxis::Labels(l, outer) => {
-                let n = l.len().max(1);
-                let cw = plot.w / n as f32;
-                let lw = l.iter().take(2000).map(|t| ctx.tw(t, ls)).fold(0.0f32, f32::max);
-                let k = (((lw + 6.0) / cw.max(1e-3)).ceil() as usize).clamp(1, n);
-                for (j, t) in l.iter().enumerate().step_by(k) {
-                    let t = ctx.fit(t, ls, cw * k as f32 - 2.0);
-                    ctx.text(plot.x + (j as f32 + 0.5) * cw, plot.bottom() + 3.0, &t, ls, TEXT, (HAlign::Center, VAlign::Top));
-                }
-                // Outer levels, one row each below the labels: a group's name centred under its
-                // categories, and a separator at each group boundary down through the rows.
-                for (i, level) in outer.iter().enumerate() {
-                    let top = plot.bottom() + 3.0 + lh * (i as f32 + 1.0);
-                    for (first, end) in level_groups(level, n) {
-                        let (x0, x1) = (plot.x + first as f32 * cw, plot.x + end as f32 * cw);
-                        if let Some(t) = level.get(first).filter(|t| !t.is_empty()) {
-                            let t = ctx.fit(t, ls, x1 - x0 - 2.0);
-                            ctx.text((x0 + x1) / 2.0, top, &t, ls, TEXT, (HAlign::Center, VAlign::Top));
-                        }
-                        if first > 0 {
-                            ctx.vline(x0, plot.bottom(), top + lh - 2.0, AXIS, 0.75);
-                        }
-                    }
-                    ctx.vline(plot.right(), plot.bottom(), top + lh - 2.0, AXIS, 0.75);
-                }
-            }
+            CatAxis::Labels(l, outer) => category_labels(ctx, l, outer, plot, area.x, placement),
             CatAxis::Numeric(s, f) => {
                 let ticks = s.ticks();
                 let labels: Vec<String> = ticks.iter().map(|v| f.format(*v, Some(s.step))).collect();

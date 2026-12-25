@@ -3,7 +3,7 @@
 
 use gridcraft_model::Chart;
 
-use super::frame::Bx;
+use super::frame::{Bx, CatAxis};
 use super::{Ctx, HAlign, PI, Prim, TEXT, VAlign};
 
 /// One point in the chart's units, pixels at 96 dpi.
@@ -45,6 +45,14 @@ impl Sizes {
     }
 }
 
+impl Default for Sizes {
+    /// The sizes of a chart whose file gives none.
+    fn default() -> Sizes {
+        let (title, body) = (TITLE * POINT, BODY * POINT);
+        Sizes { title, axis_title: body, categories: body, values: body, legend: body, labels: body }
+    }
+}
+
 /// How the labels of a category axis that runs across are placed.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) enum Placement {
@@ -54,10 +62,24 @@ pub(super) enum Placement {
     Slanted { step: usize, depth: f32 },
 }
 
-/// Chooses the placement of `labels` in slots `slot` wide: level while each fits its slot; else
-/// whichever of slanting and spacing out shows more of them. `height` is the chart area's.
-pub(super) fn place(ctx: &Ctx, labels: &[String], size: f32, slot: f32, height: f32) -> Placement {
+impl Placement {
+    /// How far slanted labels reach below the axis; `None` for level ones, which take one line.
+    pub(super) fn depth(self) -> Option<f32> {
+        match self {
+            Placement::Slanted { depth, .. } => Some(depth),
+            Placement::Level { .. } => None,
+        }
+    }
+}
+
+/// Chooses the placement of the labels of `axis`, `width` long: level while each fits its slot;
+/// else whichever of slanting and spacing out shows more of them. Labels with outer levels under
+/// them, and those of a data table, stay level. `height` is the chart area's.
+pub(super) fn place(ctx: &Ctx, axis: &CatAxis, width: f32, height: f32) -> Placement {
+    let CatAxis::Labels(labels, []) = axis else { return Placement::Level { step: 1 } };
+    let size = ctx.size.categories;
     let n = labels.len().max(1);
+    let slot = width / n as f32;
     let longest = labels.iter().take(2000).map(|t| ctx.tw(t, size)).fold(0.0f32, f32::max);
     let every = |room: f32| ((room / slot.max(1e-3)).ceil() as usize).clamp(1, n);
     let level = every(longest + 6.0);
