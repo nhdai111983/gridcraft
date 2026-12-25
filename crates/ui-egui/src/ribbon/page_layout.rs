@@ -144,6 +144,8 @@ pub(super) fn page_layout(app: &mut SheetApp, ui: &mut Ui) {
         let screen = app.ui.language.tr("Sheet Options|View");
         let print = app.ui.language.tr("Print");
         stack(ui, |ui| {
+            // NexusOffice: check boxes side by side (the compact strip) stand apart.
+            ui.spacing_mut().item_spacing.x = crate::nexus_wps::CHECKBOX_GAP;
             option_title(ui, app.ui.language.tr("Gridlines"));
             let mut v = sh.0;
             let resp = ui.checkbox(&mut v, screen);
@@ -163,6 +165,8 @@ pub(super) fn page_layout(app: &mut SheetApp, ui: &mut Ui) {
             ui.add_space(12.0);
         }
         stack(ui, |ui| {
+            // NexusOffice: check boxes side by side (the compact strip) stand apart.
+            ui.spacing_mut().item_spacing.x = crate::nexus_wps::CHECKBOX_GAP;
             option_title(ui, app.ui.language.tr("Headings"));
             let mut v = sh.1;
             let resp = ui.checkbox(&mut v, screen);

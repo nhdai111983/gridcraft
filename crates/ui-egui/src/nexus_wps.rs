@@ -38,6 +38,8 @@ const CONTROL_H: f32 = 28.0;
 const OVERFLOW_W: f32 = 30.0;
 /// Width of the » button that holds the tabs the top row has no room for.
 const MORE_TABS_W: f32 = 26.0;
+/// Between check boxes side by side in the strip: one's label must not run into the next box.
+pub(crate) const CHECKBOX_GAP: f32 = 10.0;
 /// Below this window width the top row drops the word "Comments" (the icon stays) and narrows
 /// the search box, so more tabs fit.
 const NARROW_W: f32 = 1200.0;

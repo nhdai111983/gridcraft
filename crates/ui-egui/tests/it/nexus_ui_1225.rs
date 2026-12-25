@@ -173,3 +173,22 @@ fn a_pen_shows_the_colour_of_its_ink() {
         assert!(drawn.contains(&format!("{ink:?}")), "{name} draws in {ink:?}, its picture has:\n{drawn}");
     }
 }
+
+/// Check boxes on one row of the strip keep a gap: the label of one never runs into the next box.
+#[test]
+fn check_boxes_side_by_side_stand_apart() {
+    let mut h = compact(crate::support::blank_session(), (1900.0, 900.0));
+    let mut pairs = 0;
+    for tab in ["Page Layout", "View"] {
+        open_tab(&mut h, tab);
+        let mut boxes: Vec<egui::Rect> = h.query_all_by_role(Role::CheckBox).map(|n| n.rect()).collect();
+        boxes.sort_by(|a, b| a.top().total_cmp(&b.top()).then(a.left().total_cmp(&b.left())));
+        for pair in boxes.windows(2) {
+            if (pair[0].top() - pair[1].top()).abs() < 2.0 {
+                pairs += 1;
+                assert!(pair[1].left() - pair[0].right() >= 8.0, "{tab}: {:.1} between two check boxes", pair[1].left() - pair[0].right());
+            }
+        }
+    }
+    assert!(pairs >= 3, "check boxes side by side were found: {pairs}");
+}
