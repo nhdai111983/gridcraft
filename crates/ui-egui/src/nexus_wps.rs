@@ -429,7 +429,9 @@ fn strip(app: &mut SheetApp, ui: &mut Ui, t: &Tokens) {
             // Salted with the tab: every tab's controls keep their own state (a stack's rows).
             let builder = egui::UiBuilder::new().id_salt(("wps_strip", app.ui.ribbon_tab.as_str())).max_rect(content);
             let mut row = ui.new_child(builder.layout(egui::Layout::left_to_right(egui::Align::Min)));
-            row.set_clip_rect(content.intersect(ui.clip_rect()));
+            // The strip's outline takes a point of its height above and below, so the row is a little
+            // taller than what is left: clip it at the strip's edge, not at its margin.
+            row.set_clip_rect(content.expand2(vec2(0.0, 3.0)).intersect(ui.clip_rect()));
             row.spacing_mut().item_spacing = vec2(2.0, 2.0);
             let gate = with_gate(ui.ctx(), Mode::Strip { folds: folds.clone() }, || crate::ribbon::tab_groups(app, &mut row));
             let mut now = known.clone();
