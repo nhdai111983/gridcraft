@@ -75,8 +75,12 @@ fn find_and_replace_has_one_column_of_fields() {
         let y = capitals_centre(&h, label, w);
         assert!((y - field.center().y).abs() <= 1.0, "{label} is painted at {y}, its field at {}", field.center().y);
     }
-    let (next, last) = (h.get_by_label("Tìm tiếp").rect(), h.get_by_label("Thay tất cả").rect());
-    assert!(next.right() < last.left() && off_middle(w, next.union(last)) <= 1.5, "the buttons, the main one first: {next:?} {last:?} in {w:?}");
+    // The row ends with Close, so the row as a whole stands in the middle.
+    let (next, last, close) = (h.get_by_label("Tìm tiếp").rect(), h.get_by_label("Thay tất cả").rect(), h.get_by_label("Đóng").rect());
+    assert!(
+        next.right() < last.left() && last.right() < close.left() && off_middle(w, next.union(close)) <= 1.5,
+        "the buttons, the main one first and Close last: {next:?} {last:?} {close:?} in {w:?}"
+    );
 }
 
 #[test]

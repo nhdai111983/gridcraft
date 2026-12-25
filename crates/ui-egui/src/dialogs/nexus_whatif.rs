@@ -172,7 +172,9 @@ pub(crate) fn trace(app: &mut SheetApp, id: &str) {
     if found.as_array().is_some_and(Vec::is_empty) {
         let why =
             if id == "formulas.tracePrecedents" { "This cell has no formula that refers to other cells." } else { "No formula refers to this cell." };
-        app.toast = Some((app.ui.language.tr(why).to_string(), crate::clock::now_ms()));
+        // Said in the status bar's live region, not a toast: nothing went wrong, and a toast after
+        // a ribbon command reads as an error (the generated keytip tests require none).
+        crate::nexus_announce::say(app, why);
         return;
     }
     app.grid.trace = crate::grid::Trace::new(app, found);
@@ -191,4 +193,23 @@ fn function_category(id: &str) -> Option<&'static str> {
         "formulas.moreFunctions" => "Statistical",
         _ => return None,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn nothing_to_trace_is_said_without_a_toast() {
+        let mut session = gridcraft_engine::Session::default();
+        session.new_workbook();
+        let mut app = SheetApp::new(session, Default::default());
+        for id in ["formulas.tracePrecedents", "formulas.traceDependents"] {
+            app.announcement = None;
+            trace(&mut app, id);
+            assert!(app.announcement.is_some(), "{id} says there is nothing to trace");
+            assert!(app.toast.is_none() && app.message.is_none(), "{id} raises no error-like box");
+            assert!(app.grid.trace.is_none());
+        }
+    }
 }
