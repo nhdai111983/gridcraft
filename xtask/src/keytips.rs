@@ -315,6 +315,11 @@ fn render_tests(entries: &[Entry], probe: &Probe) -> String {
                     seq = e.seq,
                     id = e.target,
                 ),
+                1 if e.target.starts_with("formulas.trace") => format!(
+                    "sequence(&mut h, {seq:?}, false);\n    // NexusOffice: an empty cell has nothing to trace, and that is said, in passing.\n    assert!(h.state().message.is_none() && h.state().toast.is_some(), \"{seq} must run {id} and say it found nothing\");",
+                    seq = e.seq,
+                    id = e.target,
+                ),
                 1 => format!(
                     "sequence(&mut h, {seq:?}, false);\n    assert!(h.state().message.is_none() && h.state().toast.is_none(), \"{seq} must run {id} cleanly\");",
                     seq = e.seq,

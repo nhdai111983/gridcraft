@@ -8,11 +8,12 @@ use super::find::{find, go_to};
 use super::format_cells::format_cells;
 use super::insert_function::insert_function;
 use super::names::{name_manager, paste_name};
+use super::nexus_cf;
 use super::paste::{paste_special, paste_special_shortcuts};
 use super::ref_edit::{RefLabel, SHEET_DELETED, end_pick, home_sheet_deleted, place_window, ref_edit, window_shown};
 use super::spelling::spelling;
 use super::zoom::zoom;
-use super::{Dialog, Field, Json, Key, Map, RefPick, SheetApp, json, vec2};
+use super::{Dialog, Field, Json, Key, RefPick, SheetApp, json, vec2};
 use crate::nexus_form as form;
 use crate::nexus_i18n::{t, tf};
 use gridcraft_engine::model::PageOrder;
@@ -108,17 +109,7 @@ pub(crate) fn build_params(d: &Dialog) -> Json {
                 }
             }
         }
-        "cfQuick" => {
-            let mut rule = Map::new();
-            for (k, val) in &d.values {
-                rule.insert(k.clone(), val.clone());
-            }
-            v = json!({"rule": Json::Object(rule)});
-            if let Some(pick) = d.pick.as_ref().filter(|pick| !pick.applies_to.is_empty() && !pick.sheet.is_empty()) {
-                v["sheet"] = json!(pick.sheet.as_str());
-                v["range"] = json!(pick.applies_to);
-            }
-        }
+        "cfQuick" => v = nexus_cf::params(d),
         "series" => {
             if let Some(s) = d.values.get("stop").and_then(Json::as_str).and_then(|s| s.parse::<f64>().ok()) {
                 v["stop"] = json!(s);
@@ -236,7 +227,7 @@ pub fn show(app: &mut SheetApp, ctx: &egui::Context) {
                 "dataValidation" => data_validation_form(app, ui, &mut d, &mut confirm, &mut open),
                 "advancedFilter" => advanced_filter_form(app, ui, &mut d, &mut confirm, &mut open),
                 "insertFunction" => insert_function(app, ui, &mut d, &mut confirm),
-                "find" => find(app, ui, &mut d),
+                "find" => find(app, ui, &mut d, &mut open),
                 "goTo" => go_to(app, ui, &mut d, &mut confirm),
                 super::nexus_merge::NAME => super::nexus_merge::show(app, ui, &mut d, &mut open),
                 "zoom" => zoom(ui, &mut d, &mut confirm, &mut open),
@@ -658,7 +649,7 @@ pub(super) fn form_fields(app: &SheetApp, ui: &mut egui::Ui, d: &mut Dialog) {
                             .map(|v| v.as_str().map(str::to_string).unwrap_or_else(|| if v.is_null() { String::new() } else { v.to_string() }))
                             .unwrap_or_default();
                         // A link's display text is one line, like its address under it.
-                        let multiline = key == "text" && d.name != "insertLink";
+                        let multiline = key == "text" && !matches!(d.name.as_str(), "insertLink" | "cfQuick");
                         let r = if multiline {
                             ui.add(egui::TextEdit::multiline(&mut s).desired_rows(4).desired_width(f32::INFINITY).margin(vec2(8.0, 4.0)))
                                 .labelled_by(label.id)
@@ -699,7 +690,12 @@ pub(super) fn form_fields(app: &SheetApp, ui: &mut egui::Ui, d: &mut Dialog) {
                         let mut n = d.values.get(key).and_then(Json::as_f64).unwrap_or(0.0);
                         // Typed values count straight away: otherwise Enter or OK in the same frame
                         // confirms the old value, because a number field only commits when it loses focus.
-                        let r = ui.add(egui::DragValue::new(&mut n).speed(0.5).update_while_editing(true)).labelled_by(label.id);
+                        // NexusOffice: two decimals and the region's decimal mark ("1,78", not "1.778").
+                        let field = super::nexus_number::localized(
+                            egui::DragValue::new(&mut n).speed(0.5).update_while_editing(true),
+                            app.ui.regional_format(),
+                        );
+                        let r = ui.add(field).labelled_by(label.id);
                         take_first_focus(d, &r);
                         if r.changed() {
                             d.values.insert(key.into(), json!(n));

@@ -478,8 +478,10 @@ fn paint_cell(q: &QuadrantPaint<'_>, painted: &(CellRef, Rect, Look, Option<CfLo
     };
     let mut galley = layout(first_line.clone());
     let mut w = galley.size().x;
-    // Numbers and dates never overflow: they show #### when too narrow.
-    let hashed = !shrunk && (numeric || matches!(v, Value::Number(_))) && w > avail_w - 2.0 * pad && st.align.h != HAlign::Fill;
+    // Numbers and dates never overflow: they show #### when too narrow. NexusOffice: a number may
+    // use the padding at its far side; a column of the default width holds eight digits, as in
+    // Excel (15000000 showed as ####).
+    let hashed = !shrunk && (numeric || matches!(v, Value::Number(_))) && w > avail_w - pad - z && st.align.h != HAlign::Fill;
     if hashed {
         // Measured on `#` itself: it is wider than `0` in some fonts, and #### must fit its cell.
         let hash_w = p.layout_no_wrap("#".to_string(), font.clone(), color).size().x.max(1.0);

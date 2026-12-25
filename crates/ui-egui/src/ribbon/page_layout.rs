@@ -97,7 +97,7 @@ pub(super) fn page_layout(app: &mut SheetApp, ui: &mut Ui) {
                 sizes.splice(0..0, ["A4", "A5", "A3"]);
             }
             for p in sizes {
-                if ui.button(p).clicked() {
+                if ui.button(app.ui.language.tr(p)).clicked() {
                     act(app, "pageLayout.size", json!({"paper": p}));
                 }
             }

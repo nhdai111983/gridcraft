@@ -375,7 +375,15 @@ fn new_tiles(app: &mut SheetApp, ui: &mut Ui, out: &mut Outcome) {
             app.run_or_alert("file.new", json!({}));
             out.close = true;
         }
-        for (i, (name, title)) in gridcraft_engine::sample::SAMPLES.iter().enumerate() {
+        // NexusOffice: a Vietnamese interface offers the Vietnamese workbooks (payroll, quotation,
+        // receivables…); upstream's samples are in English, in dollars.
+        let vietnamese = lang.code() == "vi";
+        let samples: Vec<(&str, &str)> = if vietnamese {
+            gridcraft_engine::nexus_templates_vi::CATALOG.iter().map(|t| (t.id, t.name)).collect()
+        } else {
+            gridcraft_engine::sample::SAMPLES.to_vec()
+        };
+        for (i, (name, title)) in samples.iter().enumerate() {
             if tile(ui, lang.tr(title), Some(i)).clicked() {
                 app.run_or_alert("file.new", json!({"sample": name}));
                 out.close = true;

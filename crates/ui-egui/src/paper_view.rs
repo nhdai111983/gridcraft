@@ -941,6 +941,8 @@ pub fn ribbon_tab(app: &mut SheetApp, ui: &mut egui::Ui) {
             set_option(app, "differentOddEven", o);
         }
     });
+    // NexusOffice: check boxes side by side stand apart.
+    ui.add_space(crate::nexus_wps::CHECKBOX_GAP);
     ui.vertical(|ui| {
         let (mut sd, mut am) = (scale_doc, align);
         if ui.checkbox(&mut sd, tr(app, "Scale with Document")).changed() {

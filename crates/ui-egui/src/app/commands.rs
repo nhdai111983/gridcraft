@@ -121,6 +121,12 @@ impl SheetApp {
         {
             self.deliver_pdf(r);
         }
+        // NexusOffice: a command that found nothing to act on says so.
+        if let Ok(r) = &r
+            && let Some(why) = crate::dialogs::nothing_to_act_on(self, id, r)
+        {
+            self.toast = Some((self.ui.language.tr(why).to_string(), crate::clock::now_ms()));
+        }
         // The scan stopped at its cell allowance: say that some cells were not checked.
         if id == "data.circleInvalid"
             && let Ok(r) = &r
