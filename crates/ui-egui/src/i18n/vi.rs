@@ -1294,6 +1294,20 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Comments pane" => "Ngăn nhận xét",
         "Convert the last ink stroke to a shape" => "Chuyển nét mực cuối thành hình",
         "Convert to Range" => "Chuyển thành vùng",
+        // NexusOffice: the selection as a picture.
+        "Copy as Picture" => "Sao chép dưới dạng ảnh",
+        "Copied as a picture ({width} × {height} pixels)." => "Đã sao chép thành ảnh ({width} × {height} điểm ảnh).",
+        "Save as Picture…" => "Lưu thành ảnh…",
+        "PNG Picture (.png)" => "Ảnh PNG (.png)",
+        "JPEG Picture (.jpg)" => "Ảnh JPEG (.jpg)",
+        "The selection is too large for a picture ({width} × {height} pixels). Select fewer cells." => {
+            "Vùng chọn quá lớn để tạo ảnh ({width} × {height} điểm ảnh). Hãy chọn ít ô hơn."
+        }
+        "The picture couldn't be written: {detail_text}" => "Không ghi được ảnh: {detail_text}",
+        "The selected rows or columns are empty." => "Các hàng hoặc cột đang chọn chưa có dữ liệu.",
+        "The selected cells are all hidden." => "Các ô đang chọn đều bị ẩn.",
+        "The picture's scale must be between 0.5 and 4." => "Tỉ lệ ảnh phải từ 0,5 đến 4.",
+        "Save the picture as .png or .jpg." => "Hãy lưu ảnh dưới dạng .png hoặc .jpg.",
         "Copy" => "Sao chép",
         "Custom Sort" => "Sắp xếp tùy chỉnh",
         "Cut" => "Cắt",

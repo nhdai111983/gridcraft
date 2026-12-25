@@ -3,6 +3,7 @@
 //! ```text
 //! gridcraft-cli info <file> [--json]
 //! gridcraft-cli convert <in> <out> [--sheet NAME]
+//! gridcraft-cli picture <in> <out> [--range A1:D20] [--sheet NAME] [--scale 1|2]
 //! gridcraft-cli eval <formula> [--in FILE] [--sheet S] [--cell A1] [--json]
 //! gridcraft-cli cat <file> [--range A1:D20] [--sheet S] [--formulas] [--csv]
 //! gridcraft-cli check <file-or-dir>... [--json] [--tolerance 1e-9] [--max-report N]
@@ -31,6 +32,8 @@ macro_rules! outln {
 }
 
 mod check;
+#[path = "nexus_picture.rs"]
+mod picture;
 mod sandbox_check;
 
 use gridcraft_engine::Session;
@@ -39,6 +42,8 @@ use serde_json::{Value, json};
 const USAGE: &str = "usage:
   nexus-sheet-cli info <file> [--json]                      sheets, used ranges, tables, charts, names
   nexus-sheet-cli convert <in> <out> [--sheet NAME]         xlsx/csv/tsv/json/html/pdf by extension
+  nexus-sheet-cli picture <in> <out> [--range A1:D20] [--sheet NAME] [--scale 1|2]
+                        the cells as a .png or .jpg picture (default: the sheet's used cells, scale 2)
   nexus-sheet-cli eval <formula> [--in FILE] [--sheet S] [--cell A1] [--json]
   nexus-sheet-cli cat <file> [--range A1:D20] [--sheet S] [--formulas] [--csv]
   nexus-sheet-cli check <file-or-dir>... [--json] [--tolerance 1e-9] [--max-report N]
@@ -107,6 +112,7 @@ fn main() -> ExitCode {
         }
         Some("info") => info(rest),
         Some("convert") => convert(rest),
+        Some("picture") => picture::run(rest),
         Some("eval") => eval(rest),
         Some("cat") => cat(rest),
         Some("run") => run(rest),

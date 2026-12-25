@@ -222,6 +222,10 @@ fn services() -> Services {
         })),
         pick_save: Some(Box::new(|suggested: &str| {
             let path = std::path::Path::new(suggested);
+            if gridcraft_ui_egui::nexus_picture::format_of(suggested).is_ok() {
+                let dialog = rfd::FileDialog::new().set_file_name(suggested).add_filter("PNG Picture (.png)", &["png"]);
+                return dialog.add_filter("JPEG Picture (.jpg)", &["jpg", "jpeg"]).save_file().and_then(|p| p.to_str().map(str::to_string));
+            }
             let stem = path.file_stem().and_then(std::ffi::OsStr::to_str).unwrap_or("Book1").to_string();
             // The suggested name's type (an export asks for .pdf, .csv or .html) comes first.
             const TYPES: [(&str, &str); 4] =

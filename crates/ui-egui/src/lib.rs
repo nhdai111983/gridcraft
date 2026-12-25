@@ -54,6 +54,7 @@ mod nexus_form;
 pub mod nexus_function_help;
 pub mod nexus_i18n;
 pub mod nexus_object_menu;
+pub mod nexus_picture;
 pub mod nexus_region;
 pub mod nexus_reports;
 pub mod nexus_save_prompt;
@@ -362,6 +363,8 @@ pub struct SheetApp {
     pub(crate) announcement: Option<(&'static str, f64)>,
     /// Insert › Screenshot: a screen clipping being taken (`nexus_screen_clip`).
     pub(crate) screen_clip: Option<nexus_screen_clip::Waiting>,
+    /// NexusOffice: a picture of cells on its way to the system clipboard (`nexus_picture`).
+    pub(crate) picture_to_copy: Option<egui::ColorImage>,
     /// Data › From Web: a page being fetched (`nexus_web_data`).
     pub(crate) web_data: Option<nexus_web_data::Pending>,
     /// Every unsaved workbook has been answered for quitting (or `app.quit` asked): the next

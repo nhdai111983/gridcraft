@@ -79,6 +79,10 @@ pub const TEMPLATES: &[&str] = &[
     "The data is too large to import ({max} cells at most).",
     "Links of type \"{scheme}:\" aren't opened. Only http, https and mailto links are allowed.",
     "internal error in `{command}` (the workbook was kept as it was): {detail_text}",
+    // The selection as a picture.
+    "The selection is too large for a picture ({width} × {height} pixels). Select fewer cells.",
+    "The picture couldn't be written: {detail_text}",
+    "not a range: `{text}`",
     // Import warnings.
     "{count} additional import warnings.",
     "Excel 2010 conditional format extension \"{kind}\" was partly skipped (only its solid fill is kept)",

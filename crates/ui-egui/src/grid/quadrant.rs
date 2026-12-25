@@ -15,7 +15,7 @@ use super::{
 /// and only move so that their box lands mirrored. Floating objects (`objects`: shape index
 /// ranges with their logical rect) move as a whole, so a chart keeps its axes and a picture
 /// isn't flipped.
-pub(super) fn mirror_painted(
+pub(crate) fn mirror_painted(
     ctx: &egui::Context,
     layer: egui::LayerId,
     range: std::ops::Range<usize>,

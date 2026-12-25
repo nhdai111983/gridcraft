@@ -81,6 +81,7 @@ impl SheetApp {
             started: now_ms(),
             announcement: None,
             screen_clip: None,
+            picture_to_copy: None,
             web_data: None,
             allow_close: false,
             window_controls: false,
@@ -120,6 +121,7 @@ impl SheetApp {
     pub fn logic(&mut self, ctx: &egui::Context) {
         self.ensure_text_width(ctx);
         crate::nexus_screen_clip::poll(self, ctx);
+        self.publish_picture(ctx);
         crate::nexus_web_data::poll(self, ctx);
         // A keytip control request lives one frame: the ribbon consumes it during `ui`, and
         // anything that never reached a control (collapsed ribbon, tab switch) is dropped. One

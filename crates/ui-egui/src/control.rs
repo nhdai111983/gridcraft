@@ -313,6 +313,16 @@ pub fn handle(app: &mut SheetApp, ctx: &egui::Context, method: &str, p: &Json) -
                     "Submit Print Job",
                     "existing file.print sheet/pagination params → {printing,bytes,pending}; submits without opening a dialog",
                 ),
+                (
+                    "ui.copyPicture",
+                    "Copy as Picture",
+                    "{range?: A1:D20 (default: the selection), scale?: 0.5..4 (default 2)} → {width, height}: the cells as drawn, on the system clipboard",
+                ),
+                (
+                    "ui.savePicture",
+                    "Save as Picture",
+                    "{path?: .png or .jpg (without it, a dialog asks), range?, scale?} → {path, width, height, bytes}",
+                ),
                 ("app.language.set", "Interface Language", language_params.as_str()),
                 ("app.language.english", "Interface Language: English", ""),
                 ("app.language.japanese", "Interface Language: Japanese", ""),
