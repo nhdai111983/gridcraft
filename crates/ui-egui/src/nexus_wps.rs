@@ -10,11 +10,15 @@
 //!   aligned (» for the ones that don't fit); on the right the save state (with AutoSave in its
 //!   menu), Search, Comments, Share and a "⋯" menu (theme, Options, About).
 //! - [`strip`] (56 pt): the current tab's groups as one flat row with no group titles, two rows of
-//!   small buttons high (a large button is a small icon over one label line). The groups the
-//!   window has no room for fold into a "…" panel at the end of the row instead of being cut off.
+//!   small buttons high (a large button is a small icon over one label line). A group the window
+//!   has no room for folds into one large button with its name, which opens its commands under it
+//!   ([`plan_groups`]); only when the folded buttons don't fit either do the last ones move into a
+//!   "…" panel at the end of the row.
 //!
 //! The groups themselves are upstream's ([`crate::ribbon::tab_groups`]); [`group`], called by the
 //! ribbon's own group helper, decides which of them each pass draws.
+
+use std::sync::Arc;
 
 use egui::{Align2, Color32, Id, Rect, Response, Sense, Stroke, Ui, pos2, vec2};
 use serde_json::json;
@@ -412,95 +416,290 @@ fn strip(app: &mut SheetApp, ui: &mut Ui, t: &Tokens) {
                 .stroke(Stroke::new(1.0, t.ribbon_border)),
         )
         .show(ui, |ui| {
-            let key = Id::unique("nexus_wps_group_widths").with(app.ui.ribbon_tab.as_str());
-            let known: Vec<f32> = ui.data(|d| d.get_temp(key)).unwrap_or_default();
+            let lang = crate::i18n::current(ui.ctx()).code();
+            let key = Id::unique("nexus_wps_group_widths").with((app.ui.ribbon_tab.as_str(), lang));
+            let known: Known = ui.data(|d| d.get_temp(key)).unwrap_or_default();
             let full = ui.available_rect_before_wrap();
-            let room = (full.width() - OVERFLOW_W).max(0.0);
-            let shown = fit_groups(&known, room);
+            let folds: Arc<[Fold]> = plan_groups(&known.full, &known.button, full.width(), known.keep).into();
+            let more = folds.contains(&Fold::Hidden);
+            let room = if more { (full.width() - OVERFLOW_W).max(0.0) } else { full.width() };
             let content = Rect::from_min_size(full.min, vec2(room, full.height()));
             // Salted with the tab: every tab's controls keep their own state (a stack's rows).
             let builder = egui::UiBuilder::new().id_salt(("wps_strip", app.ui.ribbon_tab.as_str())).max_rect(content);
             let mut row = ui.new_child(builder.layout(egui::Layout::left_to_right(egui::Align::Min)));
             row.set_clip_rect(content.intersect(ui.clip_rect()));
             row.spacing_mut().item_spacing = vec2(2.0, 2.0);
-            let gate = with_gate(ui.ctx(), Mode::Strip { shown }, || crate::ribbon::tab_groups(app, &mut row));
-            let mut widths = known;
-            widths.resize(gate.next, 0.0);
-            for (w, m) in widths.iter_mut().zip(&gate.widths) {
+            let gate = with_gate(ui.ctx(), Mode::Strip { folds: folds.clone() }, || crate::ribbon::tab_groups(app, &mut row));
+            let mut now = known.clone();
+            now.full.resize(gate.next, 0.0);
+            for (w, m) in now.full.iter_mut().zip(&gate.widths) {
                 if let Some(m) = m {
                     *w = *m;
                 }
             }
-            if ui.data(|d| d.get_temp::<Vec<f32>>(key)).as_ref() != Some(&widths) {
-                ui.data_mut(|d| d.insert_temp(key, widths));
+            now.button = gate.button_widths.clone();
+            now.keep = gate.keep;
+            if now != known {
+                ui.data_mut(|d| d.insert_temp(key, now));
                 ui.ctx().request_repaint();
             }
-            if shown >= gate.next {
-                return;
+            let mut openers: Vec<(Panel, Response)> = gate.buttons.into_iter().map(|(n, r)| (Panel::Group(n), r)).collect();
+            if more {
+                let r = Rect::from_min_size(pos2(full.max.x - OVERFLOW_W + 4.0, full.min.y), vec2(OVERFLOW_W - 4.0, widgets::COMPACT_H));
+                let resp = ui.interact(r, overflow_button_id(), Sense::click());
+                if resp.hovered() || resp.has_focus() {
+                    ui.painter().rect_filled(r, 6.0, t.hover);
+                }
+                icons::paint(ui.painter(), Rect::from_center_size(r.center(), vec2(20.0, 20.0)), Icon::More, t.text_dim);
+                let tip = app.ui.language.tr("More commands");
+                resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tip));
+                openers.push((Panel::More, resp.on_hover_text(tip)));
             }
-            let r = Rect::from_min_size(pos2(full.max.x - OVERFLOW_W + 4.0, full.min.y), vec2(OVERFLOW_W - 4.0, widgets::COMPACT_H));
-            let resp = ui.interact(r, overflow_button_id(), Sense::click());
-            if resp.hovered() {
-                ui.painter().rect_filled(r, 6.0, t.hover);
-            }
-            icons::paint(ui.painter(), Rect::from_center_size(r.center(), vec2(20.0, 20.0)), Icon::More, t.text_dim);
-            let tip = app.ui.language.tr("More commands");
-            resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tip));
-            let resp = resp.on_hover_text(tip);
-            overflow_panel(app, ui, &resp, shown);
+            folded_panel(app, ui, &openers, &folds);
         });
 }
 
-/// Where the "…" panel was drawn last frame, while it is open: (its tab, its rect).
-fn overflow_open_id() -> Id {
+/// What is known about a tab's groups from the frame before: the width of each drawn in full and
+/// as a button (0 = not known yet), and the group to keep open longer ([`KEEP_OPEN`]).
+#[derive(Clone, Debug, Default, PartialEq)]
+struct Known {
+    full: Vec<f32>,
+    button: Vec<f32>,
+    keep: Option<usize>,
+}
+
+/// How the strip shows a group.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Fold {
+    /// With its controls.
+    Open,
+    /// As one button with its name, which opens the controls.
+    Button,
+    /// In the "…" panel.
+    Hidden,
+}
+
+/// The group that folds later than its place says: Home's Editing group, the last one, holds
+/// commands used more often than those of the groups before it.
+const KEEP_OPEN: &str = "Editing";
+/// The first groups of a tab that stay open longer than [`KEEP_OPEN`].
+const FIRST_GROUPS: usize = 3;
+
+/// Decides how each group of a tab is shown in a strip `width` points wide, given the widths of
+/// the groups in full and as buttons (0 or junk: not measured yet, taken as no width, so the group
+/// is drawn and measured). Groups fold from the last to the first, `keep` after the others but
+/// the first [`FIRST_GROUPS`]; room left over opens again what fits. When even the buttons don't
+/// fit, the last ones go to the "…" panel, whose button takes [`OVERFLOW_W`]. The order of the
+/// groups never changes.
+pub fn plan_groups(full: &[f32], button: &[f32], width: f32, keep: Option<usize>) -> Vec<Fold> {
+    let sane = |w: f32| if w.is_finite() { w.max(0.0) } else { 0.0 };
+    let open: Vec<f32> = full.iter().map(|w| sane(*w)).collect();
+    // A group no wider than its button gains nothing from folding.
+    let folded: Vec<f32> = open
+        .iter()
+        .enumerate()
+        .map(|(i, w)| match button.get(i).map(|b| sane(*b)) {
+            Some(b) if b > 0.0 => b.min(*w),
+            _ => *w,
+        })
+        .collect();
+    let gain = |i: usize| open.get(i).zip(folded.get(i)).map_or(0.0, |(o, f)| o - f);
+    let mut order: Vec<usize> = (0..open.len()).rev().filter(|i| Some(*i) != keep).collect();
+    if let Some(k) = keep.filter(|k| *k < open.len()) {
+        let at = order.iter().position(|i| *i < FIRST_GROUPS).unwrap_or(order.len());
+        order.insert(at, k);
+    }
+    let fits = |total: f32| total <= width + 0.5;
+    let mut folds = vec![Fold::Open; open.len()];
+    let mut total: f32 = open.iter().sum();
+    for &i in &order {
+        if fits(total) {
+            break;
+        }
+        if gain(i) > 0.0 {
+            if let Some(f) = folds.get_mut(i) {
+                *f = Fold::Button;
+            }
+            total -= gain(i);
+        }
+    }
+    if fits(total) {
+        for &i in order.iter().rev() {
+            if folds.get(i) == Some(&Fold::Button) && fits(total + gain(i)) {
+                if let Some(f) = folds.get_mut(i) {
+                    *f = Fold::Open;
+                }
+                total += gain(i);
+            }
+        }
+        return folds;
+    }
+    let shown = fit_groups(&folded, (width - OVERFLOW_W).max(0.0));
+    for f in folds.iter_mut().skip(shown) {
+        *f = Fold::Hidden;
+    }
+    folds
+}
+
+/// The picture on a folded group's button: that of its best-known command.
+fn group_icon(title: &str) -> Icon {
+    match title {
+        "Clipboard" => Icon::Paste,
+        "Font" => Icon::FontColor,
+        "Alignment" => Icon::AlignCenter,
+        "Number" => Icon::Percent,
+        "Styles" => Icon::CellStyles,
+        "Cells" => Icon::Insert,
+        "Editing" => Icon::Sum,
+        "Tables" => Icon::PivotTable,
+        "Illustrations" => Icon::Picture,
+        "Charts" => Icon::Chart,
+        "Filters" | "Slicers" => Icon::Filter,
+        "Sparklines" => Icon::Sparkline,
+        "Form Controls" => Icon::Button,
+        "Controls" => Icon::Checkbox,
+        "Links" => Icon::Link,
+        "Text" => Icon::TextBox,
+        "Symbols" => Icon::Symbol,
+        "Pens" => Icon::Pen,
+        "Convert" | "Tools" => Icon::Shapes,
+        "Themes" => Icon::Theme,
+        "Page Setup" => Icon::Margins,
+        "Sheet Options" => Icon::Gridlines,
+        "Function Library" => Icon::Function,
+        "Defined Names" => Icon::Name,
+        "Formula Auditing" => Icon::Trace,
+        "Calculation" | "Forecast" => Icon::Calc,
+        "Get & Transform Data" => Icon::Folder,
+        "Sort & Filter" => Icon::SortFilter,
+        "Data Tools" => Icon::TextColumns,
+        "Outline" => Icon::Group,
+        "Analysis" => Icon::ChartBar,
+        "Solver" => Icon::Function,
+        "Proofing" => Icon::Spell,
+        "Language" => Icon::Find,
+        "Comments" => Icon::Comment,
+        "Changes" => Icon::Clock,
+        "Protect" => Icon::Lock,
+        "Workbook Views" => Icon::Normal,
+        "Show" => Icon::Gridlines,
+        "Zoom" => Icon::Zoom,
+        "Window" => Icon::NewFile,
+        "Interface" => Icon::Appearance,
+        "Macros" => Icon::Macro,
+        "Scripts" => Icon::Script,
+        "Table Style Options" | "Table Styles" => Icon::FormatTable,
+        "Chart Layouts" => Icon::Chart,
+        "Properties" => Icon::Settings,
+        _ => Icon::More,
+    }
+}
+
+/// The key of a folded group's name. "Outline" alone is a border around cells elsewhere.
+fn group_label(title: &str) -> &str {
+    if title == "Outline" { "Data|Outline" } else { title }
+}
+
+/// Which folded commands a panel under the strip shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Panel {
+    /// The groups behind "…".
+    More,
+    /// Group number `n`, from its button.
+    Group(usize),
+}
+
+/// The panel that is open: its tab and what it shows, where it was drawn last frame, and whether
+/// it was opened from the keyboard (the focus moves into it, then back to its button).
+#[derive(Clone, Debug)]
+struct OpenPanel {
+    tab: String,
+    panel: Panel,
+    rect: Rect,
+    keyboard: bool,
+    focused: bool,
+}
+
+/// Where the open panel is kept.
+fn panel_id() -> Id {
     Id::unique("nexus_wps_overflow_open")
 }
 
-/// The "…" panel: the groups from `from` on, under the button. Not an egui popup — only one of
-/// those can be open, and the groups' own menus (Borders, Sort & Filter…) are popups that must
-/// open over it. It closes on Escape, on another tab, or on a click outside it (unless that click
-/// was in one of the groups' menus).
-fn overflow_panel(app: &mut SheetApp, ui: &mut Ui, button: &Response, from: usize) {
+/// The panel of folded groups under the button that opened it (one of `openers`). Not an egui
+/// popup — only one of those can be open, and the groups' own menus (Borders, Sort & Filter…) are
+/// popups that must open over it. It closes on its button, on Escape, on another tab, when its
+/// group is shown on the strip again, when a command opens a dialog, or on a click outside it
+/// (unless that click was in one of the groups' menus).
+fn folded_panel(app: &mut SheetApp, ui: &mut Ui, openers: &[(Panel, Response)], folds: &[Fold]) {
     let ctx = ui.ctx().clone();
-    let mut open: Option<(String, Rect)> = ctx.data(|d| d.get_temp(overflow_open_id()));
-    if button.clicked() {
-        open = match open {
-            Some(_) => None,
-            None => Some((app.ui.ribbon_tab.clone(), Rect::NOTHING)),
+    let mut open: Option<OpenPanel> = ctx.data(|d| d.get_temp(panel_id()));
+    if let Some((panel, _)) = openers.iter().find(|(_, r)| r.clicked()) {
+        open = if open.is_some_and(|o| o.panel == *panel) {
+            None
+        } else {
+            let keyboard = !ctx.input(|i| i.pointer.any_click());
+            Some(OpenPanel { tab: app.ui.ribbon_tab.clone(), panel: *panel, rect: Rect::NOTHING, keyboard, focused: false })
         };
-    } else if let Some((tab, rect)) = &open {
-        let outside =
-            ctx.input(|i| i.pointer.primary_pressed() && i.pointer.interact_pos().is_some_and(|p| !rect.contains(p) && !button.rect.contains(p)));
+    } else if let Some(o) = &open {
+        let on_opener = |p: egui::Pos2| openers.iter().any(|(_, r)| r.rect.contains(p));
+        let outside = ctx.input(|i| i.pointer.primary_pressed() && i.pointer.interact_pos().is_some_and(|p| !o.rect.contains(p) && !on_opener(p)));
         let escape = ctx.input(|i| i.key_pressed(egui::Key::Escape));
-        if *tab != app.ui.ribbon_tab || escape || (outside && !egui::Popup::is_any_open(&ctx)) {
+        if escape
+            && o.keyboard
+            && let Some((_, button)) = openers.iter().find(|(p, _)| *p == o.panel)
+        {
+            button.request_focus();
+        }
+        if o.tab != app.ui.ribbon_tab || escape || app.dialog.is_some() || (outside && !egui::Popup::is_any_open(&ctx)) {
             open = None;
         }
     }
-    let Some((tab, _)) = open else {
-        ctx.data_mut(|d| d.remove::<(String, Rect)>(overflow_open_id()));
+    let opener = open.as_ref().and_then(|o| openers.iter().find(|(p, _)| *p == o.panel));
+    let (Some(mut open), Some((_, button))) = (open, opener) else {
+        ctx.data_mut(|d| d.remove::<OpenPanel>(panel_id()));
         return;
     };
-    let area = egui::Area::new(overflow_open_id().with("area"))
+    let shown: Arc<[bool]> = match open.panel {
+        Panel::More => folds.iter().map(|f| *f == Fold::Hidden).collect(),
+        Panel::Group(n) => (0..folds.len()).map(|i| i == n).collect(),
+    };
+    // "…" stands at the right edge, a group's button anywhere: each panel hangs from its side.
+    let (pivot, corner) = match open.panel {
+        Panel::More => (Align2::RIGHT_TOP, button.rect.right_bottom()),
+        Panel::Group(_) => (Align2::LEFT_TOP, button.rect.left_bottom()),
+    };
+    let area = egui::Area::new(panel_id().with(("area", format!("{:?}", open.panel))))
         .order(egui::Order::Foreground)
-        .pivot(Align2::RIGHT_TOP)
-        .fixed_pos(button.rect.right_bottom() + vec2(0.0, 6.0))
+        .pivot(pivot)
+        .fixed_pos(corner + vec2(0.0, 6.0))
         .constrain(true)
         .show(&ctx, |ui| {
             egui::Frame::popup(ui.style()).show(ui, |ui| {
-                let builder = egui::UiBuilder::new().id_salt(("wps_overflow", tab.as_str())).layout(egui::Layout::left_to_right(egui::Align::Min));
+                let builder =
+                    egui::UiBuilder::new().id_salt(("wps_overflow", open.tab.as_str())).layout(egui::Layout::left_to_right(egui::Align::Min));
                 ui.scope_builder(builder, |ui| {
                     ui.spacing_mut().item_spacing = vec2(2.0, 2.0);
-                    with_gate(&ctx, Mode::Menu { from }, || crate::ribbon::tab_groups(app, ui));
+                    with_gate(&ctx, Mode::Menu { shown }, || crate::ribbon::tab_groups(app, ui));
                 });
             });
         });
-    let rect = area.response.rect;
-    ctx.data_mut(|d| d.insert_temp(overflow_open_id(), (tab, rect)));
+    if open.keyboard && !open.focused {
+        // The first control that takes the focus, once the panel has been laid out.
+        let first =
+            ctx.viewport(|v| v.this_pass.widgets.get_layer(area.response.layer_id).find(|w| w.sense.is_focusable() && w.enabled).map(|w| w.id));
+        if let (Some(id), true) = (first, open.rect.is_positive()) {
+            ctx.memory_mut(|m| m.request_focus(id));
+            open.focused = true;
+        }
+        ctx.request_repaint();
+    }
+    open.rect = area.response.rect;
+    ctx.data_mut(|d| d.insert_temp(panel_id(), open));
 }
 
 /// Whether the "…" panel is open.
 pub fn overflow_open(ctx: &egui::Context) -> bool {
-    ctx.data(|d| d.get_temp::<(String, Rect)>(overflow_open_id())).is_some()
+    ctx.data(|d| d.get_temp::<OpenPanel>(panel_id())).is_some_and(|o| o.panel == Panel::More)
 }
 
 /// How many groups, from the first, fit in `room` points given their widths last drawn: all of
@@ -518,24 +717,36 @@ pub fn fit_groups(widths: &[f32], room: f32) -> usize {
 }
 
 /// Which groups a pass over the tab draws.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 enum Mode {
-    /// The strip: the first `shown` groups.
-    Strip { shown: usize },
-    /// The "…" menu: the groups from `from` on.
-    Menu { from: usize },
+    /// The strip: each group as planned (one not planned yet is drawn in full, and measured).
+    Strip { folds: Arc<[Fold]> },
+    /// A panel of folded groups: the ones marked.
+    Menu { shown: Arc<[bool]> },
 }
 
-/// A pass over the tab's groups: the mode, how many groups were met, and the width of each the
-/// strip drew.
+/// A pass over the tab's groups: the mode, how many groups were met, and what the strip drew.
 #[derive(Clone, Debug)]
 struct Gate {
     mode: Mode,
     next: usize,
+    /// The width of each group drawn in full.
     widths: Vec<Option<f32>>,
+    /// The width each group takes as a button.
+    button_widths: Vec<f32>,
+    /// The folded groups' buttons.
+    buttons: Vec<(usize, Response)>,
+    /// The number of the [`KEEP_OPEN`] group.
+    keep: Option<usize>,
     /// A stack in the group being drawn is still finding its layout, so the group's width this
     /// frame isn't its width: it is recorded as unknown (and the group drawn again).
     unsettled: bool,
+}
+
+impl Gate {
+    fn new(mode: Mode) -> Gate {
+        Gate { mode, next: 0, widths: Vec::new(), button_widths: Vec::new(), buttons: Vec::new(), keep: None, unsettled: false }
+    }
 }
 
 fn gate_id() -> Id {
@@ -545,7 +756,7 @@ fn gate_id() -> Id {
 /// Run `draw` with groups gated by `mode`; returns what the pass met.
 fn with_gate(ctx: &egui::Context, mode: Mode, draw: impl FnOnce()) -> Gate {
     ctx.data_mut(|d| {
-        d.insert_temp(gate_id(), Gate { mode, next: 0, widths: Vec::new(), unsettled: false });
+        d.insert_temp(gate_id(), Gate::new(mode.clone()));
         d.insert_temp(compact_id(), true);
     });
     draw();
@@ -555,7 +766,7 @@ fn with_gate(ctx: &egui::Context, mode: Mode, draw: impl FnOnce()) -> Gate {
         d.remove::<Gate>(gate_id());
         gate
     });
-    gate.unwrap_or(Gate { mode, next: 0, widths: Vec::new(), unsettled: false })
+    gate.unwrap_or_else(|| Gate::new(mode))
 }
 
 fn compact_id() -> Id {
@@ -573,13 +784,38 @@ thread_local! {
     pub(crate) static TALL_GROUPS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
-/// A ribbon group in the WPS strip or its "…" panel: drawn when this pass draws it, then a
-/// divider; the strip records its width so the groups that don't fit can fold away.
+/// What follows a group on the strip: a gap, the divider, a gap.
+const DIVIDER_W: f32 = 11.0;
+
+/// A ribbon group in the WPS strip or a panel of folded groups: drawn when this pass draws it, or
+/// as its button, then a divider; the strip records the widths so the groups that don't fit can
+/// fold.
 pub(crate) fn group(ui: &mut Ui, app: &mut SheetApp, title: &str, add: impl FnOnce(&mut Ui, &mut SheetApp)) {
-    let Some(slot) = group_begin(ui) else { return };
+    let Some(slot) = group_begin(ui, title) else { return };
     let t = Tokens::get(ui.ctx());
     let h = widgets::COMPACT_H;
     let start = ui.cursor().min;
+    let divider = |ui: &mut Ui| {
+        ui.add_space(5.0);
+        let x = ui.cursor().min.x;
+        ui.painter().line_segment([pos2(x, start.y + 6.0), pos2(x, start.y + h - 6.0)], Stroke::new(1.0, t.ribbon_border));
+        ui.add_space(DIVIDER_W - 5.0);
+    };
+    if let Slot::Button(n) = slot {
+        let label = group_label(title);
+        let button = widgets::big_button(ui, group_icon(title), label, label, true);
+        if button.has_focus() {
+            ui.painter().rect_stroke(button.rect, 5.0, Stroke::new(1.0, t.accent), egui::StrokeKind::Inside);
+        }
+        divider(ui);
+        ui.ctx().data_mut(|d| {
+            if let Some(mut gate) = d.get_temp::<Gate>(gate_id()) {
+                gate.buttons.push((n, button));
+                d.insert_temp(gate_id(), gate);
+            }
+        });
+        return;
+    }
     let content = ui.allocate_ui_with_layout(vec2(ui.available_width(), h), egui::Layout::left_to_right(egui::Align::Min), |ui| {
         ui.spacing_mut().item_spacing = vec2(2.0, 2.0);
         add(ui, app);
@@ -589,11 +825,8 @@ pub(crate) fn group(ui: &mut Ui, app: &mut SheetApp, title: &str, add: impl FnOn
         TALL_GROUPS.with(|g| g.borrow_mut().push(format!("{title}: {:.1}", content.response.rect.height())));
     }
     #[cfg(not(test))]
-    let _ = (content, title);
-    ui.add_space(5.0);
-    let x = ui.cursor().min.x;
-    ui.painter().line_segment([pos2(x, start.y + 6.0), pos2(x, start.y + h - 6.0)], Stroke::new(1.0, t.ribbon_border));
-    ui.add_space(6.0);
+    let _ = content;
+    divider(ui);
     group_end(ui, slot, ui.cursor().min.x - start.x);
 }
 
@@ -663,25 +896,36 @@ enum StackFit {
 /// Where a group is being drawn.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Slot {
-    /// The WPS strip, as its group number `n`.
+    /// The WPS strip, in full, as its group number `n`.
     Strip(usize),
-    /// The WPS "…" menu, as its group number `n`.
-    Menu(usize),
+    /// The WPS strip, as the button of its group number `n`.
+    Button(usize),
+    /// A panel of folded groups.
+    Menu,
 }
 
-/// Called as a ribbon group starts: where it is drawn, or `None` when this pass leaves it out.
-fn group_begin(ui: &Ui) -> Option<Slot> {
+/// Called as ribbon group `title` starts: where it is drawn, or `None` when this pass leaves it out.
+fn group_begin(ui: &Ui, title: &str) -> Option<Slot> {
+    let button_w = widgets::big_button_width(ui, group_label(title), true) + ui.spacing().item_spacing.x + DIVIDER_W;
     ui.ctx().data_mut(|d| {
         let mut gate = d.get_temp::<Gate>(gate_id())?;
         let n = gate.next;
         gate.next = n.saturating_add(1);
         gate.unsettled = false;
-        d.insert_temp(gate_id(), gate.clone());
-        match gate.mode {
-            Mode::Strip { shown } if n < shown => Some(Slot::Strip(n)),
-            Mode::Menu { from } if n >= from => Some(Slot::Menu(n)),
-            _ => None,
+        gate.button_widths.push(button_w);
+        if title == KEEP_OPEN {
+            gate.keep = Some(n);
         }
+        let slot = match &gate.mode {
+            Mode::Strip { folds } => match folds.get(n) {
+                Some(Fold::Hidden) => None,
+                Some(Fold::Button) => Some(Slot::Button(n)),
+                Some(Fold::Open) | None => Some(Slot::Strip(n)),
+            },
+            Mode::Menu { shown } => shown.get(n).copied().unwrap_or(false).then_some(Slot::Menu),
+        };
+        d.insert_temp(gate_id(), gate);
+        slot
     })
 }
 
@@ -886,7 +1130,8 @@ mod tests {
         }
     }
 
-    /// At 1024 pt Home's last groups fold into "…": its panel shows them and their commands run.
+    /// In a narrow window Home's groups fold into buttons, and the last of those into "…": its
+    /// panel shows them and their commands run.
     #[test]
     fn narrow_windows_fold_groups_into_the_overflow_panel() {
         let fill = |a: &mut SheetApp| {
@@ -898,7 +1143,8 @@ mod tests {
         let wide = harness((1920.0, 900.0), crate::i18n::Language::En, session(None), fill);
         assert!(wide.ctx.read_response(overflow_button_id()).is_none(), "everything fits a wide window");
 
-        let mut h = harness((1024.0, 700.0), crate::i18n::Language::En, session(None), fill);
+        let mut h = harness((420.0, 700.0), crate::i18n::Language::En, session(None), fill);
+        h.run_steps(30);
         assert!(h.query_by_label("Sort & Filter").is_none(), "Editing folded away");
         click_id(&mut h, overflow_button_id());
         assert!(overflow_open(&h.ctx));
@@ -910,6 +1156,77 @@ mod tests {
         h.key_press(egui::Key::Escape);
         h.run_steps(4);
         assert!(!overflow_open(&h.ctx), "Escape closes the panel");
+    }
+
+    /// At every width no group disappears: each is open, a button, or behind "…". Groups fold in
+    /// one direction as the window narrows, and what is left before "…" is too little for the
+    /// next button.
+    #[test]
+    fn every_group_is_on_the_strip_or_behind_its_end_at_any_width() {
+        let full = [150.0, 280.0, 300.0, 170.0, 340.0, 170.0, 260.0, 60.0];
+        let button = [70.0, 75.0, 80.0, 60.0, 62.0, 58.0, 85.0, 90.0];
+        for keep in [None, Some(6)] {
+            let mut open_before = 0;
+            for width in 100..2000u16 {
+                let width = f32::from(width);
+                let folds = plan_groups(&full, &button, width, keep);
+                assert_eq!(folds.len(), full.len());
+                let taken: f32 = folds
+                    .iter()
+                    .zip(full.iter().zip(&button))
+                    .map(|(f, (o, b))| match f {
+                        Fold::Open => *o,
+                        Fold::Button => f32::min(*b, *o),
+                        Fold::Hidden => 0.0,
+                    })
+                    .sum();
+                let hidden = folds.iter().position(|f| *f == Fold::Hidden);
+                if let Some(first) = hidden {
+                    assert!(folds[first..].iter().all(|f| *f == Fold::Hidden), "{width}: only the last ones hide: {folds:?}");
+                    let left = width - OVERFLOW_W - taken;
+                    assert!(left < f32::min(button[first], full[first]), "{width}: {left} left before \"…\" is room for the next button");
+                    assert!(folds[..first].iter().enumerate().all(|(i, f)| *f == Fold::Button || full[i] <= button[i]), "{width}: {folds:?}");
+                } else {
+                    assert!(taken <= width + 0.5, "{width}: {folds:?} take {taken}");
+                    for (i, f) in folds.iter().enumerate().filter(|(_, f)| **f == Fold::Button) {
+                        assert!(taken + full[i] - button[i] > width + 0.5, "{width}: group {i} ({f:?}) would fit open");
+                    }
+                }
+                let open = folds.iter().filter(|f| **f == Fold::Open).count();
+                open_before = open_before.max(open);
+            }
+            assert_eq!(open_before, full.len(), "all open in a wide window");
+        }
+        // The kept group outlasts the ones before it, but not the first three.
+        assert_eq!(plan_groups(&[100.0; 5], &[40.0; 5], 330.0, Some(4)), [Fold::Open, Fold::Open, Fold::Button, Fold::Button, Fold::Button]);
+        assert_eq!(plan_groups(&[100.0; 5], &[40.0; 5], 450.0, Some(4)), [Fold::Open, Fold::Open, Fold::Open, Fold::Button, Fold::Open]);
+        assert_eq!(plan_groups(&[], &[], 100.0, None), []);
+        assert_eq!(plan_groups(&[f32::NAN, 0.0], &[50.0], 10.0, Some(9)), [Fold::Open, Fold::Open], "not measured: drawn, then measured");
+    }
+
+    /// The same on the real tabs: the plan the strip drew from adds up to all of the tab's
+    /// groups, and the widths it was made with are the ones drawn.
+    #[test]
+    fn the_strips_groups_are_all_reachable_from_1000_to_1900() {
+        for width in [1000.0, 1100.0, 1250.0, 1400.0, 1600.0, 1750.0, 1900.0] {
+            let mut h = harness((width, 900.0), crate::i18n::Language::Vi, session(Some("sales")), |_| {});
+            for tab in crate::ribbon::shown_tabs(h.state()) {
+                h.state_mut().ui.ribbon_tab = tab.to_string();
+                h.run_steps(30);
+                let key = Id::unique("nexus_wps_group_widths").with((tab, "vi"));
+                let known: Known = h.ctx.data(|d| d.get_temp(key)).expect("the tab was measured");
+                assert!(!known.full.is_empty() && known.full.iter().all(|w| *w > 0.0), "{tab} at {width}: {known:?}");
+                // The strip's own margins.
+                let folds = plan_groups(&known.full, &known.button, width - 20.0, known.keep);
+                for (i, fold) in folds.iter().enumerate() {
+                    if *fold == Fold::Button {
+                        assert!(known.button[i] < known.full[i], "{tab} at {width}: group {i} folds to save room");
+                    }
+                }
+                let more = h.ctx.read_response(overflow_button_id()).is_some();
+                assert_eq!(more, folds.contains(&Fold::Hidden), "{tab} at {width}: {folds:?}");
+            }
+        }
     }
 
     /// Show Formulas draws the formula in a column too narrow for it, not the #### of its result.

@@ -61,3 +61,47 @@ fn a_sheet_at_100_percent_is_drawn_at_its_real_size() {
     let (heading, height) = size_of("B", false).expect("the column's heading is painted");
     assert!(heading <= cell && height <= gridcraft_ui_egui::grid::COL_HEADER_H, "the heading ({heading} px) fits its bar");
 }
+
+/// At 1600 points Home keeps its Editing group on the strip, commands and all.
+#[test]
+fn home_shows_its_editing_commands_at_1600() {
+    let h = compact(crate::support::blank_session(), (1600.0, 900.0));
+    for name in ["Sort & Filter", "Find & Select"] {
+        assert!(has_button(&h, &Language::Vi.tr(name).replace('\n', " ")), "{name} is on the strip");
+    }
+}
+
+/// A group that doesn't fit is one button with its name; the button opens the group's own
+/// commands, from the keyboard too, and Escape closes them and gives the button the focus back.
+#[test]
+fn a_group_that_does_not_fit_opens_from_a_button_with_its_name() {
+    let mut s = crate::support::blank_session();
+    for (cell, value) in [("A1", "cam"), ("A2", "anh"), ("A3", "bưởi")] {
+        s.execute("cell.set", json!({"cell": cell, "input": value})).unwrap();
+    }
+    s.execute("selection.set", json!({"range": "A1:A3"})).unwrap();
+    let mut h = compact(s, (1100.0, 800.0));
+    let (cells, insert) = (Language::Vi.tr("Cells"), Language::Vi.tr("Format"));
+    assert!(has_button(&h, cells), "the Cells group is a button of its own");
+    assert!(!has_button(&h, insert), "its commands are folded away");
+    // With the mouse.
+    h.get_by_role_and_label(Role::Button, cells).click();
+    h.run_steps(8);
+    assert!(has_button(&h, insert), "the button opens the group's commands");
+    h.get_by_role_and_label(Role::Button, cells).click();
+    h.run_steps(8);
+    assert!(!has_button(&h, insert), "and closes them");
+    // From the keyboard.
+    h.get_by_role_and_label(Role::Button, cells).focus();
+    h.run_steps(2);
+    h.key_press(egui::Key::Enter);
+    h.run_steps(8);
+    assert!(has_button(&h, insert), "Enter opens them");
+    let focused = h.ctx.memory(|m| m.focused()).expect("something has the focus");
+    let focused = h.ctx.read_response(focused).expect("the focused control is drawn").rect;
+    assert!(focused.top() >= button(&h, cells).bottom(), "the focus is among the commands");
+    h.key_press(egui::Key::Escape);
+    h.run_steps(8);
+    assert!(!has_button(&h, insert), "Escape closes them");
+    assert!(h.get_by_role_and_label(Role::Button, cells).accesskit_node().is_focused(), "and the button has the focus again");
+}
