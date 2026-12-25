@@ -84,6 +84,7 @@ mod nexus_dialog_layout;
 mod nexus_f11_chart;
 mod nexus_picture;
 mod nexus_pivot_create;
+mod nexus_repair;
 mod nexus_ribbon_combos;
 mod nexus_ribbon_labels;
 mod nexus_ui_1225;

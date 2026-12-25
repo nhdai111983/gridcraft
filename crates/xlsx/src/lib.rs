@@ -21,6 +21,7 @@ mod drawing;
 mod feature_bags;
 mod fmla;
 mod nexus_chart_text;
+mod nexus_repair;
 mod ods;
 mod omml;
 mod package;
@@ -49,6 +50,7 @@ use gridcraft_model::Workbook;
 
 pub use crypto::{DecryptError, check_encryption, decrypt};
 pub use csv::{MAX_CSV_BYTES, decode_text, read_csv, read_csv_with_report, write_csv, write_csv_limited};
+pub use nexus_repair::{Loss, Repair, read_or_repair};
 pub use ods::read_ods;
 pub use package::MAX_PART;
 pub use passthrough::rebase_links;

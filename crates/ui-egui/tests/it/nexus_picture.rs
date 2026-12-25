@@ -82,3 +82,26 @@ fn copying_hands_the_picture_to_the_window_and_saving_writes_the_format_of_the_n
     }
     assert!(h.state_mut().run("ui.savePicture", json!({"path": "a.gif"})).is_err());
 }
+
+/// What the commands refuse is said in Vietnamese, never by the general sentence.
+#[test]
+fn refusals_have_their_own_vietnamese_text() {
+    use gridcraft_ui_egui::i18n::Language;
+    use gridcraft_ui_egui::nexus_errors::{UNKNOWN_ERROR, tr_error};
+    let mut a = app(&[("cell.set", json!({"cell": "A1", "input": "1"})), ("home.hideRows", json!({"rows": "7:7"}))]);
+    for params in [
+        json!({"path": "refused.png", "range": "?"}),
+        json!({"path": "refused.png", "range": "C:C"}),
+        json!({"path": "refused.png", "range": "B7"}),
+        json!({"path": "refused.png", "range": "A1:ZZ5000"}),
+        json!({"path": "refused.png", "scale": 9}),
+        // With no window to ask where, it isn't written into the folder the program runs in.
+        json!({}),
+        json!({"path": "a.gif"}),
+        json!({"path": "no/such/folder/a.png"}),
+    ] {
+        let e = a.run("ui.savePicture", params.clone()).unwrap_err();
+        let shown = tr_error(Language::Vi, &e);
+        assert!(shown != e && shown != Language::Vi.tr(UNKNOWN_ERROR), "{params}: {e:?} => {shown:?}");
+    }
+}

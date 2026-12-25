@@ -83,6 +83,17 @@ pub const TEMPLATES: &[&str] = &[
     "The selection is too large for a picture ({width} × {height} pixels). Select fewer cells.",
     "The picture couldn't be written: {detail_text}",
     "not a range: `{text}`",
+    // Damaged files.
+    "Lost: everything on sheet \"{sheet}\".",
+    "Lost: row {from} of sheet \"{sheet}\", or a part of it.",
+    "Lost: rows {from} to {to} of sheet \"{sheet}\".",
+    "Lost: what sheet \"{sheet}\" held from row {from} on.",
+    "Lost: the text of {cells} cells on sheet \"{sheet}\", the first at {first}.",
+    "Lost: what sheet \"{sheet}\" had around its cells (merged cells, conditional formats, validation, drawings), all or some.",
+    "Sheet \"{sheet}\" was read, but some of its values may be wrong: its checksum doesn't match.",
+    "Lost: the part {part} (a drawing, chart, picture, table or comments).",
+    "{more} more losses are not listed here.",
+    "{path} is damaged; open it by itself first to see what can be read",
     // Import warnings.
     "{count} additional import warnings.",
     "Excel 2010 conditional format extension \"{kind}\" was partly skipped (only its solid fill is kept)",
@@ -583,6 +594,42 @@ mod tests {
         // The two unknown warnings are said once, not twice.
         assert!(paragraphs.len() < list.split("\n\n").count(), "{shown}");
         assert!(shown.contains('3'), "{shown}");
+    }
+
+    #[test]
+    fn every_loss_of_a_damaged_file_is_told_in_vietnamese() {
+        use gridcraft_engine::nexus_repair::{Loss, NOTHING_LOST, REPAIRED};
+        let sheet = || "Sổ \"quỹ\"".to_string();
+        let losses = [
+            Loss::Sheet { sheet: sheet() },
+            Loss::Rows { sheet: sheet(), from: 8, to: Some(8) },
+            Loss::Rows { sheet: sheet(), from: 8, to: Some(20) },
+            Loss::Rows { sheet: sheet(), from: 8, to: None },
+            Loss::Texts { sheet: sheet(), cells: 3, first: "C6".into() },
+            Loss::SheetExtras { sheet: sheet() },
+            Loss::Unverified { sheet: sheet() },
+            Loss::TextsUnverified,
+            Loss::SheetNames,
+            Loss::Formats,
+            Loss::Part { part: "xl/drawings/drawing1.xml".into() },
+        ];
+        // A new kind of loss has to be added here (and to the list above) before this compiles.
+        for loss in &losses {
+            match loss {
+                Loss::Sheet { .. } | Loss::Rows { .. } | Loss::Texts { .. } | Loss::SheetExtras { .. } | Loss::Unverified { .. } => {}
+                Loss::TextsUnverified | Loss::SheetNames | Loss::Formats | Loss::Part { .. } => {}
+            }
+        }
+        // The message box as a whole, with more losses than it lists.
+        let many = losses.iter().cloned().chain((1..=30).map(|n| Loss::Rows { sheet: sheet(), from: n * 10, to: Some(n * 10 + 5) })).collect();
+        let shown = tr_error(VI, &gridcraft_engine::nexus_repair::message(&gridcraft_engine::nexus_repair::Repair { losses: many }));
+        assert!(!["Lost", "losses", "listed", "sheet"].iter().any(|word| shown.contains(word)), "{shown}");
+        assert!(!shown.contains(VI.tr(UNKNOWN_ERROR)) && shown.contains("chưa liệt kê"), "{shown}");
+        let said = losses.iter().map(Loss::sentence).chain([REPAIRED.to_string(), NOTHING_LOST.to_string()]);
+        for text in said {
+            assert!(translate(VI, &text).is_some(), "no Vietnamese text for {text:?}");
+            assert_eq!(tr_error(VI, &text).contains("quỹ"), text.contains("quỹ"), "{text:?} keeps the sheet's name");
+        }
     }
 
     #[test]

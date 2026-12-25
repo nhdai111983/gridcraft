@@ -83,7 +83,9 @@ impl SheetApp {
                         Some(path) => path,
                         None => return Ok(Json::Null),
                     },
-                    None => name.to_string(),
+                    None if self.services.download.is_some() => name.to_string(),
+                    // No one to ask where: never into whatever folder the program runs in.
+                    None => return Err("Save the picture as .png or .jpg.".into()),
                 }
             }
         };

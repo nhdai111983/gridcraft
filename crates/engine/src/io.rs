@@ -86,6 +86,8 @@ pub struct OpenContext {
     pub locale: gridcraft_core::Locale,
     /// A CSV/TSV/TXT file keeps every field as text ([`open_bytes_with`]).
     pub csv_as_text: bool,
+    /// Filled in when a damaged workbook had to be repaired: what was lost. The warnings say so too.
+    pub repair: std::cell::RefCell<Option<gridcraft_xlsx::Repair>>,
 }
 
 /// [`open_bytes_with`] with the interface's regional format.
@@ -318,14 +320,18 @@ fn read_plain(name: &str, bytes: &[u8], cx: &OpenContext) -> Result<(Workbook, V
     // Text named `.xlsx` is read as text.
     if sniffed == gridcraft_xlsx::Format::Xlsx || (kind == Some(FileKind::Xlsx) && sniffed != gridcraft_xlsx::Format::Csv) {
         // Google Sheets' export wrapper is read as the formula inside when GridCraft calculates it (#2871).
-        let (wb, report) = gridcraft_xlsx::read_xlsx_with(bytes, (XLSX_FUNCTIONS, &gridcraft_calc::is_known_function as &dyn Fn(&str) -> bool))
-            .map_err(|e| {
+        let (wb, report, repair) =
+            gridcraft_xlsx::read_or_repair(bytes, (XLSX_FUNCTIONS, &gridcraft_calc::is_known_function as &dyn Fn(&str) -> bool)).map_err(|e| {
                 EngineError::Other(match (&e, gridcraft_xlsx::oversized_part(bytes)) {
                     (gridcraft_xlsx::IoError::TooLarge(_), Some((part, size))) => part_too_large_message(name, &part, size),
                     _ => format!("We can't open '{name}': {e}"),
                 })
             })?;
-        return Ok((wb, report.warnings));
+        // NexusOffice: a damaged file says so first, and what is lost, before anything else.
+        let mut warnings = repair.as_ref().map(crate::nexus_repair::warnings).unwrap_or_default();
+        warnings.extend(report.warnings);
+        cx.repair.replace(repair);
+        return Ok((wb, warnings));
     }
     if let Some(read) = read_html_table(name, kind, bytes, cx.csv_as_text) {
         return read;
