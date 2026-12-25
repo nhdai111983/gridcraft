@@ -656,9 +656,8 @@ fn merge(s: &mut Session, p: &Json, how: &str) -> Result<Json> {
     let how =
         if how == "center" && s.doc()?.wb.sheet(sheet).is_some_and(|sh| ranges.iter().all(|r| sh.merges.contains(r))) { "unmerge" } else { how };
     // A table can't hold merged cells: merging would empty its rows, and Excel repairs such a file.
-    let in_table = |r: &RangeRef| {
-        !r.is_single() && s.doc().is_ok_and(|d| d.wb.sheet(sheet).is_some_and(|sh| sh.tables.iter().any(|t| t.range.contains_range(r))))
-    };
+    let in_table =
+        |r: &RangeRef| !r.is_single() && s.doc().is_ok_and(|d| d.wb.sheet(sheet).is_some_and(|sh| sh.tables.iter().any(|t| t.range.intersects(r))));
     if how != "unmerge" && ranges.iter().any(in_table) {
         return Err(EngineError::Other("Cells in a table can't be merged. Convert the table to a range first.".into()));
     }
@@ -878,6 +877,10 @@ mod tests {
             assert!(s.execute(id, json!({"range": "A2:B3"})).is_err(), "{id}");
         }
         assert_eq!(s.execute("cell.get", json!({"cell": "B3"})).unwrap()["value"], json!(4.0));
+        // A range that only reaches into the table would merge its cells with cells outside it.
+        for id in ["home.mergeCenter", "home.mergeAcross", "home.mergeCells"] {
+            assert!(s.execute(id, json!({"range": "B3:C4"})).is_err(), "{id} across the table's edge");
+        }
         s.execute("home.mergeCells", json!({"range": "A5:B6"})).unwrap();
         s.execute("home.unmergeCells", json!({"range": "A1:B6"})).unwrap();
     }
