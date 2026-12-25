@@ -1,12 +1,12 @@
 //! NexusOffice: "Lưu thay đổi?" as a tab of the NexusOffice window — the prompt every Nexus app
 //! shows (`nexus_save_prompt`): the title, the question naming the workbook, Lưu · Không lưu · Hủy
-//! right-aligned in that order, the keyboard on Lưu, Enter saves and Escape cancels.
+//! in the middle in that order, the keyboard on Lưu, Enter saves and Escape cancels.
 
 use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable as _;
 use gridcraft_engine::Session;
 use gridcraft_ui_egui::i18n::Language;
-use gridcraft_ui_egui::nexus_save_prompt::{BUTTON_SIZE, PADDING, WIDTH};
+use gridcraft_ui_egui::nexus_save_prompt::{BUTTON_SIZE, WIDTH};
 use gridcraft_ui_egui::{Services, SheetApp};
 use serde_json::json;
 
@@ -79,7 +79,8 @@ fn embedded_prompt_reads_like_every_nexus_app() {
     }
     let card = card(&h);
     assert!((card.width() - WIDTH).abs() < 3.0, "{card:?}");
-    assert!((cancel.max.x - (card.max.x - f32::from(PADDING))).abs() < 1.5, "right-aligned: {cancel:?} {card:?}");
+    let off = (save.min.x + cancel.max.x) / 2.0 - card.center().x;
+    assert!(off.abs() < 1.5, "in the middle: {save:?} {cancel:?} {card:?}");
     assert!(focused(&h, "Lưu"), "the keyboard starts on Lưu");
     let _ = std::fs::remove_dir_all(path.parent().unwrap());
 }

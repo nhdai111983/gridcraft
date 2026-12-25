@@ -47,16 +47,21 @@ fn assert_one_column(fields: &[Rect], count: usize) {
     }
 }
 
-/// OK and Cancel: at the bottom right, OK last, both clear of the edge.
+/// How far `group` is from the middle of `window`.
+fn off_middle(window: Rect, group: Rect) -> f32 {
+    (group.center().x - window.center().x).abs()
+}
+
+/// OK and Cancel: one group in the middle, OK first, clear of the bottom edge.
 fn assert_buttons(h: &Harness, window: Rect) {
     let (ok, cancel) = (h.get_by_label("   OK   ").rect(), h.get_by_label(" Hủy ").rect());
-    assert!(cancel.right() < ok.left() && (cancel.center().y - ok.center().y).abs() < 0.5, "Cancel, then OK: {cancel:?} {ok:?}");
+    assert!(ok.right() < cancel.left() && (cancel.center().y - ok.center().y).abs() < 0.5, "OK, then Cancel: {ok:?} {cancel:?}");
     for b in [ok, cancel] {
         assert!(b.width() >= 72.0, "{b:?}");
     }
-    for gap in [window.right() - ok.right(), window.bottom() - ok.bottom()] {
-        assert!((12.0..20.0).contains(&gap), "OK is {gap} from the edge of {window:?}");
-    }
+    assert!(off_middle(window, ok.union(cancel)) <= 1.5, "{ok:?} {cancel:?} in {window:?}");
+    let gap = window.bottom() - ok.bottom();
+    assert!((12.0..20.0).contains(&gap), "OK is {gap} from the edge of {window:?}");
 }
 
 #[test]
@@ -70,8 +75,8 @@ fn find_and_replace_has_one_column_of_fields() {
         let y = capitals_centre(&h, label, w);
         assert!((y - field.center().y).abs() <= 1.0, "{label} is painted at {y}, its field at {}", field.center().y);
     }
-    let next = h.get_by_label("Tìm tiếp").rect();
-    assert!((12.0..20.0).contains(&(w.right() - next.right())), "the main button is at the right: {next:?} in {w:?}");
+    let (next, last) = (h.get_by_label("Tìm tiếp").rect(), h.get_by_label("Thay tất cả").rect());
+    assert!(next.right() < last.left() && off_middle(w, next.union(last)) <= 1.5, "the buttons, the main one first: {next:?} {last:?} in {w:?}");
 }
 
 #[test]
@@ -110,13 +115,11 @@ fn number_formats_are_a_list_with_the_current_one_chosen() {
 }
 
 #[test]
-fn name_manager_closes_from_its_bottom_right_and_its_titles_stand_apart() {
+fn name_manager_closes_from_its_bottom_and_its_titles_stand_apart() {
     let h = dialog("nameManager", json!({}));
     let w = window(&h, "nameManager");
     let close = h.get_by_label(" Đóng ").rect();
-    for gap in [w.right() - close.right(), w.bottom() - close.bottom()] {
-        assert!((12.0..20.0).contains(&gap), "Close is {gap} from the edge of {w:?}");
-    }
+    assert!(off_middle(w, close) <= 1.5 && (12.0..20.0).contains(&(w.bottom() - close.bottom())), "{close:?} in {w:?}");
     let titles: Vec<Rect> = ["Tên", "Giá trị", "Tham chiếu tới", "Phạm vi"].iter().map(|t| h.get_by_label(t).rect()).collect();
     for pair in titles.windows(2) {
         assert!(pair[1].left() - pair[0].right() >= 12.0, "{pair:?}");

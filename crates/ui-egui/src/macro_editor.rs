@@ -2057,7 +2057,7 @@ fn command_fields(app: &mut SheetApp, ui: &mut Ui, d: &mut Dialog, ed: &mut Edit
         );
         ui.add(egui::TextEdit::singleline(&mut ed.new_param.1).hint_text(crate::nexus_i18n::t(ui, "value")).desired_width(140.0).id_salt("me_np_v"));
         let key = ed.new_param.0.trim().to_string();
-        if ui.add_enabled(!key.is_empty(), egui::Button::new(crate::nexus_i18n::t(ui, "Add"))).clicked() {
+        if ui.add_enabled(!key.is_empty(), egui::Button::new(crate::nexus_i18n::add(ui))).clicked() {
             let raw = ed.new_param.1.clone();
             let v = serde_json::from_str::<Json>(&raw).unwrap_or(Json::String(raw));
             if let Some(StepKind::Command { params, .. }) = step_mut(&mut ed.draft.steps, path).map(|s| &mut s.kind)
@@ -2090,7 +2090,7 @@ fn inputs_tab(app: &mut SheetApp, ui: &mut Ui, d: &mut Dialog, ed: &mut Editor) 
                 ed.input = k;
             }
         }
-        if ui.small_button(crate::nexus_i18n::t(ui, "Add")).clicked() && ed.draft.inputs.len() < 64 {
+        if ui.small_button(crate::nexus_i18n::add(ui)).clicked() && ed.draft.inputs.len() < 64 {
             let n = (2..).map(|k| format!("Input{k}")).find(|n| !ed.draft.inputs.iter().any(|i| i.name.eq_ignore_ascii_case(n))).unwrap_or_default();
             ed.draft.inputs.push(NamedInput { name: n, ..Default::default() });
             ed.input = ed.draft.inputs.len() - 1;

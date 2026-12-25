@@ -161,16 +161,14 @@ fn a_rule_scrolled_into_view_is_moved_and_deleted() {
 }
 
 #[test]
-fn a_rule_with_a_long_label_is_reached_by_scrolling_sideways() {
+fn a_rule_with_a_long_label_keeps_its_buttons_in_the_dialog() {
     let long: Vec<String> = (0..200).map(|i| format!("C{}", 2 * i + 1)).collect();
     let long = long.join(",");
     let mut h = harness_with_ranges(&["A1".into(), long.clone(), "B1".into()]);
     assert_eq!(rule_ranges(&h), ["B1", long.as_str(), "A1"]);
     let row = row_of(&h, 2);
-    assert!(row_button(&h, row, "▼").is_none(), "the long rule's buttons start out of view");
-    let window = dialog(&h);
-    wheel(&mut h, pos2(window.left() + 40.0, row.center().y), vec2(-20000.0, 0.0));
-    let down = row_button(&h, row_of(&h, 2), "▼").expect("scrolling sideways brings the move-down button into the dialog");
+    let down = row_button(&h, row, "▼").expect("the long rule's move-down button is in the dialog without scrolling");
+    assert!(row.right() <= down.left(), "the rule's text {row:?} ends before its buttons {down:?}");
     click(&mut h, down);
     assert_eq!(rule_ranges(&h), ["B1", "A1", long.as_str()], "the long rule moved down");
     let delete = row_button(&h, row_of(&h, 3), "Delete").expect("the long rule's Delete button is in the dialog on its new row");

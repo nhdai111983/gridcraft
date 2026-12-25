@@ -201,7 +201,7 @@ pub fn question_dialog(app: &mut SheetApp, ui: &mut Ui, d: &mut Dialog, open: &m
         .unwrap_or_default();
     let mut answer = None;
     form::buttons(ui, |ui| {
-        for (label, extra) in choices.iter().rev() {
+        for (label, extra) in &choices {
             if ui.add(form::button(format!(" {label} "))).clicked() {
                 answer = Some(extra.clone());
             }

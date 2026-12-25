@@ -192,7 +192,7 @@ pub fn show(app: &mut SheetApp, ctx: &egui::Context) {
         "formatCells" => 560.0,
         "about" => 820.0,
         "insertFunction" | "commandSearch" | "nameManager" | "manageRules" | "journal" | "agents" | "equation" => 520.0,
-        "macros" => 480.0,
+        "macros" => 500.0,
         "recommendedCharts" => 600.0,
         "analysisToolPak" => 420.0,
         "solver" => 460.0,
@@ -203,7 +203,7 @@ pub fn show(app: &mut SheetApp, ctx: &egui::Context) {
         _ => 380.0,
     };
     let window_id = egui::Id::unique("dialog").with(&d.name);
-    let window = egui::Window::new(app.ui.language.tr(&d.title))
+    let window = egui::Window::new(form::title(ctx, app.ui.language.tr(&d.title)))
         .id(window_id)
         .collapsible(false)
         .resizable(false)
@@ -375,9 +375,9 @@ pub fn show(app: &mut SheetApp, ctx: &egui::Context) {
                     ui.label(lang.tr("Do you want to save the changes you made to {title}?").replace("{title}", title));
                     let quitting = d.values.get("quit").and_then(Json::as_bool) == Some(true);
                     form::buttons(ui, |ui| {
-                        // From the right: Save, Cancel, Don't Save.
+                        // In the order of the other NexusOffice save prompt.
                         for (label, answer) in
-                            [("Save", crate::SaveAnswer::Save), ("Cancel", crate::SaveAnswer::Cancel), ("Don't Save", crate::SaveAnswer::DontSave)]
+                            [("Save", crate::SaveAnswer::Save), ("Don't Save", crate::SaveAnswer::DontSave), ("Cancel", crate::SaveAnswer::Cancel)]
                         {
                             let text = lang.tr(label);
                             let button = if label == "Save" { form::primary(ui, text) } else { form::button(text) };
@@ -415,6 +415,18 @@ pub fn show(app: &mut SheetApp, ctx: &egui::Context) {
                     }
                 }
                 _ => form_dialog(app, ui, &mut d, &mut confirm, &mut open),
+            }
+            // NexusOffice: a dialog that only shows something ends with Close, as the others end
+            // with their buttons.
+            if matches!(
+                d.name.as_str(),
+                "manageRules" | "agents" | "about" | "journal" | "statistics" | "accessibility" | "errorChecking" | "evaluateFormula" | "comments"
+            ) {
+                form::buttons(ui, |ui| {
+                    if ui.add(form::primary(ui, "Close")).clicked() {
+                        open = false;
+                    }
+                });
             }
         }));
     window_shown(ctx, &mut d, collapsed.is_some(), shown.map(|r| r.response.rect));
@@ -562,16 +574,17 @@ pub(super) fn open_confirmed_link(app: &mut SheetApp, d: &Dialog) -> Result<(), 
 }
 
 pub(super) fn ok_cancel(ui: &mut egui::Ui, confirm: &mut bool, open: &mut bool) {
-    form::buttons(ui, |ui| ok_cancel_here(ui, confirm, open));
+    form::buttons(ui, |ui| ok_cancel_around(ui, confirm, open, |_, _| {}));
 }
 
-/// OK and Cancel from the right, in a button row that holds something else too.
-pub(super) fn ok_cancel_here(ui: &mut egui::Ui, confirm: &mut bool, open: &mut bool) {
+/// OK and Cancel in a button row, with what `between` adds between them.
+pub(super) fn ok_cancel_around(ui: &mut egui::Ui, confirm: &mut bool, open: &mut bool, between: impl FnOnce(&mut egui::Ui, &mut bool)) {
     let lang = crate::i18n::current(ui.ctx());
     let ok = ui.add(form::primary(ui, format!("   {}   ", lang.tr("OK"))));
     if ok.clicked() || ui.input(|i| i.key_pressed(Key::Enter)) {
         *confirm = true;
     }
+    between(ui, confirm);
     if ui.add(form::button(format!(" {} ", lang.tr("Cancel")))).clicked() {
         *open = false;
     }
