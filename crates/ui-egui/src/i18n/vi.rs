@@ -46,6 +46,21 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Merge & Center" => "Gộp và căn giữa",
         "Merge Cells" => "Gộp ô",
         "Merge Across" => "Gộp theo hàng",
+        // NexusOffice: the question before a merge that drops values.
+        "Merge" => "Gộp",
+        "Merging cells only keeps the upper-left value. {count} other value will be lost." => {
+            "Gộp ô chỉ giữ giá trị ở ô trên cùng bên trái. {count} giá trị khác sẽ mất."
+        }
+        "Merging cells only keeps the upper-left value. {count} other values will be lost." => {
+            "Gộp ô chỉ giữ giá trị ở ô trên cùng bên trái. {count} giá trị khác sẽ mất."
+        }
+        "Merging across only keeps the first value of each row. {count} other value will be lost." => {
+            "Gộp theo hàng chỉ giữ giá trị ở ô đầu tiên của mỗi hàng. {count} giá trị khác sẽ mất."
+        }
+        "Merging across only keeps the first value of each row. {count} other values will be lost." => {
+            "Gộp theo hàng chỉ giữ giá trị ở ô đầu tiên của mỗi hàng. {count} giá trị khác sẽ mất."
+        }
+        "The workbook changed while the question was open, so nothing was merged." => "Sổ làm việc đã thay đổi trong lúc hỏi nên chưa gộp ô nào.",
         "Unmerge Cells" => "Bỏ gộp ô",
         "Fill Color" => "Màu tô",
         "Font Color" => "Màu chữ",

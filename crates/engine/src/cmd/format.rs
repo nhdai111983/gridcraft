@@ -128,9 +128,33 @@ pub fn specs() -> Vec<CommandSpec> {
             has_doc,
             orientation
         ),
-        cmd!("home.mergeCenter", "Merge & Center", ["Home", "Alignment"], None, "{range?}", has_doc, |s, p| merge(s, p, "center")),
-        cmd!("home.mergeAcross", "Merge Across", ["Home", "Alignment"], None, "{range?}", has_doc, |s, p| merge(s, p, "across")),
-        cmd!("home.mergeCells", "Merge Cells", ["Home", "Alignment"], None, "{range?}", has_doc, |s, p| merge(s, p, "cells")),
+        cmd!(
+            "home.mergeCenter",
+            "Merge & Center",
+            ["Home", "Alignment"],
+            None,
+            "{range?} → {dropped}: how many values other than the upper-left one were cleared",
+            has_doc,
+            |s, p| merge(s, p, "center")
+        ),
+        cmd!(
+            "home.mergeAcross",
+            "Merge Across",
+            ["Home", "Alignment"],
+            None,
+            "{range?} → {dropped}: how many values other than each row's first were cleared",
+            has_doc,
+            |s, p| merge(s, p, "across")
+        ),
+        cmd!(
+            "home.mergeCells",
+            "Merge Cells",
+            ["Home", "Alignment"],
+            None,
+            "{range?} → {dropped}: how many values other than the upper-left one were cleared",
+            has_doc,
+            |s, p| merge(s, p, "cells")
+        ),
         cmd!("home.unmergeCells", "Unmerge Cells", ["Home", "Alignment"], None, "{range?}", has_doc, |s, p| merge(s, p, "unmerge")),
         // Number
         cmd!(
@@ -661,6 +685,8 @@ fn merge(s: &mut Session, p: &Json, how: &str) -> Result<Json> {
     if how != "unmerge" && ranges.iter().any(in_table) {
         return Err(EngineError::Other("Cells in a table can't be merged. Convert the table to a range first.".into()));
     }
+    // NexusOffice: what the merge clears, for the caller.
+    let dropped = s.doc()?.wb.sheet(sheet).map_or(0, |sh| super::nexus_merge_loss::lost(sh, &ranges, how).len());
     edit(s, |cx| {
         let mut touched = Vec::new();
         // Areas whose merging changes: a merged cell blocks a dynamic array's spill.
@@ -693,7 +719,7 @@ fn merge(s: &mut Session, p: &Json, how: &str) -> Result<Json> {
                         sh.merges.push(*r);
                     }
                     // Only the upper-left value survives (Excel warns about this).
-                    if r.count() <= 1_000_000 {
+                    if r.count() <= super::nexus_merge_loss::MAX_CLEARED {
                         let others: Vec<CellRef> = sh.cells.iter_range(*r).map(|(c, _)| c).filter(|c| *c != r.start).collect();
                         for c in others {
                             if let Some(mut cell) = sh.cells.get(c).cloned() {
@@ -726,7 +752,7 @@ fn merge(s: &mut Session, p: &Json, how: &str) -> Result<Json> {
     if how == "center" {
         apply_style(s, p, |st| st.align.h = HAlign::Center)?;
     }
-    ok()
+    if how == "unmerge" { ok() } else { Ok(json!({"dropped": dropped})) }
 }
 
 /// Ribbon format names → codes.

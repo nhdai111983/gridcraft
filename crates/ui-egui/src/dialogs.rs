@@ -25,6 +25,8 @@ mod insert_function;
 mod names;
 // NexusOffice: numbers typed the interface's regional way.
 mod nexus_locale;
+// NexusOffice: the question before a merge that drops values.
+pub(crate) mod nexus_merge;
 // NexusOffice: the shared "Lưu thay đổi?" prompt when embedded.
 mod nexus_save;
 // NexusOffice: the window that asks for a new PivotTable's source and place.
