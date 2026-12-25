@@ -13,7 +13,9 @@ const TITLE: f32 = 14.0;
 /// Every other text's size when the file gives none.
 const BODY: f32 = 10.0;
 /// The share of a chart's height that slanted category labels may take.
-const MAX_DEPTH: f32 = 0.35;
+const MAX_DEPTH: f32 = 0.5;
+/// The share of its width that the room left of the plot may take for the first slanted label.
+const MAX_LEFT: f32 = 0.3;
 /// sin 45° and cos 45°.
 const SLANT: f32 = std::f32::consts::FRAC_1_SQRT_2;
 
@@ -93,6 +95,16 @@ pub(super) fn place(ctx: &Ctx, axis: &CatAxis, width: f32, height: f32) -> Place
     }
 }
 
+/// The room left of a plot `width` wide (both together) that its first slanted label reaches into;
+/// 0 when the labels are level.
+pub(super) fn left_reach(ctx: &Ctx, axis: &CatAxis, placement: Placement, width: f32) -> f32 {
+    let (CatAxis::Labels(labels, _), Placement::Slanted { .. }) = (axis, placement) else { return 0.0 };
+    let size = ctx.size.categories;
+    let first = labels.first().map_or(0.0, |t| ctx.tw(t, size));
+    let half_slot = width / labels.len().max(1) as f32 / 2.0;
+    ((first + size) * SLANT - half_slot).clamp(0.0, width * MAX_LEFT)
+}
+
 /// Draws the labels slanted under `plot`, each cut to the room it has: `depth` below the axis, and
 /// what lies left of its category from `left` on.
 pub(super) fn draw_slanted(ctx: &mut Ctx, labels: &[String], size: f32, plot: Bx, left: f32, (step, depth): (usize, f32)) {
@@ -101,7 +113,7 @@ pub(super) fn draw_slanted(ctx: &mut Ctx, labels: &[String], size: f32, plot: Bx
     for (j, label) in labels.iter().enumerate().step_by(step.max(1)) {
         let x = plot.x + (j as f32 + 0.5) * slot + size * 0.25;
         let room = (depth - 4.0 - size * SLANT).min(x - left - size * 0.5 * SLANT) / SLANT;
-        let text = ctx.fit(label, size, room.max(0.0));
+        let text = ctx.fit(label, size, room.max(0.0) + 0.5);
         if text.is_empty() {
             continue;
         }

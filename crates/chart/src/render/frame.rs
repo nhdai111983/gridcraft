@@ -1,4 +1,4 @@
-use super::nexus_text::{Placement, draw_slanted, place};
+use super::nexus_text::{Placement, draw_slanted, left_reach, place};
 use super::{AXIS, Chart, ChartData, Ctx, DARK_TEXT, Fmt, GRID, HAlign, PI, Prim, Rgba, Scale, TEXT, VAlign, WHITE};
 
 #[derive(Clone, Copy, Debug)]
@@ -159,6 +159,7 @@ pub(super) fn frame(ctx: &mut Ctx, area: Bx, cat: CatAxis, y: &ValAxis, y2: Opti
         };
         // NexusOffice: labels that don't fit side by side slant, and take the room that needs.
         let placement = place(ctx, &cat, area.w - left - right, area.h);
+        let left = left.max(left_reach(ctx, &cat, placement, area.w));
         let top = side * 0.7;
         let below = placement.depth().unwrap_or(lh);
         let plot = Bx { x: area.x + left, y: area.y + top, w: area.w - left - right, h: area.h - top - below - 4.0 - lh * levels };

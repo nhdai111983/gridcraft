@@ -52,10 +52,13 @@ fn text_is_ten_points_and_the_title_fourteen_unless_the_file_says() {
 fn long_category_labels_slant_instead_of_shrinking() {
     let names: Vec<String> = (1..=10).map(|i| format!("Chi nhánh số {i}")).collect();
     let (c, d) = columns(names);
+    let whole = d.categories.clone();
     let (w, h) = (460.0, 300.0);
     let drawn = labels(&render(&c, &d, w, h, &ApproxMeasure));
     let slanted: Vec<&Label> = drawn.iter().filter(|l| l.rotation != 0.0).collect();
     assert_eq!(slanted.len(), 10, "every category has its label");
+    // The end of a name tells it from the next: none is cut.
+    assert_eq!(slanted.iter().map(|l| l.text.clone()).collect::<Vec<_>>(), whole);
     for l in &slanted {
         assert!((l.rotation.abs() - std::f32::consts::FRAC_PI_4).abs() < 1e-3, "45 degrees: {}", l.rotation);
         assert!((l.size - 10.0 * POINT).abs() < 0.01, "{:?} keeps its size", l.text);
