@@ -1,8 +1,8 @@
 //! NexusOffice: the shared pieces of dialogs, so every one lines up the same way — text fields
-//! with their text centred, label and field columns, list rows, and the button row (Cancel, then
+//! with their text centred, label and field columns, list rows, and the button row (OK, then
 //! the main button at the far right).
 
-use egui::{Align, Align2, Layout, Response, RichText, Ui, vec2};
+use egui::{Align, Align2, IntoAtoms as _, Layout, Response, RichText, Ui, vec2};
 
 use crate::theme::Tokens;
 
@@ -33,6 +33,15 @@ pub(crate) fn body<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
             add(ui)
         })
         .inner
+}
+
+/// A dialog's `title` with room before it as wide as the close button after it. egui centres a
+/// title in what the button leaves, which stands it left of the middle.
+pub(crate) fn title(ctx: &egui::Context, title: &str) -> egui::Atoms<'static> {
+    let heading = egui::TextStyle::Heading.resolve(&ctx.global_style());
+    let side = ctx.fonts_mut(|f| f.row_height(&heading));
+    let balance = egui::Atom::custom(egui::IdSalt::new("nexus_title_balance"), egui::Vec2::splat(side));
+    (balance, title.to_owned()).into_atoms()
 }
 
 /// A one-line text field: as wide as the room it has (narrower with `desired_width`), its text
@@ -96,18 +105,11 @@ pub(crate) fn list<R>(ui: &mut Ui, salt: &str, height: f32, add: impl FnOnce(&mu
         .inner
 }
 
-/// The dialog's button row, at the right under its contents. `add` runs from the right: the main
-/// button first, then Cancel.
-///
-/// The row is only as tall as the buttons: a right-to-left layout straight in the window takes
-/// all the height it is offered, which stretched every form dialog to the screen's height.
+/// The dialog's button row, in the middle under its contents: `add` adds the main button first,
+/// Cancel last ([`crate::nexus_button_row`]).
 pub(crate) fn buttons<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
     ui.add_space(6.0);
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = GAP;
-        ui.with_layout(Layout::right_to_left(Align::Center), add).inner
-    })
-    .inner
+    crate::nexus_button_row::show(ui, false, add)
 }
 
 /// The main button of [`buttons`] (OK, Solve, Save…).

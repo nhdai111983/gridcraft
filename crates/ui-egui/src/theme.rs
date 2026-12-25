@@ -352,7 +352,7 @@ pub fn contrast(a: Color32, b: Color32) -> f32 {
     (la.max(lb) + 0.05) / (la.min(lb) + 0.05)
 }
 
-/// Installs light and dark token visuals in both theme slots, keeps the 2-3 px widget and 8-10 px window/menu corner radii from 0.36, and sets spacing, text styles and the active theme.
+/// Installs light and dark token visuals in both theme slots, rounds widgets (5 px: a check box any rounder reads as a radio button), menus (8 px) and windows (12 px), and sets spacing, text styles and the active theme.
 pub fn apply(ctx: &egui::Context, dark: bool) {
     install_visuals(ctx);
     ctx.options_mut(|o| o.fallback_theme = egui::Theme::Light);
@@ -364,7 +364,7 @@ pub fn apply(ctx: &egui::Context, dark: bool) {
         s.text_styles.insert(egui::TextStyle::Body, ui_font(13.0));
         s.text_styles.insert(egui::TextStyle::Button, ui_font(13.0));
         s.text_styles.insert(egui::TextStyle::Small, ui_font(11.0));
-        s.text_styles.insert(egui::TextStyle::Heading, ui_bold(18.0));
+        s.text_styles.insert(egui::TextStyle::Heading, ui_bold(16.0));
         s.text_styles.insert(egui::TextStyle::Monospace, FontId::new(12.0, FontFamily::Name(MONO.into())));
     });
 }
@@ -397,13 +397,16 @@ pub fn install_visuals(ctx: &egui::Context) {
         v.widgets.hovered.weak_bg_fill = t.hover;
         v.widgets.active.weak_bg_fill = t.pressed;
         v.widgets.inactive.bg_stroke = Stroke::new(1.0, t.input_border);
-        // 0.37 raises the default widget corner radii; GridCraft keeps its 0.36 shape (#8617).
-        v.widgets.noninteractive.corner_radius = egui::CornerRadius::same(2);
-        v.widgets.inactive.corner_radius = egui::CornerRadius::same(2);
-        v.widgets.hovered.corner_radius = egui::CornerRadius::same(3);
-        v.widgets.active.corner_radius = egui::CornerRadius::same(2);
-        v.widgets.open.corner_radius = egui::CornerRadius::same(2);
-        v.window_corner_radius = egui::CornerRadius::same(10);
+        // NexusOffice: buttons and fields are rounded alike in every app of the suite.
+        v.widgets.noninteractive.corner_radius = egui::CornerRadius::same(5);
+        v.widgets.inactive.corner_radius = egui::CornerRadius::same(5);
+        v.widgets.hovered.corner_radius = egui::CornerRadius::same(5);
+        v.widgets.active.corner_radius = egui::CornerRadius::same(5);
+        v.widgets.open.corner_radius = egui::CornerRadius::same(5);
+        // NexusOffice: a dialog's title bar and an open drop-down take this fill; egui's own is a
+        // heavy grey unlike every other surface.
+        v.widgets.open.weak_bg_fill = t.hover;
+        v.window_corner_radius = egui::CornerRadius::same(12);
         v.menu_corner_radius = egui::CornerRadius::same(8);
         v.popup_shadow = egui::epaint::Shadow { offset: [0, 4], blur: 16, spread: 0, color: t.shadow };
         ctx.set_visuals_of(theme, v);

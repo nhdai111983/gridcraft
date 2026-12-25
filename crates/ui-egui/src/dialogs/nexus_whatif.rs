@@ -109,15 +109,14 @@ pub(super) fn scenario_manager(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Di
             ui.label(egui::RichText::new(comment).small());
         }
     }
-    ui.add_space(8.0);
-    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-        if ui.button(format!(" {} ", t(ui, "Close"))).clicked() {
-            *open = false;
-        }
-        if ui.add_enabled(selected.is_some(), egui::Button::new(format!(" {} ", t(ui, "Show")))).clicked()
+    crate::nexus_form::buttons(ui, |ui| {
+        if ui.add_enabled(selected.is_some(), crate::nexus_form::primary(ui, format!(" {} ", t(ui, "Show")))).clicked()
             && let Some(s) = &selected
         {
             app.run_or_alert("data.scenarioShow", json!({"name": name(s)}));
+        }
+        if ui.add(crate::nexus_form::button(format!(" {} ", t(ui, "Close")))).clicked() {
+            *open = false;
         }
     });
 }

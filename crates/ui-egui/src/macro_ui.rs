@@ -219,7 +219,7 @@ pub fn question_box(app: &mut SheetApp, ctx: &egui::Context) {
         ui.label(egui::RichText::new(lang.tr(&q.title)).strong());
         ui.add(egui::Label::new(text.as_str()).wrap());
         form::buttons(ui, |ui| {
-            // From the right: the first choice, which Enter picks, the others, then Cancel.
+            // The first choice, which Enter picks, the others, then Cancel.
             for (k, (label, extra)) in q.choices.iter().enumerate() {
                 let button = if k == 0 { form::primary(ui, lang.tr(label)) } else { form::button(lang.tr(label)) };
                 if ui.add(button).clicked() || (k == 0 && ui.input(|i| i.key_pressed(egui::Key::Enter))) {
@@ -455,9 +455,12 @@ pub fn macros_dialog(app: &mut SheetApp, ui: &mut Ui, d: &mut Dialog, open: &mut
                 });
             });
         });
-        ui.vertical(|ui| {
+        ui.vertical_centered_justified(|ui| {
             ui.add_space(18.0);
-            let w = vec2(100.0, 24.0);
+            // Wide enough for the longest label ("Chạy từng bước") on one line; a justified button
+            // keeps its label in the middle.
+            let w = vec2(124.0, form::ROW_H);
+            ui.set_width(w.x);
             let target = name.trim().to_string();
             let found = list.iter().find(|e| e.kind == kind && e.name.eq_ignore_ascii_case(&target)).cloned();
             let is_macro = found.as_ref().is_some_and(|e| e.kind == Kind::Macro);

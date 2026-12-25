@@ -56,17 +56,21 @@ pub(super) fn paste_special(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dialo
     });
     ui.add_space(8.0);
     ui.separator();
-    ui.horizontal(|ui| {
-        // Excel's Paste Link pastes references to the copied cells straight away.
-        if ui.add(crate::nexus_form::button(lang.tr("Paste Link"))).on_hover_text(lang.tr("Paste formulas that refer to the copied cells")).clicked()
-            || link_now
-        {
-            d.values.insert("what".into(), json!("all"));
-            d.values.insert("operation".into(), json!("none"));
-            d.values.insert("link".into(), json!(true));
-            *confirm = true;
-        }
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| super::show::ok_cancel_here(ui, confirm, open));
+    crate::nexus_form::buttons(ui, |ui| {
+        super::show::ok_cancel_around(ui, confirm, open, |ui, confirm| {
+            // Excel's Paste Link pastes references to the copied cells straight away.
+            if ui
+                .add(crate::nexus_form::button(lang.tr("Paste Link")))
+                .on_hover_text(lang.tr("Paste formulas that refer to the copied cells"))
+                .clicked()
+                || link_now
+            {
+                d.values.insert("what".into(), json!("all"));
+                d.values.insert("operation".into(), json!("none"));
+                d.values.insert("link".into(), json!(true));
+                *confirm = true;
+            }
+        });
     });
 }
 

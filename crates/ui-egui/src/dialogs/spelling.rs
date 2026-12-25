@@ -10,9 +10,11 @@ pub(super) fn spelling(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dialog, op
     let issues = r["issues"].as_array().cloned().unwrap_or_default();
     let Some(it) = issues.get(d.list_index) else {
         ui.label(t(ui, "The spelling check is complete for the entire sheet."));
-        if ui.button(t(ui, "OK")).clicked() {
-            *open = false;
-        }
+        crate::nexus_form::buttons(ui, |ui| {
+            if ui.add(crate::nexus_form::primary(ui, "OK")).clicked() {
+                *open = false;
+            }
+        });
         return;
     };
     let word = it["word"].as_str().unwrap_or("").to_string();
@@ -33,23 +35,23 @@ pub(super) fn spelling(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dialog, op
     }
     d.values.insert("pick".into(), json!(pick.clone()));
     let _ = app.session.run("selection.set", json!({"cell": cell}));
-    ui.horizontal(|ui| {
-        if ui.button(t(ui, "Ignore Once")).clicked() {
-            d.list_index += 1;
-        }
-        if ui.button(t(ui, "Add to Dictionary")).clicked() {
-            let _ = app.session.run("review.addToDictionary", json!({"word": word}));
-            d.list_index += 1;
-        }
+    crate::nexus_form::buttons(ui, |ui| {
         if !pick.is_empty() {
-            if ui.button(t(ui, "Change")).clicked() {
+            if ui.add(crate::nexus_form::primary(ui, t(ui, "Change"))).clicked() {
                 app.run_or_alert("review.changeSpelling", json!({"cell": cell, "word": word, "to": pick}));
                 d.list_index += 1;
             }
-            if ui.button(t(ui, "Change All")).clicked() {
+            if ui.add(crate::nexus_form::button(t(ui, "Change All"))).clicked() {
                 app.run_or_alert("review.changeSpelling", json!({"word": word, "to": pick, "all": true}));
                 d.list_index += 1;
             }
+        }
+        if ui.add(crate::nexus_form::button(t(ui, "Ignore Once"))).clicked() {
+            d.list_index += 1;
+        }
+        if ui.add(crate::nexus_form::button(t(ui, "Add to Dictionary"))).clicked() {
+            let _ = app.session.run("review.addToDictionary", json!({"word": word}));
+            d.list_index += 1;
         }
     });
 }

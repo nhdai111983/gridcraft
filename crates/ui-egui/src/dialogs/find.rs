@@ -74,7 +74,7 @@ pub(super) fn find(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dialog) {
         "sheet"
     };
     let base = json!({"what": what, "matchCase": case, "wholeCell": whole, "within": within});
-    // From the right: Find Next (which Enter presses), Find All, Replace, Replace All.
+    // Find Next (which Enter presses), Find All, Replace, Replace All.
     form::buttons(ui, |ui| {
         if ui.add(form::primary(ui, t(ui, "Find Next"))).clicked() || ui.input(|i| i.key_pressed(Key::Enter)) {
             if let Err(e) = app.run("edit.find", base.clone()) {

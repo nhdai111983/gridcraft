@@ -255,6 +255,10 @@ pub fn editor(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dialog, confirm: &m
     ui.add_space(8.0);
     let valid = pv.result.as_ref().is_ok_and(|l| !l.items.is_empty());
     let cmd_enter = ui.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, Key::Enter));
+    let verb = if d.command == Some("equation.edit") { "apply" } else { "insert" };
+    ui.vertical_centered(|ui| {
+        ui.label(egui::RichText::new(format!("\u{2318}/Ctrl+Enter: {}", crate::nexus_i18n::t(ui, verb))).small().color(t.text_dim));
+    });
     form::buttons(ui, |ui| {
         let ok = ui.add_enabled(valid, form::primary(ui, "OK"));
         if ok.clicked() || (valid && cmd_enter) {
@@ -263,8 +267,6 @@ pub fn editor(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dialog, confirm: &m
         if ui.add(form::button(crate::nexus_i18n::t(ui, "Cancel"))).clicked() {
             *open = false;
         }
-        let verb = if d.command == Some("equation.edit") { "apply" } else { "insert" };
-        ui.label(egui::RichText::new(format!("\u{2318}/Ctrl+Enter: {}", crate::nexus_i18n::t(ui, verb))).small().color(t.text_dim));
     });
 }
 

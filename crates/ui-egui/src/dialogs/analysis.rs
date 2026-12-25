@@ -509,7 +509,7 @@ pub(super) fn solver(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dialog, conf
         if !matches!(op.as_str(), "int" | "bin") {
             ref_edit(app, ui, d, "newRhs", RefLabel::Named("Constraint Value"), 130.0);
         }
-        if ui.button(t(ui, "Add")).clicked() {
+        if ui.button(crate::nexus_i18n::add(ui)).clicked() {
             let lhs = text(d, "newLhs");
             if !lhs.trim().is_empty() {
                 let rhs = if matches!(op.as_str(), "int" | "bin") { String::new() } else { format!(" {}", text(d, "newRhs").trim()) };
@@ -593,7 +593,9 @@ pub(super) fn solver(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dialog, conf
         let shown = d.values.get("modelArea").and_then(Json::as_bool).unwrap_or(false);
         // Hiding the area ends picking into Model Range, as a box that is not drawn is no longer
         // picked into (`ref_edit::window_shown`).
-        if ui.selectable_label(shown, t(ui, crate::nexus_i18n::t(ui, "Load/Save"))).clicked() {
+        // Framed as the buttons beside it: unselected, a selectable label reads as plain text.
+        let load = egui::Button::new(crate::nexus_i18n::t(ui, "Load/Save")).selected(shown);
+        if ui.add(load).clicked() {
             d.values.insert("modelArea".into(), json!(!shown));
         }
         if ui.button(t(ui, "Options")).clicked() {

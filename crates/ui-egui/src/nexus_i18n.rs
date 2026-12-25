@@ -11,6 +11,15 @@ pub fn t<'a>(ui: &egui::Ui, text: &'a str) -> &'a str {
     crate::i18n::current(ui.ctx()).tr(text)
 }
 
+/// "Add" on a button that adds an entry to a list. The catalogue's "Add" is the sum of Paste
+/// Special ("Cộng"), so this one has a key of its own.
+pub fn add(ui: &egui::Ui) -> &'static str {
+    match t(ui, "Add item") {
+        "Add item" => "Add",
+        shown => shown,
+    }
+}
+
 /// A message for a message box or toast: its translation when the catalogue has one, else the
 /// text unchanged. Unlike [`crate::i18n::Language::tr`], untranslated text is not branded, as a
 /// message can quote a file or sheet name.
