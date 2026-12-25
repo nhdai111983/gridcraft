@@ -56,9 +56,9 @@ fn a_whole_column_ends_with_its_data_and_too_large_a_selection_says_so() {
 
 #[test]
 fn copying_hands_the_picture_to_the_window_and_saving_writes_the_format_of_the_name() {
-    let mut a = app(&[("cell.set", json!({"cell": "A1", "input": "1"})), ("selection.set", json!({"range": "A1:B2"}))]);
-    a.run("ui.copyPicture", json!({})).unwrap();
-    let mut h = crate::common::harness_with(crate::common::builder().with_size(egui::vec2(1000.0, 700.0)), a, 0);
+    let a = app(&[("cell.set", json!({"cell": "A1", "input": "1"})), ("selection.set", json!({"range": "A1:B2"}))]);
+    let mut h = crate::common::harness_with(crate::common::builder().with_size(egui::vec2(1000.0, 700.0)), a, 4);
+    h.state_mut().run("ui.copyPicture", json!({})).unwrap();
     let mut copied = None;
     for _ in 0..4 {
         h.step();

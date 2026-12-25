@@ -182,6 +182,7 @@ fn paint(app: &SheetApp, range: RangeRef, scale: f32) -> Result<image::RgbaImage
         }
     });
     let textures = raster::Textures::of(&out.textures_delta);
+    out.textures_delta.clear();
     let primitives = ctx.tessellate(std::mem::take(&mut out.shapes), out.pixels_per_point);
     Ok(raster::draw(&primitives, &textures, out.pixels_per_point, [w as u32, h as u32]))
 }
