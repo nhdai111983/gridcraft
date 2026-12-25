@@ -139,12 +139,17 @@ pub(super) fn format_cells(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dialog
                     }
                 }
             });
-            let mut indent = st.align.indent as f32;
-            form::slider(ui, egui::Slider::new(&mut indent, 0.0..=15.0).text(lang.tr("Indent")));
-            st.align.indent = indent as u8;
+            // NexusOffice: whole steps ("0", not "0.00"); an indent past the slider stays until moved.
+            let mut indent = st.align.indent;
+            if form::slider(ui, egui::Slider::new(&mut indent, 0..=15).text(lang.tr("Indent"))).changed() {
+                st.align.indent = indent;
+            }
             let mut rot = if st.align.rotation == 255 { 0.0 } else { st.align.rotation as f32 };
-            form::slider(ui, egui::Slider::new(&mut rot, -90.0..=90.0).text(lang.tr("Orientation (degrees)")));
-            st.align.rotation = rot as i16;
+            // NexusOffice: only a move sets it. Stacked text (255) has no place on the slider, and
+            // OK on any page of this window turned it level.
+            if form::slider(ui, egui::Slider::new(&mut rot, -90.0..=90.0).text(lang.tr("Orientation (degrees)"))).changed() {
+                st.align.rotation = rot as i16;
+            }
             ui.checkbox(&mut st.align.wrap, lang.tr("Wrap text"));
             ui.checkbox(&mut st.align.shrink, lang.tr("Shrink to fit"));
         }
@@ -198,16 +203,17 @@ pub(super) fn format_cells(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dialog
                     st.borders.right = line;
                 }
             });
-            for (n, slot) in [
-                ("Top", &mut st.borders.top),
-                ("Bottom", &mut st.borders.bottom),
-                ("Left", &mut st.borders.left),
-                ("Right", &mut st.borders.right),
-                ("Diagonal ↘", &mut st.borders.diag_down),
-                ("Diagonal ↗", &mut st.borders.diag_up),
-            ] {
-                let n = lang.tr(n);
-                ui.horizontal(|ui| {
+            // NexusOffice: a grid, so the line styles of every side stand under one another.
+            egui::Grid::new("format_cells_borders").num_columns(8).show(ui, |ui| {
+                for (n, slot) in [
+                    ("Top", &mut st.borders.top),
+                    ("Bottom", &mut st.borders.bottom),
+                    ("Left", &mut st.borders.left),
+                    ("Right", &mut st.borders.right),
+                    ("Diagonal ↘", &mut st.borders.diag_down),
+                    ("Diagonal ↗", &mut st.borders.diag_up),
+                ] {
+                    let n = lang.tr(n);
                     ui.label(format!("{n}:"));
                     for (s, label) in [
                         (BorderStyle::None, "none"),
@@ -226,8 +232,9 @@ pub(super) fn format_cells(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dialog
                             slot.style = s;
                         }
                     }
-                });
-            }
+                    ui.end_row();
+                }
+            });
             let theme = app.session.active().map(|doc| &doc.wb.theme).cloned().unwrap_or_default();
             crate::border_preview::sample(ui, &st.borders, &theme);
         }

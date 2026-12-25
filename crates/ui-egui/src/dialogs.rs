@@ -25,6 +25,8 @@ mod insert_function;
 mod names;
 // NexusOffice: numbers typed the interface's regional way.
 mod nexus_locale;
+mod nexus_number;
+mod nexus_print_titles;
 // NexusOffice: the shared "Lưu thay đổi?" prompt when embedded.
 mod nexus_save;
 // NexusOffice: the window that asks for a new PivotTable's source and place.
@@ -45,7 +47,7 @@ use find::go_to_entries;
 pub(crate) use names::insert_name;
 use names::pasteable_names;
 use nexus_locale::localize_solver_numbers;
-pub(crate) use nexus_whatif::show_answer;
+pub(crate) use nexus_whatif::{show_answer, trace};
 pub(crate) use ref_edit::SHEET_DELETED;
 pub(crate) use show::build_params;
 pub use show::show;
@@ -665,6 +667,17 @@ impl Dialog {
                     ],
                     json!({"target": "https://"}),
                 );
+                // NexusOffice: the cell's own text is what the link shows, as in Excel; left as it
+                // is, it isn't sent, so a number or a formula stays one.
+                if let Some(doc) = app.session.active()
+                    && let Some(sheet) = doc.wb.active()
+                {
+                    let text = gridcraft_engine::display::cell_text(&doc.wb, sheet, doc.selection.active);
+                    if !text.is_empty() {
+                        d.values.insert("text".into(), json!(text));
+                        d.original_link_text = Some(text);
+                    }
+                }
                 if let Some(doc) = app.session.active()
                     && let Some(sheet) = doc.wb.active()
                     && let Some(link) = sheet.hyperlinks.get(&doc.selection.active)
@@ -688,7 +701,9 @@ impl Dialog {
                     Text { key: "location", label: "Location Range:" },
                     Check { key: "markers", label: "Markers" },
                 ],
-                json!({"range": sel, "location": active, "type": p("type")}),
+                // NexusOffice: with data selected, where they go is left to the person, as in Excel:
+                // the first selected cell holds data, which the sparkline would sit on.
+                json!({"range": sel, "location": if sel == active { active.as_str() } else { "" }, "type": p("type")}),
             ),
             "headerFooter" => Dialog::form(
                 "headerFooter",
@@ -704,6 +719,9 @@ impl Dialog {
                     json!({"header": header, "footer": footer})
                 },
             ),
+            // NexusOffice: Print Titles, as Excel's Sheet page: the rows and columns every printed
+            // page repeats. The button opened the margins, with nowhere to name them.
+            "pageSetup" if p("tab").as_str() == Some("Sheet") => nexus_print_titles::open(app),
             "pageSetup" => {
                 // Opens on the active sheet's saved margins and page order, so OK without edits
                 // rewrites them unchanged. One `pageLayout.pageSetup` sets them all: one undo step.

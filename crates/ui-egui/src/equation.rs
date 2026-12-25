@@ -248,7 +248,7 @@ pub fn editor(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dialog, confirm: &m
             paint_at(&ui.painter().with_clip_rect(card), o, list, t.cell_text, s);
         }
         _ => {
-            let hint = if text.trim().is_empty() { "Type an equation in LaTeX, such as x^2 + y^2 = r^2" } else { "" };
+            let hint = if text.trim().is_empty() { crate::nexus_i18n::t(ui, "Type an equation in LaTeX, such as x^2 + y^2 = r^2") } else { "" };
             ui.painter().text(card.center(), egui::Align2::CENTER_CENTER, hint, theme::ui_font(12.0), t.sheet_control_text);
         }
     }

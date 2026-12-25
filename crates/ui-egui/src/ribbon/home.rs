@@ -764,9 +764,9 @@ fn number_combo(app: &mut SheetApp, ui: &mut Ui, st: &Style) {
         .map(|n| {
             let code = number_format_code(region, n);
             let preview = app.session.active().map(|d| gridcraft_engine::display::format(&sample, code, &d.wb).text).unwrap_or_default();
-            (*n, format!("{:<12}   {preview}", lang.tr(n)))
+            (*n, format!("{}\t{preview}", lang.tr(n)))
         })
-        .chain(std::iter::once(("__more", format!("{:>12}", lang.tr("More Number Formats…")))))
+        .chain(std::iter::once(("__more", lang.tr("More Number Formats…").to_string())))
         .collect();
     if let ComboResult::Picked(value) = editable_combo(ui, &resp, "number", &current, &items, forced) {
         match value.as_str() {

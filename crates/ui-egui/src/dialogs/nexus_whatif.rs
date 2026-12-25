@@ -148,9 +148,7 @@ pub(crate) fn show_answer(app: &mut SheetApp, id: &str) -> bool {
             return true;
         }
         "formulas.tracePrecedents" | "formulas.traceDependents" => {
-            if let Ok(found) = app.run(id, json!({})) {
-                app.grid.trace = crate::grid::Trace::new(app, found);
-            }
+            trace(app, id);
             return true;
         }
         _ => {
@@ -165,6 +163,19 @@ pub(crate) fn show_answer(app: &mut SheetApp, id: &str) -> bool {
     }
     app.open_dialog(dialog, json!({}));
     true
+}
+
+/// Trace Precedents and Trace Dependents: draws the arrows, or says that the cell has none (the
+/// buttons did nothing there, as if broken).
+pub(crate) fn trace(app: &mut SheetApp, id: &str) {
+    let Ok(found) = app.run(id, json!({})) else { return };
+    if found.as_array().is_some_and(Vec::is_empty) {
+        let why =
+            if id == "formulas.tracePrecedents" { "This cell has no formula that refers to other cells." } else { "No formula refers to this cell." };
+        app.toast = Some((app.ui.language.tr(why).to_string(), crate::clock::now_ms()));
+        return;
+    }
+    app.grid.trace = crate::grid::Trace::new(app, found);
 }
 
 /// The Insert Function category a Function Library command lists.

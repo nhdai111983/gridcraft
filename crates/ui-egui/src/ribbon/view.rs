@@ -89,15 +89,19 @@ pub(super) fn view(app: &mut SheetApp, ui: &mut Ui) {
     });
     sep(ui);
     group(ui, app, "Window", |ui, app| {
-        let __k = big_button(ui, Icon::NewFile, "New\nWindow", "New Window", false);
-        control_keytip(app, ui, &__k, "view.newWindow");
-        if __k.clicked() {
-            act(app, "view.newWindow", json!({}));
-        }
-        let __k = big_button(ui, Icon::Table, "Arrange\nAll", "Arrange All", false);
-        control_keytip(app, ui, &__k, "view.arrangeAll");
-        if __k.clicked() {
-            app.open_dialog("arrangeAll", json!({}));
+        // NexusOffice: a workbook in a tab of the NexusOffice window has no windows of its own to
+        // add, tile or switch between (the tabs do that); these buttons did nothing there.
+        if !app.embedded {
+            let __k = big_button(ui, Icon::NewFile, "New\nWindow", "New Window", false);
+            control_keytip(app, ui, &__k, "view.newWindow");
+            if __k.clicked() {
+                act(app, "view.newWindow", json!({}));
+            }
+            let __k = big_button(ui, Icon::Table, "Arrange\nAll", "Arrange All", false);
+            control_keytip(app, ui, &__k, "view.arrangeAll");
+            if __k.clicked() {
+                app.open_dialog("arrangeAll", json!({}));
+            }
         }
         let fp = big_button(ui, Icon::Freeze, "Freeze\nPanes", "Freeze Panes", true);
         for sequence in keytip_table::group_extension(
@@ -118,7 +122,9 @@ pub(super) fn view(app: &mut SheetApp, ui: &mut Ui) {
                 ],
             );
         });
-        switch_windows(app, ui);
+        if !app.embedded {
+            switch_windows(app, ui);
+        }
         stack(ui, |ui| {
             let mode = app.ui.theme_mode();
             let label = match mode {

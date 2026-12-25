@@ -49,7 +49,8 @@ pub fn legend_entries(chart: &Chart, data: &ChartData) -> Vec<(String, Rgba, Swa
                 return vec![];
             }
             let total = data.series.first().map(|s| s.color).unwrap_or(TEXT);
-            vec![("Increase".into(), UP, Swatch::Box), ("Decrease".into(), DOWN, Swatch::Box), ("Total".into(), total, Swatch::Box)]
+            let [up, down, sum] = super::kinds::waterfall_words(data.locale);
+            vec![(up.into(), UP, Swatch::Box), (down.into(), DOWN, Swatch::Box), (sum.into(), total, Swatch::Box)]
         }
         _ => {
             let series = data.series.iter().take(MAX_SERIES);

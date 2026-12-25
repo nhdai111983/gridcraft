@@ -57,6 +57,11 @@ pub(super) fn histogram(ctx: &mut Ctx, chart: &Chart, data: &ChartData, area: Bx
 
 // ---------------------------------------------------------------- waterfall
 
+/// NexusOffice: what a waterfall's legend and its added bar say, in the workbook's region.
+pub(super) fn waterfall_words(locale: gridcraft_core::Locale) -> [&'static str; 3] {
+    if locale == gridcraft_core::Locale::ViVn { ["Tăng", "Giảm", "Tổng"] } else { ["Increase", "Decrease", "Total"] }
+}
+
 pub(super) fn waterfall(ctx: &mut Ctx, chart: &Chart, data: &ChartData, area: Bx) {
     let Some(s) = data.series.first() else { return };
     let mut ncat = data.categories.len().max(s.values.len()).min(MAX_CATS);
@@ -66,12 +71,16 @@ pub(super) fn waterfall(ctx: &mut Ctx, chart: &Chart, data: &ChartData, area: Bx
     let mut labels: Vec<String> = (0..ncat).map(|j| cat_label(data, j)).collect();
     let mut vals: Vec<f64> = (0..ncat).map(|j| s.values.get(j).copied().flatten().unwrap_or(0.0)).collect();
     let mut is_total = vec![false; ncat];
-    let last_total = labels.last().is_some_and(|l| l.to_lowercase().contains("total"));
+    let last_total = labels.last().is_some_and(|l| {
+        // NexusOffice: a Vietnamese list's last row, "Tổng cộng", is its total as well.
+        let l = l.to_lowercase();
+        l.contains("total") || l.starts_with("tổng")
+    });
     if let Some(t) = is_total.last_mut() {
         *t = last_total;
     }
     if !last_total {
-        labels.push("Total".into());
+        labels.push(waterfall_words(data.locale)[2].into());
         vals.push(0.0);
         is_total.push(true);
         ncat += 1;
