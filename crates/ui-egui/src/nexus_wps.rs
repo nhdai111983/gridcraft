@@ -485,7 +485,7 @@ pub enum Fold {
 /// commands used more often than those of the groups before it.
 const KEEP_OPEN: &str = "Editing";
 /// The first groups of a tab that stay open longer than [`KEEP_OPEN`].
-const FIRST_GROUPS: usize = 3;
+const FIRST_GROUPS: usize = 4;
 
 /// Decides how each group of a tab is shown in a strip `width` points wide, given the widths of
 /// the groups in full and as buttons (0 or junk: not measured yet, taken as no width, so the group
@@ -1199,9 +1199,10 @@ mod tests {
             }
             assert_eq!(open_before, full.len(), "all open in a wide window");
         }
-        // The kept group outlasts the ones before it, but not the first three.
-        assert_eq!(plan_groups(&[100.0; 5], &[40.0; 5], 330.0, Some(4)), [Fold::Open, Fold::Open, Fold::Button, Fold::Button, Fold::Button]);
-        assert_eq!(plan_groups(&[100.0; 5], &[40.0; 5], 450.0, Some(4)), [Fold::Open, Fold::Open, Fold::Open, Fold::Button, Fold::Open]);
+        // The kept group outlasts the one before it, but not the first four.
+        let folded = |width: f32| plan_groups(&[100.0; 6], &[40.0; 6], width, Some(5)).iter().map(|f| *f == Fold::Button).collect::<Vec<_>>();
+        assert_eq!(folded(550.0), [false, false, false, false, true, false]);
+        assert_eq!(folded(490.0), [false, false, false, false, true, true]);
         assert_eq!(plan_groups(&[], &[], 100.0, None), []);
         assert_eq!(plan_groups(&[f32::NAN, 0.0], &[50.0], 10.0, Some(9)), [Fold::Open, Fold::Open], "not measured: drawn, then measured");
     }
