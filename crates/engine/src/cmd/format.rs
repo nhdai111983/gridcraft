@@ -655,6 +655,13 @@ fn merge(s: &mut Session, p: &Json, how: &str) -> Result<Json> {
     let ranges = target_ranges(s, p)?;
     let how =
         if how == "center" && s.doc()?.wb.sheet(sheet).is_some_and(|sh| ranges.iter().all(|r| sh.merges.contains(r))) { "unmerge" } else { how };
+    // A table can't hold merged cells: merging would empty its rows, and Excel repairs such a file.
+    let in_table = |r: &RangeRef| {
+        !r.is_single() && s.doc().is_ok_and(|d| d.wb.sheet(sheet).is_some_and(|sh| sh.tables.iter().any(|t| t.range.contains_range(r))))
+    };
+    if how != "unmerge" && ranges.iter().any(in_table) {
+        return Err(EngineError::Other("Cells in a table can't be merged. Convert the table to a range first.".into()));
+    }
     edit(s, |cx| {
         let mut touched = Vec::new();
         // Areas whose merging changes: a merged cell blocks a dynamic array's spill.
@@ -858,6 +865,21 @@ mod tests {
         assert_eq!(v(&mut s, "B1"), Json::Null);
         assert_eq!(v(&mut s, "B2"), Json::Null);
         assert_eq!(v(&mut s, "D1"), json!(4.0));
+    }
+
+    /// Merging inside a table is refused and changes nothing: Excel has no merged cells in tables.
+    #[test]
+    fn cells_in_a_table_are_not_merged() {
+        let mut s = crate::Session::new();
+        s.new_workbook();
+        s.execute("range.setValues", json!({"range": "A1", "values": [["a", "b"], [1, 2], [3, 4]]})).unwrap();
+        s.execute("insert.table", json!({"range": "A1:B3"})).unwrap();
+        for id in ["home.mergeCenter", "home.mergeAcross", "home.mergeCells"] {
+            assert!(s.execute(id, json!({"range": "A2:B3"})).is_err(), "{id}");
+        }
+        assert_eq!(s.execute("cell.get", json!({"cell": "B3"})).unwrap()["value"], json!(4.0));
+        s.execute("home.mergeCells", json!({"range": "A5:B6"})).unwrap();
+        s.execute("home.unmergeCells", json!({"range": "A1:B6"})).unwrap();
     }
 
     #[test]
