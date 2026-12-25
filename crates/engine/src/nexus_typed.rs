@@ -186,6 +186,15 @@ pub(crate) fn pivot_value_name(locale: gridcraft_core::Locale, func: gridcraft_m
     format!("{what} của {field}")
 }
 
+/// The column headers a forecast sheet writes: the timeline's and the values' when the data has
+/// none, then the forecast's and its two bounds' for the value column `of`.
+pub(crate) fn forecast_words(locale: gridcraft_core::Locale) -> [&'static str; 5] {
+    match locale {
+        gridcraft_core::Locale::ViVn => ["Mốc thời gian", "Giá trị", "Dự báo", "Cận dưới tin cậy", "Cận trên tin cậy"],
+        _ => ["Timeline", "Values", "Forecast", "Lower Confidence Bound", "Upper Confidence Bound"],
+    }
+}
+
 /// The word new table headers are named with (`Column1`; `Cột1` in a Vietnamese region, as
 /// Excel names them in the system's language).
 pub(crate) fn column_word(locale: gridcraft_core::Locale) -> &'static str {
@@ -224,6 +233,29 @@ mod pivot_label_tests {
         }
         s.execute("pivot.valueSettings", json!({"index": 0, "func": "average"})).unwrap();
         assert!(shown(&s).iter().any(|l| l == "Trung bình của Tiền"), "{:?}", shown(&s));
+    }
+
+    /// A forecast sheet names its columns in the workbook's language.
+    #[test]
+    fn a_vietnamese_forecast_sheet_has_vietnamese_headers() {
+        for (locale, want) in [
+            (gridcraft_core::Locale::ViVn, ["Mốc thời gian", "Giá trị", "Dự báo(Giá trị)", "Cận dưới tin cậy(Giá trị)"]),
+            (gridcraft_core::Locale::EnUs, ["Timeline", "Values", "Forecast(Values)", "Lower Confidence Bound(Values)"]),
+        ] {
+            let mut s = Session::new();
+            s.new_workbook();
+            std::sync::Arc::make_mut(&mut s.doc_mut().unwrap().wb).locale = locale;
+            for i in 1..=6 {
+                s.execute("cell.set", json!({"cell": format!("A{i}"), "input": i.to_string()})).unwrap();
+                s.execute("cell.set", json!({"cell": format!("B{i}"), "input": (i * 10 + i % 2).to_string()})).unwrap();
+            }
+            s.execute("selection.set", json!({"range": "A1:B6"})).unwrap();
+            s.execute("data.forecastSheet", json!({})).unwrap();
+            let wb = &s.doc().unwrap().wb;
+            let sheet = wb.sheet(wb.active_sheet()).unwrap();
+            let headers: Vec<String> = (0..4).map(|col| crate::display::cell_text(wb, sheet, gridcraft_core::CellRef::new(0, col))).collect();
+            assert_eq!(headers, want);
+        }
     }
 
     /// Subtotal names its rows in the workbook's language too, and still adds the same figures.

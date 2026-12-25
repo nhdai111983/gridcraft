@@ -335,10 +335,10 @@ fn solver_options(ui: &mut egui::Ui, d: &mut Dialog, edit: impl Fn(&mut egui::Ui
     let mut done = false;
     egui::Grid::new("solverOptions").num_columns(2).spacing(vec2(8.0, 6.0)).show(ui, |ui| {
         for (title, keys) in [("All Methods", &SOLVER_OPTIONS[..2]), ("Evolutionary", &SOLVER_OPTIONS[2..])] {
-            ui.label(egui::RichText::new(title).strong());
+            ui.label(egui::RichText::new(t(ui, title)).strong());
             ui.end_row();
             for (key, label, _) in keys {
-                ui.label(*label);
+                ui.label(t(ui, label));
                 edit(ui, d, key, 100.0, label);
                 ui.end_row();
             }
@@ -352,7 +352,7 @@ fn solver_options(ui: &mut egui::Ui, d: &mut Dialog, edit: impl Fn(&mut egui::Ui
         if ui.add(form::primary(ui, "  OK  ")).clicked() {
             done = true;
         }
-        if ui.add(form::button(" Cancel ")).clicked() {
+        if ui.add(form::button(t(ui, "Cancel"))).clicked() {
             cancel_solver_options(d);
         }
     });

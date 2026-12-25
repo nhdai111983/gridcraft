@@ -220,7 +220,8 @@ fn forecast_sheet(s: &mut Session, p: &Json) -> Result<Json> {
         Some(v) if header && !v.is_empty() => v.display(),
         _ => fallback.to_string(),
     };
-    let (tname, vname) = (name_of(tcells.first(), "Timeline"), name_of(vcells.first(), "Values"));
+    let [timeline_word, values_word, forecast_word, lower_word, upper_word] = crate::nexus_typed::forecast_words(crate::display::locale(&d.wb));
+    let (tname, vname) = (name_of(tcells.first(), timeline_word), name_of(vcells.first(), values_word));
     let skip = usize::from(header);
     let mut rows: Vec<(f64, Value)> = Vec::new();
     for (t, v) in tcells.iter().zip(&vcells).skip(skip) {
@@ -312,10 +313,10 @@ fn forecast_sheet(s: &mut Session, p: &Json) -> Result<Json> {
     if let Some(a) = opts.aggregate {
         tail.push_str(&format!(",{a}"));
     }
-    let mut headers = vec![tname, vname.clone(), format!("Forecast({vname})")];
+    let mut headers = vec![tname, vname.clone(), format!("{forecast_word}({vname})")];
     if opts.confidence.is_some() {
-        headers.push(format!("Lower Confidence Bound({vname})"));
-        headers.push(format!("Upper Confidence Bound({vname})"));
+        headers.push(format!("{lower_word}({vname})"));
+        headers.push(format!("{upper_word}({vname})"));
     }
     // Table column names are unique.
     for i in 1..headers.len() {

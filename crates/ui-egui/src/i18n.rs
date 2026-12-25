@@ -448,6 +448,17 @@ fn name_sort_key(name: &str) -> String {
 mod tests {
     use super::*;
 
+    /// Names a gallery or menu draws in a loop from a list have their Vietnamese: no audit of
+    /// the literals in the code sees them.
+    #[test]
+    fn listed_names_are_translated_to_vietnamese() {
+        let mut names: Vec<&str> = gridcraft_engine::math::GALLERY.iter().map(|(name, _)| *name).collect();
+        names.extend(crate::equation::QUICK.iter().map(|(_, _, tip)| *tip));
+        names.extend(gridcraft_engine::cmd::wordart::STYLES.iter().map(|s| s.name));
+        let missing: Vec<&str> = names.into_iter().filter(|n| Language::Vi.translated(n).is_none()).collect();
+        assert!(missing.is_empty(), "no Vietnamese for {missing:?}");
+    }
+
     /// Every shipped catalog names GridCraft's own Diagram and Decorative Text features, and
     /// Diagram never repeats that catalog's chart word (both sit on the Insert tab).
     #[test]
