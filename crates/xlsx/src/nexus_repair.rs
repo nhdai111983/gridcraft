@@ -111,13 +111,14 @@ fn hides_damage(bytes: &[u8], stop: &AtomicBool) -> bool {
         if stop.load(Ordering::Relaxed) {
             return false;
         }
-        let (data, state) = e.unpack(MAX_PART.min(left));
-        left = left.saturating_sub(data.len() as u64);
+        let mut sums = mend::Sums::default();
+        let (size, state) = e.stream(MAX_PART.min(left), &mut |piece| sums.add(piece));
+        left = left.saturating_sub(size);
         match state {
             State::TooLarge => return false,
             State::BadChecksum => return true,
             State::Partial if e.size_known() => return true,
-            State::Whole | State::Partial if !data.is_empty() && !mend::whole(&data) => return true,
+            State::Whole | State::Partial if size > 0 && !sums.add_up() && !mend::whole(&e.unpack(MAX_PART).0) => return true,
             State::Whole | State::Partial => {}
         }
     }

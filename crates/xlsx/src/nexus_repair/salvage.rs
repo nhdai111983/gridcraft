@@ -173,10 +173,17 @@ impl Entry<'_> {
 
     /// Unpacks the entry as far as it goes, `limit` bytes at most.
     pub(super) fn unpack(&self, limit: u64) -> (Vec<u8>, State) {
+        let mut out = Vec::new();
+        let (_, state) = self.stream(limit, &mut |piece| out.extend_from_slice(piece));
+        if state == State::TooLarge { (Vec::new(), state) } else { (out, state) }
+    }
+
+    /// Hands the entry's bytes to `sink` as they are unpacked, `limit` at most; how many there were.
+    pub(super) fn stream(&self, limit: u64, sink: &mut dyn FnMut(&[u8])) -> (u64, State) {
         if self.size.is_some_and(|s| s > limit) {
-            return (Vec::new(), State::TooLarge);
+            return (0, State::TooLarge);
         }
-        let Ok(packed) = u32::try_from(self.data.len()) else { return (Vec::new(), State::TooLarge) };
+        let Ok(packed) = u32::try_from(self.data.len()) else { return (0, State::TooLarge) };
         // The entry alone, behind a header made for what is left of it.
         let mut header = LOCAL.to_vec();
         for field in [20u16, 0, self.method, 0, 0x21] {
@@ -190,27 +197,28 @@ impl Entry<'_> {
         header.extend_from_slice(&0u16.to_le_bytes());
         header.push(b'p');
         let mut source = header.as_slice().chain(self.data);
-        let Ok(Some(mut file)) = zip::read::read_zipfile_from_stream(&mut source) else { return (Vec::new(), State::Partial) };
-        let mut out = Vec::new();
+        let Ok(Some(mut file)) = zip::read::read_zipfile_from_stream(&mut source) else { return (0, State::Partial) };
+        let mut size = 0u64;
         let mut buf = [0u8; 16 * 1024];
         let ended = loop {
             match file.read(&mut buf) {
                 Ok(0) => break true,
                 Ok(n) => {
-                    if (out.len() as u64).saturating_add(n as u64) > limit {
-                        return (Vec::new(), State::TooLarge);
+                    size = size.saturating_add(n as u64);
+                    if size > limit {
+                        return (size, State::TooLarge);
                     }
-                    out.extend_from_slice(buf.get(..n).unwrap_or_default());
+                    sink(buf.get(..n).unwrap_or_default());
                 }
                 Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
                 Err(_) => break false,
             }
         };
-        let state = match (ended && self.crc.is_some(), self.size == Some(out.len() as u64)) {
+        let state = match (ended && self.crc.is_some(), self.size == Some(size)) {
             (true, true) => State::Whole,
             (false, true) => State::BadChecksum,
             _ => State::Partial,
         };
-        (out, state)
+        (size, state)
     }
 }

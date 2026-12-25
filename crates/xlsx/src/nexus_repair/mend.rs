@@ -134,6 +134,52 @@ impl Tag<'_> {
     }
 }
 
+/// How many bytes, each looked at with the one after it, `is` says yes to. Counted in runs short
+/// enough for a byte to hold the count, which the compiler does many at a time.
+fn tally(data: &[u8], is: impl Fn(u8, u8) -> bool) -> usize {
+    let next = data.get(1..).unwrap_or_default();
+    data.chunks(255).zip(next.chunks(255)).map(|(a, b)| usize::from(a.iter().zip(b).map(|(a, b)| u8::from(is(*a, *b))).sum::<u8>())).sum()
+}
+
+/// Counts of a part's markup, taken piece by piece as it is unpacked, so none of it is kept.
+#[derive(Default)]
+pub(super) struct Sums {
+    tags: usize,
+    ends: usize,
+    empty: usize,
+    other: usize,
+    closed: usize,
+    quotes: usize,
+    no_text: usize,
+    /// The last byte of the piece before.
+    last: u8,
+}
+
+impl Sums {
+    pub(super) fn add(&mut self, piece: &[u8]) {
+        let Some((first, last)) = piece.first().zip(piece.last()) else { return };
+        let seam = [self.last, *first];
+        for pairs in [&seam[..], piece] {
+            self.ends += tally(pairs, |a, b| a == b'<' && b == b'/');
+            self.empty += tally(pairs, |a, b| a == b'/' && b == b'>');
+            self.other += tally(pairs, |a, b| a == b'<' && (b == b'!' || b == b'?'));
+            // Single bytes by the second of each pair: a piece's first is the seam's second.
+            self.tags += tally(pairs, |_, b| b == b'<');
+            self.closed += tally(pairs, |_, b| b == b'>');
+            self.quotes += tally(pairs, |_, b| b == b'"');
+            self.no_text += tally(pairs, |_, b| is_no_text(b));
+        }
+        self.last = *last;
+    }
+
+    /// Whether the markup adds up: as many ends as starts, nothing in it that is no text, and
+    /// quotes in pairs. A part that was cut, or lost a piece, doesn't. Far quicker than [`whole`],
+    /// and what it says yes to needs no closer look; a no may only mean an unusual way of writing.
+    pub(super) fn add_up(&self) -> bool {
+        self.tags == 2 * self.ends + self.empty + self.other && self.tags == self.closed && self.quotes.is_multiple_of(2) && self.no_text == 0
+    }
+}
+
 /// Whether the markup of a part is whole: each element closed in its turn, up to the root. The
 /// reader is lenient about this and says nothing of what it passed over.
 pub(super) fn whole(data: &[u8]) -> bool {
