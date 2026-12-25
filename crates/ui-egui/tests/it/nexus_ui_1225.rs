@@ -192,3 +192,42 @@ fn check_boxes_side_by_side_stand_apart() {
     }
     assert!(pairs >= 3, "check boxes side by side were found: {pairs}");
 }
+
+/// Every drop-down on the ribbon with a label beside it shares the label's centre line, and the
+/// two settings of View's last group stand in the same two columns, equally high.
+#[test]
+fn drop_downs_are_level_with_their_labels() {
+    for wps in [false, true] {
+        // Wide enough for every group to stand open.
+        let mut h = compact(crate::support::blank_session(), (2600.0, 900.0));
+        h.state_mut().wps = wps;
+        let mut settings = Vec::new();
+        for tab in ["Home", "Insert", "Draw", "Page Layout", "Formulas", "Data", "Review", "View", "Automate"] {
+            open_tab(&mut h, tab);
+            let boxes: Vec<_> = h.query_all_by_role(Role::ComboBox).map(|n| (n.accesskit_node().label().unwrap_or_default(), n.rect())).collect();
+            for (name, drop_down) in boxes {
+                let Some(label) = h.query_all_by_role(Role::Label).find(|n| n.accesskit_node().value().as_deref() == Some(name.as_str())) else {
+                    continue;
+                };
+                let label = label.rect();
+                assert!(
+                    (label.center().y - drop_down.center().y).abs() <= 1.0 && label.right() <= drop_down.left(),
+                    "{tab}, compact {wps}: {name:?} at {label:?}, its box at {drop_down:?}"
+                );
+                settings.push((name, label, drop_down));
+            }
+        }
+        let find = |key: &str| {
+            settings.iter().find(|(name, ..)| name == Language::Vi.tr(key)).unwrap_or_else(|| panic!("{key}, compact {wps}: {settings:?}"))
+        };
+        find("Display theme");
+        let ((_, size_label, size), (_, language_label, language)) = (find("Interface size"), find("Interface language"));
+        assert!((size_label.left() - language_label.left()).abs() < 0.5 && (size.left() - language.left()).abs() < 0.5, "compact {wps}: two columns");
+        assert!((size.height() - language.height()).abs() < 0.5 && (size.width() - language.width()).abs() < 0.5, "compact {wps}: boxes alike");
+        assert!(size.bottom() <= language.top(), "compact {wps}: one under the other");
+        // Their frames are drawn whole: inside what the row of large buttons takes, with a point to spare.
+        open_tab(&mut h, "View");
+        let row = button(&h, "100%");
+        assert!(size.top() >= row.top() && language.bottom() + 1.0 <= row.bottom(), "compact {wps}: {size:?} and {language:?} in {row:?}");
+    }
+}

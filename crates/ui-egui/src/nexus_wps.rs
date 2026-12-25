@@ -884,6 +884,39 @@ pub(crate) fn compact_stack(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
     }
 }
 
+/// Height of a [`setting`]: two of them, with their frames, fit in the strip's content.
+const SETTING_H: f32 = 23.0;
+
+/// The font of a [`setting`]'s label.
+fn setting_font() -> egui::FontId {
+    theme::ui_font(11.5)
+}
+
+/// The width of a column that holds each of `labels` (see [`setting`]).
+pub(crate) fn setting_width(ui: &Ui, labels: &[&str]) -> f32 {
+    labels.iter().map(|l| ui.painter().layout_no_wrap((*l).to_string(), setting_font(), Color32::PLACEHOLDER).size().x.ceil()).fold(0.0, f32::max)
+}
+
+/// A setting on the ribbon: its label in a column `width` wide, then the control `add` draws, on
+/// one centre line. Settings under one another with the same `width` stand in two columns. `add`
+/// gets the label's response, to name its control with `labelled_by`.
+pub(crate) fn setting(ui: &mut Ui, width: f32, label: &str, add: impl FnOnce(&mut Ui, &Response)) {
+    let t = Tokens::get(ui.ctx());
+    let row = egui::Layout::left_to_right(egui::Align::Center);
+    ui.allocate_ui_with_layout(vec2(ui.available_width(), SETTING_H), row, |ui| {
+        let s = ui.spacing_mut();
+        s.item_spacing.x = 8.0;
+        s.interact_size.y = SETTING_H;
+        let label = ui
+            .allocate_ui_with_layout(vec2(width, SETTING_H), row, |ui| {
+                ui.set_min_size(vec2(width, SETTING_H));
+                ui.label(egui::RichText::new(label).font(setting_font()).color(t.text_dim))
+            })
+            .inner;
+        add(ui, &label);
+    });
+}
+
 /// How a [`compact_stack`] lays its controls out.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum StackFit {
