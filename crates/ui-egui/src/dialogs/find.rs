@@ -6,7 +6,7 @@ use crate::nexus_form as form;
 use crate::nexus_i18n::t;
 
 /// Draws the Find/Replace form with case, whole-cell and workbook options, requests field focus once, and runs find/replace with the current parameters.
-pub(super) fn find(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dialog) {
+pub(super) fn find(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dialog, open: &mut bool) {
     // The dialog stays open over the sheet, so Undo and Redo reach the workbook (a Replace All
     // is undone without closing it first); inside a text box they edit the typed text instead.
     // A modal message blocks workbook shortcuts; otherwise use the grid's own shortcut table.
@@ -115,6 +115,10 @@ pub(super) fn find(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dialog) {
                     Err(e) => app.message = Some(("Find and Replace".into(), crate::clean_error(&e))),
                 }
             }
+        }
+        // NexusOffice: a way out in the row, last, as in every dialog.
+        if ui.add(form::button(t(ui, "Close"))).clicked() {
+            *open = false;
         }
     });
     if let Some(r) = &d.result

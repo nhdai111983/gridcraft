@@ -54,7 +54,7 @@ pub(super) fn insert(app: &mut SheetApp, ui: &mut Ui) {
                 ("Text Box", "textBox"),
             ] {
                 if ui.button(crate::nexus_i18n::t(ui, label)).clicked() {
-                    act(app, "insert.shape", json!({"kind": kind}));
+                    crate::objects::insert_shape(app, kind);
                 }
             }
             // NexusOffice: a list, process, cycle… drawn as shapes, in this menu: the Insert tab

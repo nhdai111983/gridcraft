@@ -156,15 +156,11 @@ pub(super) fn formulas(app: &mut SheetApp, ui: &mut Ui) {
     sep(ui);
     group(ui, app, "Formula Auditing", |ui, app| {
         stack(ui, |ui| {
-            if small_button(ui, Icon::Trace, "Trace Precedents", "Trace Precedents", false).clicked()
-                && let Ok(r) = app.run("formulas.tracePrecedents", json!({}))
-            {
-                app.grid.trace = crate::grid::Trace::new(app, r);
+            if small_button(ui, Icon::Trace, "Trace Precedents", "Trace Precedents", false).clicked() {
+                crate::dialogs::trace(app, "formulas.tracePrecedents");
             }
-            if small_button(ui, Icon::Trace, "Trace Dependents", "Trace Dependents", false).clicked()
-                && let Ok(r) = app.run("formulas.traceDependents", json!({}))
-            {
-                app.grid.trace = crate::grid::Trace::new(app, r);
+            if small_button(ui, Icon::Trace, "Trace Dependents", "Trace Dependents", false).clicked() {
+                crate::dialogs::trace(app, "formulas.traceDependents");
             }
             if small_button(ui, Icon::Close, "Remove Arrows", "Remove Arrows", false).clicked() {
                 app.grid.trace = None;

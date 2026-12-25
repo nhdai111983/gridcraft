@@ -148,9 +148,7 @@ pub(crate) fn show_answer(app: &mut SheetApp, id: &str) -> bool {
             return true;
         }
         "formulas.tracePrecedents" | "formulas.traceDependents" => {
-            if let Ok(found) = app.run(id, json!({})) {
-                app.grid.trace = crate::grid::Trace::new(app, found);
-            }
+            trace(app, id);
             return true;
         }
         _ => {
@@ -167,6 +165,37 @@ pub(crate) fn show_answer(app: &mut SheetApp, id: &str) -> bool {
     true
 }
 
+/// Trace Precedents and Trace Dependents: draws the arrows, or says that the cell has none (the
+/// buttons did nothing there, as if broken).
+pub(crate) fn trace(app: &mut SheetApp, id: &str) {
+    let Ok(found) = app.run(id, json!({})) else { return };
+    if found.as_array().is_some_and(Vec::is_empty) {
+        let why =
+            if id == "formulas.tracePrecedents" { "This cell has no formula that refers to other cells." } else { "No formula refers to this cell." };
+        app.toast = Some((app.ui.language.tr(why).to_string(), crate::clock::now_ms()));
+        return;
+    }
+    app.grid.trace = crate::grid::Trace::new(app, found);
+}
+
+/// What to say when `id` answered `found` and that is nothing: the sheet looks the same after it.
+pub(crate) fn nothing_to_act_on(app: &SheetApp, id: &str, found: &Json) -> Option<&'static str> {
+    let on = |key: &str| found.get(key).and_then(Json::as_bool) == Some(true);
+    match id {
+        "data.circleInvalid" => {
+            let none = found.get("invalid").and_then(Json::as_array).is_some_and(Vec::is_empty);
+            (none && !on("truncated")).then_some("No cell breaks its validation rule.")
+        }
+        "review.convertToComments" => (found.get("converted") == Some(&json!(0))).then_some("This workbook has no notes."),
+        "review.showAllNotes" => {
+            let notes = |s: &gridcraft_engine::model::Sheet| s.comments.values().any(|c| !c.threaded);
+            let any = app.session.active().and_then(|d| d.wb.active()).is_some_and(notes);
+            (on("on") && !any).then_some("This sheet has no notes.")
+        }
+        _ => None,
+    }
+}
+
 /// The Insert Function category a Function Library command lists.
 fn function_category(id: &str) -> Option<&'static str> {
     Some(match id {
@@ -180,4 +209,25 @@ fn function_category(id: &str) -> Option<&'static str> {
         "formulas.moreFunctions" => "Statistical",
         _ => return None,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn app() -> SheetApp {
+        let mut session = gridcraft_engine::Session::default();
+        session.new_workbook();
+        SheetApp::new(session, Default::default())
+    }
+
+    #[test]
+    fn a_command_that_finds_nothing_says_so() {
+        let mut app = app();
+        for id in ["data.circleInvalid", "review.convertToComments", "review.showAllNotes"] {
+            app.toast = None;
+            app.run(id, json!({})).unwrap();
+            assert!(app.toast.is_some(), "{id}");
+        }
+    }
 }

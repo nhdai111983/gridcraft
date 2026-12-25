@@ -806,6 +806,18 @@ fn wrapped_line_count(line: &str, width: f32, size: f32, bold: bool) -> f32 {
     lines
 }
 
+/// NexusOffice: how tall a line of text stands when turned by `rotation` degrees, or upright with
+/// one letter under another (255).
+fn turned_text_height(text: &str, rotation: i16, size: f32, bold: bool, line: f32) -> f32 {
+    let text = text.replace(['\n', '\r'], "");
+    if rotation == 255 {
+        return text.chars().count() as f32 * size * 96.0 / 72.0 * 1.22 + 5.0;
+    }
+    let angle = f32::from(rotation).to_radians();
+    let width = crate::cmd::format::approx_text_width(&text, size, bold) + 6.0;
+    width * angle.sin().abs() + line * angle.cos().abs()
+}
+
 /// Recomputes an automatic row height from its content: the largest font, and wrapped text.
 /// Rows with a user-set height keep it.
 ///
@@ -908,7 +920,7 @@ pub(crate) fn fit_row_height(wb: &mut Workbook, si: usize, row: u32, sweep: &mut
     // Fast path: rows of default-size, unwrapped content keep the default height.
     let plain = sh.cells.row(row, 0, gridcraft_core::MAX_COLS - 1).all(|(_, cell)| {
         let st = wb.styles.get(cell.style);
-        st.font.size <= gridcraft_model::DEFAULT_FONT_SIZE && !st.align.wrap
+        st.font.size <= gridcraft_model::DEFAULT_FONT_SIZE && !st.align.wrap && st.align.rotation == 0
     });
     if plain {
         if sh.rows.get(&row).is_some_and(|i| i.size.is_some())
@@ -950,6 +962,15 @@ pub(crate) fn fit_row_height(wb: &mut Workbook, si: usize, row: u32, sweep: &mut
         // already fits a bigger font (21pt rows for 16pt text) would otherwise scale it twice.
         let line = (size * 1.8).round().max(gridcraft_model::DEFAULT_ROW_HEIGHT * size / gridcraft_model::DEFAULT_FONT_SIZE);
         let mut lines = 1.0f32;
+        // NexusOffice: turned text needs the row as tall as it reaches, as in Excel (at 45° the row
+        // stayed one line tall and showed a scrap of it).
+        if st.align.rotation != 0 && !st.align.wrap && merge.is_none() {
+            let text = crate::display::cell_text(wb, sh, CellRef::new(row, c));
+            if !text.is_empty() {
+                need = need.max(turned_text_height(&text, st.align.rotation, size, st.font.bold, line).min(546.0));
+            }
+            continue;
+        }
         if !cell.value.is_empty() || cell.formula.is_some() {
             // Only a wrapping cell is laid out over several lines: each explicit line break
             // starts one, and each line folds at the column width.
@@ -981,6 +1002,31 @@ impl Ctx<'_> {
     }
     pub fn touch(&mut self, sheet: usize, c: CellRef) {
         self.changed.push((sheet, c));
+    }
+}
+
+#[cfg(test)]
+mod turned_text_tests {
+    use super::*;
+
+    #[test]
+    fn a_row_grows_to_the_text_turned_in_it_and_shrinks_back() {
+        let mut s = Session::default();
+        s.new_workbook();
+        s.execute("cell.set", serde_json::json!({"cell": "A1", "input": "Tổng cộng các khoản"})).unwrap();
+        s.execute("selection.set", serde_json::json!({"range": "A1"})).unwrap();
+        let height = |s: &Session| s.active().and_then(|d| d.wb.active()).map(|sh| sh.row_height(0)).unwrap();
+        let level = height(&s);
+        let mut turn = |angle: serde_json::Value| {
+            s.execute("home.orientation", serde_json::json!({"angle": angle})).unwrap();
+            height(&s)
+        };
+        let slanted = turn(45.into());
+        let upright = turn(90.into());
+        let stacked = turn("vertical".into());
+        assert!(level < slanted && slanted < upright, "{level} {slanted} {upright}");
+        assert!(stacked > upright, "one letter a line is taller still: {stacked} {upright}");
+        assert_eq!(turn(0.into()), level);
     }
 }
 

@@ -2,6 +2,7 @@
 //! equations and slicers). Painting and hit-testing live in `chartview`.
 
 use egui::{CursorIcon, Pos2, Rect, Vec2};
+use gridcraft_engine::core::{CellRef, MAX_COLS};
 use gridcraft_engine::model::{ObjKind, ObjRef, ShapeKind, Sheet};
 use serde_json::json;
 
@@ -136,6 +137,26 @@ pub fn open_action(sh: &Sheet, o: ObjRef) -> OpenAction {
     }
 }
 
+/// NexusOffice: Insert ▸ Shapes. The shape goes beside the selected cells, not over what they
+/// hold, and stays selected with its handles, ready to move and size. A line leans: level, it lay
+/// hidden on the border of the cells.
+pub(crate) fn insert_shape(app: &mut SheetApp, kind: &str) {
+    let Some(beside) = app.session.active().map(|d| {
+        let r = d.selection.current();
+        CellRef::new(r.start.row, (r.end.col + 1).min(MAX_COLS - 1))
+    }) else {
+        return;
+    };
+    let mut params = json!({"kind": kind, "at": beside.a1()});
+    if kind == "line" {
+        params["height"] = json!(72);
+    }
+    match app.run("insert.shape", params) {
+        Ok(made) => app.select_object_id(made["shape"].as_u64().and_then(|id| u32::try_from(id).ok())),
+        Err(e) => app.message = Some((crate::nexus::APP_NAME.into(), crate::clean_error(&e))),
+    }
+}
+
 impl SheetApp {
     /// Double-click on an object: selects it and opens what edits it (a text box in place, the
     /// Format Chart pane, the equation editor).
@@ -191,6 +212,21 @@ impl SheetApp {
 mod tests {
     use super::*;
     use egui::{pos2, vec2};
+
+    #[test]
+    fn a_new_shape_stands_beside_the_selection_and_is_selected() {
+        let mut session = gridcraft_engine::Session::default();
+        session.new_workbook();
+        session.execute("selection.set", json!({"range": "A5:C7"})).unwrap();
+        let mut app = SheetApp::new(session, Default::default());
+        for kind in ["rectangle", "line"] {
+            insert_shape(&mut app, kind);
+            let chosen = app.selected_object.expect("selected").id;
+            let shape = app.session.active().and_then(|d| d.wb.active()).unwrap().shapes.iter().find(|s| s.id == chosen).unwrap();
+            assert!(shape.anchor.cell.col > 2, "clear of the selected cells");
+            assert!(shape.anchor.height > 0.0, "{kind} can be seen");
+        }
+    }
 
     #[test]
     fn handles_sit_on_the_frame_and_corners_win() {

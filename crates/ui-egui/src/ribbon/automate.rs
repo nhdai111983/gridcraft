@@ -78,10 +78,13 @@ pub(super) fn automate(app: &mut SheetApp, ui: &mut Ui) {
         if __k.clicked() {
             app.open_dialog("commandSearch", json!({}));
         }
-        let __k = big_button(ui, Icon::Agent, "Agent\nControl", "How agents drive GridCraft (MCP / control channel)", false);
-        control_keytip(app, ui, &__k, "agents");
-        if __k.clicked() {
-            app.open_dialog("agents", json!({}));
+        // NexusOffice: the programs its window tells to run aren't part of the NexusOffice suite.
+        if !app.embedded {
+            let __k = big_button(ui, Icon::Agent, "Agent\nControl", "How agents drive GridCraft (MCP / control channel)", false);
+            control_keytip(app, ui, &__k, "agents");
+            if __k.clicked() {
+                app.open_dialog("agents", json!({}));
+            }
         }
         let __k = big_button(ui, Icon::Journal, "Action\nJournal", "Every command run in this session (replayable)", false);
         control_keytip(app, ui, &__k, "journal");
