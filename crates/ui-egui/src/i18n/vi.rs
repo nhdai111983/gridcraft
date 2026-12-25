@@ -1304,6 +1304,7 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
             "Vùng chọn quá lớn để tạo ảnh ({width} × {height} điểm ảnh). Hãy chọn ít ô hơn."
         }
         "The picture couldn't be written: {detail_text}" => "Không ghi được ảnh: {detail_text}",
+        "not a range: `{text}`" => "`{text}` không phải là một vùng ô.",
         "The selected rows or columns are empty." => "Các hàng hoặc cột đang chọn chưa có dữ liệu.",
         "The selected cells are all hidden." => "Các ô đang chọn đều bị ẩn.",
         "The picture's scale must be between 0.5 and 4." => "Tỉ lệ ảnh phải từ 0,5 đến 4.",
