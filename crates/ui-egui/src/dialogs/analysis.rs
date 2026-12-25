@@ -352,7 +352,7 @@ fn solver_options(ui: &mut egui::Ui, d: &mut Dialog, edit: impl Fn(&mut egui::Ui
         if ui.add(form::primary(ui, "  OK  ")).clicked() {
             done = true;
         }
-        if ui.add(form::button(t(ui, "Cancel"))).clicked() {
+        if ui.add(form::button(format!(" {} ", t(ui, "Cancel")))).clicked() {
             cancel_solver_options(d);
         }
     });

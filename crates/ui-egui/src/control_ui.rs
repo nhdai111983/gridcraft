@@ -206,7 +206,7 @@ pub fn question_dialog(app: &mut SheetApp, ui: &mut Ui, d: &mut Dialog, open: &m
                 answer = Some(extra.clone());
             }
         }
-        if ui.add(form::button(crate::nexus_i18n::t(ui, "Cancel"))).clicked() {
+        if ui.add(form::button(format!(" {} ", crate::nexus_i18n::t(ui, "Cancel")))).clicked() {
             *open = false;
         }
     });
@@ -416,7 +416,7 @@ fn ok_cancel(ui: &mut Ui, enabled: bool) -> (bool, bool) {
     let (mut ok, mut cancel) = (false, false);
     form::buttons(ui, |ui| {
         ok = ui.add_enabled(enabled, form::primary(ui, "   OK   ")).clicked();
-        cancel = ui.add(form::button(crate::nexus_i18n::t(ui, "Cancel"))).clicked();
+        cancel = ui.add(form::button(format!(" {} ", crate::nexus_i18n::t(ui, "Cancel")))).clicked();
     });
     (ok, cancel)
 }
