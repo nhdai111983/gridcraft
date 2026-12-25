@@ -92,7 +92,7 @@ pub(super) fn draw(primitives: &[ClippedPrimitive], textures: &Textures, ppp: f3
 }
 
 fn triangles(mesh: &Mesh) -> impl Iterator<Item = [&Vertex; 3]> {
-    mesh.indices.chunks_exact(3).filter_map(|i| {
+    mesh.indices.as_chunks::<3>().0.iter().filter_map(|i| {
         let at = |k: usize| i.get(k).and_then(|i| mesh.vertices.get(*i as usize));
         Some([at(0)?, at(1)?, at(2)?])
     })
