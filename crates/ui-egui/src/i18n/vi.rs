@@ -2363,6 +2363,7 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "The macro ran longer than {max} seconds and was stopped." => "Macro chạy quá {max} giây nên đã bị dừng.",
         "The macro ran more than {max} steps and was stopped." => "Macro chạy quá {max} bước nên đã bị dừng.",
         "not a cell: `{text}`" => "“{text}” không phải là một ô.",
+        "not a range: `{text}`" => "“{text}” không phải là một vùng ô.",
         "The cell or chart you're trying to change is on a protected sheet." => "Ô hoặc biểu đồ bạn muốn sửa nằm trên trang tính đang được bảo vệ.",
         "The cell you're trying to change is on a protected sheet." => "Ô bạn muốn sửa nằm trên trang tính đang được bảo vệ.",
         "You can't change cell protection on a protected sheet. Unprotect it first." => {
