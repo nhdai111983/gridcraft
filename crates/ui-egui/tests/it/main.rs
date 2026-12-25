@@ -85,6 +85,7 @@ mod nexus_f11_chart;
 mod nexus_pivot_create;
 mod nexus_ribbon_combos;
 mod nexus_ribbon_labels;
+mod nexus_ui_1225;
 mod nowrap_line_breaks;
 mod number_stored_as_text;
 mod objects;
