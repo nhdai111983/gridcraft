@@ -8,7 +8,7 @@ use crate::DocState;
 pub fn specs() -> Vec<CommandSpec> {
     vec![
         cmd!(noundo "file.new", "New Workbook", ["File"], Some("Cmd+N"), "{sample?: \"budget\"|\"sales\"|\"grades\"}", always, new_workbook),
-        cmd!(noundo "file.open", "Open…", ["File"], Some("Cmd+O"), "{path} | {name, base64}, plus {password} for a password-protected workbook and {csvAsText?: bool} to keep every csv/tsv/txt field as text, with no number or date conversion (xlsx, xlsm, xls import, xlsb and ods data import, csv, tsv, txt, json)", always, open),
+        cmd!(noundo "file.open", "Open…", ["File"], Some("Cmd+O"), "{path} | {name, base64}, plus {password} for a password-protected workbook and {csvAsText?: bool} to keep every csv/tsv/txt field as text, with no number or date conversion (xlsx, xlsm, xls import, xlsb and ods data import, csv, tsv, txt, json). A damaged .xlsx opens as a new workbook with what could be read: {repaired: true, lost: [{kind, text, sheet?, from?, to?, cells?, first?, part?}]}", always, open),
         cmd!(noundo "file.save", "Save", ["File"], Some("Cmd+S"), "{path?} (xlsx by default; .csv/.tsv/.json/.html/.pdf by extension)", has_doc, save),
         cmd!(noundo "file.saveAs", "Save As…", ["File"], Some("Cmd+Shift+S"), "{path} (.xlsx, .csv, .tsv, .json, .html, or .pdf: a PDF of the active sheet)", has_doc, save_as),
         cmd!(query "file.saveBytes", "Encode Workbook", [], None, "{format?: xlsx|csv|tsv|json|html} → {base64}", has_doc, save_bytes),
@@ -63,8 +63,10 @@ fn open(s: &mut Session, p: &Json) -> Result<Json> {
     };
     let encrypted = gridcraft_xlsx::sniff(&bytes) == gridcraft_xlsx::Format::Encrypted;
     // NexusOffice: a CSV/TSV/TXT file's values are read in the interface's regional format.
-    let context = crate::io::OpenContext { locale: s.locale, csv_as_text: bool_param(p, "csvAsText").unwrap_or(false) };
+    let context = crate::io::OpenContext { locale: s.locale, csv_as_text: bool_param(p, "csvAsText").unwrap_or(false), ..Default::default() };
     let (mut wb, warnings) = crate::io::open_bytes_in(&name, &bytes, str_param(p, "password"), &context)?;
+    // NexusOffice: a damaged file opens as a new workbook with what could be read.
+    let repair = context.repair.take();
     wb.source_dir = str_param(p, "path").and_then(crate::io::source_dir);
     // What `CELL("filename")` reports (#1489). A workbook opened from bytes knows its name but
     // never a folder, so it reports `[name]Sheet` with none; an import reports the file it came
@@ -76,15 +78,17 @@ fn open(s: &mut Session, p: &Json) -> Result<Json> {
     let imported =
         matches!(crate::io::FileKind::from_path(&name), Some(crate::io::FileKind::Ods | crate::io::FileKind::Xlsb | crate::io::FileKind::Xls))
             || matches!(gridcraft_xlsx::sniff(&bytes), gridcraft_xlsx::Format::Ods | gridcraft_xlsx::Format::Xlsb | gridcraft_xlsx::Format::Xls);
-    let title = if imported {
+    let title = if repair.is_some() {
+        crate::nexus_repair::title(&name, s.locale)
+    } else if imported {
         format!("{} (imported).xlsx", std::path::Path::new(&name).file_stem().and_then(std::ffi::OsStr::to_str).unwrap_or("Book"))
     } else {
         std::path::Path::new(&name).file_name().and_then(std::ffi::OsStr::to_str).unwrap_or("Book").to_string()
     };
     // An import has no save target: ordinary Save must ask for a new destination. Neither does a
     // workbook decrypted with its password, so Save never replaces the encrypted original with
-    // an unprotected copy.
-    let path = str_param(p, "path").filter(|_| !imported && !encrypted).map(str::to_string);
+    // an unprotected copy, and a repaired one, so it never replaces the damaged original.
+    let path = str_param(p, "path").filter(|_| !imported && !encrypted && repair.is_none()).map(str::to_string);
     // Replace an untouched blank Book1 like Excel does.
     if s.documents().len() == 1 && s.active().is_some_and(DocState::is_untouched_blank) {
         s.close_document(0);
@@ -101,7 +105,9 @@ fn open(s: &mut Session, p: &Json) -> Result<Json> {
     let i = s.add_document(doc);
     // The decrypted-workbook notice is for the info bar, not a message box.
     let shown: Vec<&str> = warnings.iter().map(String::as_str).filter(|w| *w != crate::io::DECRYPTED_NOTICE).collect();
-    if !shown.is_empty() {
+    if let Some(repair) = &repair {
+        s.ui_requests.push(crate::UiRequest::Message(crate::nexus_repair::message(repair)));
+    } else if !shown.is_empty() {
         let mut message = shown.iter().take(5).copied().collect::<Vec<_>>().join("\n\n");
         if shown.len() > 5 {
             message.push_str(&format!("\n\n{} additional import warnings.", shown.len() - 5));
@@ -109,9 +115,12 @@ fn open(s: &mut Session, p: &Json) -> Result<Json> {
         s.ui_requests.push(crate::UiRequest::Message(message));
     }
     let d = s.doc()?;
-    Ok(
-        json!({"index": i, "title": d.display_title(), "sheets": d.wb.sheets.iter().map(|s| s.name.clone()).collect::<Vec<_>>(), "warnings": warnings}),
-    )
+    let mut out = json!({"index": i, "title": d.display_title(), "sheets": d.wb.sheets.iter().map(|s| s.name.clone()).collect::<Vec<_>>(), "warnings": warnings});
+    if let Some(repair) = &repair {
+        out["repaired"] = json!(true);
+        out["lost"] = crate::nexus_repair::lost(repair);
+    }
+    Ok(out)
 }
 
 fn save(s: &mut Session, p: &Json) -> Result<Json> {

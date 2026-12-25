@@ -2116,6 +2116,42 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         // NexusOffice: errors, notices and import warnings (nexus_errors.rs); the templates hold values.
         "Nexus Sheet couldn't complete this action." => "Nexus Sheet không thực hiện được thao tác này.",
         "Some content in the file was handled differently." => "Một số nội dung trong tệp được xử lý khác đi.",
+        // A damaged workbook that was repaired as it opened.
+        "This file is damaged. What could be read is open as a new workbook; the damaged file was not changed." => {
+            "Tệp này bị hỏng. Phần đọc được đã mở thành sổ làm việc mới; tệp hỏng vẫn giữ nguyên."
+        }
+        "Nothing was found missing, but check the workbook before you rely on it." => {
+            "Không thấy thiếu dữ liệu nào, nhưng bạn nên kiểm tra lại sổ làm việc trước khi dùng."
+        }
+        "Texts were read, but some may be wrong: their checksum doesn't match." => {
+            "Đã đọc được chữ trong các ô nhưng một số có thể sai: mã kiểm tra không khớp."
+        }
+        "The list of sheets is damaged: names and order may be wrong, and sheets or defined names may be missing." => {
+            "Danh sách trang tính bị hỏng: tên và thứ tự trang có thể sai, có thể thiếu trang tính hoặc tên vùng đã đặt."
+        }
+        "Lost: cell formats (number formats, fonts, fills, borders), all or some." => {
+            "Mất một phần hoặc toàn bộ định dạng ô: định dạng số, phông chữ, màu nền, đường viền."
+        }
+        "Lost: everything on sheet \"{sheet}\"." => "Mất: toàn bộ trang tính \"{sheet}\".",
+        "Lost: row {from} of sheet \"{sheet}\", or a part of it." => "Mất: hàng {from} của trang tính \"{sheet}\" (cả hàng hoặc một phần).",
+        "Lost: rows {from} to {to} of sheet \"{sheet}\"." => "Mất: từ hàng {from} đến hàng {to} của trang tính \"{sheet}\".",
+        "Lost: what sheet \"{sheet}\" held from row {from} on." => "Mất: phần từ hàng {from} trở đi của trang tính \"{sheet}\".",
+        "Lost: the text of {cells} cells on sheet \"{sheet}\", the first at {first}." => {
+            "Mất: chữ trong {cells} ô của trang tính \"{sheet}\", ô đầu tiên là {first}."
+        }
+        "Lost: what sheet \"{sheet}\" had around its cells (merged cells, conditional formats, validation, drawings), all or some." => {
+            "Mất một phần hoặc toàn bộ những gì đi kèm các ô của trang tính \"{sheet}\": ô gộp, định dạng có điều kiện, xác thực dữ liệu, hình vẽ."
+        }
+        "Sheet \"{sheet}\" was read, but some of its values may be wrong: its checksum doesn't match." => {
+            "Đã đọc được trang tính \"{sheet}\" nhưng một số giá trị có thể sai: mã kiểm tra của trang không khớp."
+        }
+        "Lost: the part {part} (a drawing, chart, picture, table or comments)." => {
+            "Mất: thành phần {part} (hình vẽ, biểu đồ, ảnh, bảng hoặc nhận xét)."
+        }
+        "{more} more losses are not listed here." => "Còn {more} mục bị mất khác chưa liệt kê ở đây.",
+        "{path} is damaged; open it by itself first to see what can be read" => {
+            "Tệp {path} bị hỏng. Hãy mở riêng tệp này trước để xem đọc được những gì."
+        }
         "nothing to undo" => "Không có gì để hoàn tác.",
         "nothing to redo" => "Không có gì để làm lại.",
         "the clipboard is empty" => "Chưa có ô nào được sao chép trong Nexus Sheet.",
