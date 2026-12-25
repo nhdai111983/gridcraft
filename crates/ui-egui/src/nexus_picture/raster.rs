@@ -2,7 +2,6 @@
 //! space (sRGB values with premultiplied alpha, blended as they are).
 
 use std::collections::HashMap;
-use std::sync::Arc;
 
 use egui::epaint::{ClippedPrimitive, ColorImage, ImageData, Mesh, Primitive, Vertex};
 use egui::{Color32, Pos2, TextureFilter, TextureId, TexturesDelta};
@@ -20,12 +19,12 @@ impl Textures {
     /// From the changes of a context's first frame, which hold every texture whole.
     pub(super) fn of(delta: &TexturesDelta) -> Textures {
         let mut all = Textures::default();
-        for (id, change) in &delta.set {
+        for (id, change) in delta.set.iter().flat_map(|(id, changes)| changes.iter().map(move |c| (id, c))) {
             let ImageData::Color(image) = &change.image;
             let smooth = change.options.magnification == TextureFilter::Linear;
             match (change.pos, all.0.get_mut(id)) {
                 (None, _) => {
-                    all.0.insert(*id, Texture { image: ColorImage::clone(Arc::as_ref(image)), smooth });
+                    all.0.insert(*id, Texture { image: ColorImage::clone(image), smooth });
                 }
                 (Some([x, y]), Some(whole)) => patch(&mut whole.image, image, x, y),
                 (Some(_), None) => {}
