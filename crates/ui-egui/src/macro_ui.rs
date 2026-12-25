@@ -571,7 +571,7 @@ fn options(app: &mut SheetApp, ui: &mut Ui, d: &mut Dialog) {
         if ui.add_enabled(conflict.is_none(), form::primary(ui, "OK")).clicked() {
             done = save_options(app, &name, letter, &desc);
         }
-        if ui.add(form::button("Cancel")).clicked() {
+        if ui.add(form::button(crate::nexus_i18n::t(ui, "Cancel"))).clicked() {
             done = true;
         }
     });
@@ -679,7 +679,7 @@ pub fn record_dialog(app: &mut SheetApp, ui: &mut Ui, d: &mut Dialog, open: &mut
                 Err(e) => app.message = Some(("Record Macro".into(), crate::clean_error(&e))),
             }
         }
-        if ui.add(form::button("Cancel")).clicked() {
+        if ui.add(form::button(crate::nexus_i18n::t(ui, "Cancel"))).clicked() {
             *open = false;
         }
     });

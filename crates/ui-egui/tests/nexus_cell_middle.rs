@@ -172,3 +172,17 @@ fn wrapped_top_and_bottom_still_hug_their_edge() {
     let rect = cell_rect(&h, "B2");
     assert!(bottom <= rect.bottom() && bottom > rect.bottom() - gap - 4.0, "Bottom: letters end at {bottom} in a cell to {}", rect.bottom());
 }
+
+/// Superscript text is smaller and keeps to the top of the line, subscript text to its bottom:
+/// both used to be stored and saved but drawn like the rest.
+#[test]
+fn superscript_and_subscript_are_drawn_raised_and_lowered() {
+    let (top, bottom, _) = letters(&harness("home.alignBottom"));
+    let (up_top, up_bottom, _) = letters(&harness("home.superscript"));
+    let (down_top, down_bottom, _) = letters(&harness("home.subscript"));
+    let third = (bottom - top) / 4.0;
+    assert!(up_bottom - up_top < bottom - top - third, "superscript is smaller: {up_top}..{up_bottom} against {top}..{bottom}");
+    assert!(up_bottom < bottom - third, "superscript ends above the line: {up_bottom} against {bottom}");
+    assert!(down_bottom - down_top < bottom - top - third, "subscript is smaller: {down_top}..{down_bottom} against {top}..{bottom}");
+    assert!(down_top > top + third, "subscript starts below the line's top: {down_top} against {top}");
+}

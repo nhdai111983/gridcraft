@@ -206,7 +206,7 @@ pub fn question_dialog(app: &mut SheetApp, ui: &mut Ui, d: &mut Dialog, open: &m
                 answer = Some(extra.clone());
             }
         }
-        if ui.add(form::button(" Cancel ")).clicked() {
+        if ui.add(form::button(format!(" {} ", crate::nexus_i18n::t(ui, "Cancel")))).clicked() {
             *open = false;
         }
     });
@@ -416,7 +416,7 @@ fn ok_cancel(ui: &mut Ui, enabled: bool) -> (bool, bool) {
     let (mut ok, mut cancel) = (false, false);
     form::buttons(ui, |ui| {
         ok = ui.add_enabled(enabled, form::primary(ui, "   OK   ")).clicked();
-        cancel = ui.add(form::button(" Cancel ")).clicked();
+        cancel = ui.add(form::button(format!(" {} ", crate::nexus_i18n::t(ui, "Cancel")))).clicked();
     });
     (ok, cancel)
 }
@@ -524,7 +524,7 @@ pub fn format_dialog(app: &mut SheetApp, ui: &mut Ui, d: &mut Dialog, open: &mut
             }
             fields.push(("link", "Cell link:"));
             for (key, label) in fields {
-                ui.label(label);
+                ui.label(crate::nexus_i18n::t(ui, label));
                 text_field(ui, d, key, if key == "link" { 160.0 } else { 90.0 });
                 ui.end_row();
             }
@@ -549,7 +549,7 @@ pub fn format_dialog(app: &mut SheetApp, ui: &mut Ui, d: &mut Dialog, open: &mut
         });
         for (key, label) in [("locked", "Locked (when the sheet is protected)"), ("print", "Print object")] {
             let mut on = d.values.get(key).and_then(Json::as_bool).unwrap_or(true);
-            ui.checkbox(&mut on, label);
+            ui.checkbox(&mut on, crate::nexus_i18n::t(ui, label));
             d.values.insert(key.into(), json!(on));
         }
     }

@@ -21,7 +21,7 @@ pub(super) fn table_gallery(app: &mut SheetApp, ui: &mut Ui, cmd: &str) {
                 if resp.hovered() {
                     ui.painter().rect_stroke(r.expand(1.5), 2.0, Stroke::new(2.0, Tokens::get(ui.ctx()).cat(Cat::Orange)), StrokeKind::Outside);
                 }
-                if resp.on_hover_text(&name).clicked() {
+                if resp.on_hover_text(table_style_label(ui, &name)).clicked() {
                     act(app, cmd, json!({"style": name}));
                     ui.close();
                 }
@@ -181,4 +181,15 @@ pub(super) fn cell_style_gallery(app: &mut SheetApp, ui: &mut Ui) {
             }
         });
     }
+}
+
+/// What a built-in table style is called on screen: `TableStyleLight9` is "Table Style Light 9"
+/// in the interface language; a workbook's own style keeps its name.
+pub(super) fn table_style_label(ui: &Ui, name: &str) -> String {
+    let named = name.strip_prefix("TableStyle").and_then(|rest| {
+        [("Light", "Table Style Light {}"), ("Medium", "Table Style Medium {}"), ("Dark", "Table Style Dark {}")]
+            .into_iter()
+            .find_map(|(family, label)| rest.strip_prefix(family).filter(|n| n.parse::<u32>().is_ok()).map(|n| (label, n)))
+    });
+    named.map_or_else(|| name.to_string(), |(label, n)| crate::nexus_i18n::tf(ui, label, &[n]))
 }

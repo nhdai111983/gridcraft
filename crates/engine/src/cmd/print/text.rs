@@ -1,7 +1,7 @@
 use super::draw::{Block, Look, rgb_of};
 use super::{
     Baseline, CellRef, Color, Font, HAlign, MAX_COLS, Page, Point, RangeRef, ReadingOrder, Sheet, Style, StyleTable, TextDirection, Underline,
-    VAlign, Value,
+    VAlign, Value, VertAlign,
 };
 use unicode_segmentation::UnicodeSegmentation;
 
@@ -237,6 +237,39 @@ pub(super) struct TextPlacement<'a> {
     pub limits: (f32, f32),
 }
 
+/// How far down the page superscript (negative) or subscript text moves from where text of its
+/// own small size would sit, in the cell's font size: to the top or the bottom of the full line.
+fn raised_text_shift(st: &Style) -> f32 {
+    let (up, down) = match st.align.v {
+        VAlign::Top => (0.0, 0.33),
+        VAlign::Center | VAlign::Justify | VAlign::Distributed => (-0.17, 0.17),
+        VAlign::Bottom => (-0.33, 0.0),
+    };
+    match st.font.vert {
+        VertAlign::Baseline => 0.0,
+        VertAlign::Superscript => up,
+        VertAlign::Subscript => down,
+    }
+}
+
+/// Where the first of `n` lines, `line_h` apart, has its baseline in a cell `h` high from `y`.
+/// `extents` are the text's own ascent and descent when it needs a face beyond the standard ones.
+fn first_baseline(align: VAlign, (y, h, pad): (f32, f32, f32), size: f32, extents: Option<(f32, f32)>, line_h: f32, n: f32) -> f32 {
+    if let Some((ascent, descent)) = extents {
+        match align {
+            VAlign::Top => y + pad + ascent,
+            VAlign::Center | VAlign::Justify | VAlign::Distributed => y + (h - (n - 1.0) * line_h - ascent - descent) / 2.0 + ascent,
+            VAlign::Bottom => y + h - pad - descent - (n - 1.0) * line_h,
+        }
+    } else {
+        match align {
+            VAlign::Top => y + pad + size * 0.8,
+            VAlign::Center | VAlign::Justify | VAlign::Distributed => y + (h - n * line_h) / 2.0 + line_h * 0.5 + size * 0.33,
+            VAlign::Bottom => y + h - pad - size * 0.22 - (n - 1.0) * line_h,
+        }
+    }
+}
+
 pub(super) fn draw_text(pg: &mut Page, b: &Block, placement: TextPlacement<'_>) {
     let TextPlacement { cell: c, look: l, rect, merged, merges, limits } = placement;
     let (x, y, w, h) = rect;
@@ -250,7 +283,9 @@ pub(super) fn draw_text(pg: &mut Page, b: &Block, placement: TextPlacement<'_>) 
         return;
     }
     let st = &l.style;
-    let mut size = st.font.size.clamp(1.0, 409.0) * b.scale;
+    // Superscript and subscript text is two thirds as tall, as on the screen.
+    let line_size = st.font.size.clamp(1.0, 409.0) * b.scale;
+    let mut size = if st.font.vert == VertAlign::Baseline { line_size } else { line_size * 0.66 };
     let font = font_for(st);
     let pad = PAD_PX * b.k;
     let indent = st.align.indent as f32 * 9.0 * b.k;
@@ -310,19 +345,7 @@ pub(super) fn draw_text(pg: &mut Page, b: &Block, placement: TextPlacement<'_>) 
         .map(|(ascent, descent)| (ascent.max(size * 0.8), descent.max(size * 0.22)));
     let line_h = extents.map_or(size * 1.2, |(ascent, descent)| (ascent + descent + size * 0.2).max(size * 1.2));
     let n = lines.len().max(1) as f32;
-    let first_baseline = if let Some((ascent, descent)) = extents {
-        match st.align.v {
-            VAlign::Top => y + pad + ascent,
-            VAlign::Center | VAlign::Justify | VAlign::Distributed => y + (h - (n - 1.0) * line_h - ascent - descent) / 2.0 + ascent,
-            VAlign::Bottom => y + h - pad - descent - (n - 1.0) * line_h,
-        }
-    } else {
-        match st.align.v {
-            VAlign::Top => y + pad + size * 0.8,
-            VAlign::Center | VAlign::Justify | VAlign::Distributed => y + (h - n * line_h) / 2.0 + line_h * 0.5 + size * 0.33,
-            VAlign::Bottom => y + h - pad - size * 0.22 - (n - 1.0) * line_h,
-        }
-    };
+    let first_baseline = first_baseline(st.align.v, (y, h, pad), size, extents, line_h, n) + raised_text_shift(st) * line_size;
     // Overflow into empty neighbours (single-line text, not merged).
     // Center Across Selection spans the empty Center Across cells to its right; the text stays within that run.
     let spans = st.align.h == HAlign::CenterAcross && !wrap && !merged && rot == 0;

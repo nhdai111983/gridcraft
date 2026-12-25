@@ -56,7 +56,7 @@ pub(super) fn table_design(app: &mut SheetApp, ui: &mut Ui) {
                 ("Banded Rows", "table.bandedRows", banded),
             ] {
                 let mut on = v;
-                if ui.checkbox(&mut on, label).changed() {
+                if ui.checkbox(&mut on, tx(ui, label)).changed() {
                     act(app, cmd, json!({"table": tname, "on": on}));
                 }
             }
@@ -68,7 +68,7 @@ pub(super) fn table_design(app: &mut SheetApp, ui: &mut Ui) {
                 ("Banded Columns", "table.bandedColumns", banded_c),
             ] {
                 let mut on = v;
-                if ui.checkbox(&mut on, label).changed() {
+                if ui.checkbox(&mut on, tx(ui, label)).changed() {
                     act(app, cmd, json!({"table": tname, "on": on}));
                 }
             }
@@ -104,7 +104,7 @@ fn table_style_strip(app: &mut SheetApp, ui: &mut Ui, tname: &str, current: &str
                 if resp.hovered() {
                     ui.painter().rect_stroke(r.expand(1.0), 2.0, Stroke::new(2.0, Color32::from_rgb(0xE8, 0x7D, 0x2B)), StrokeKind::Outside);
                 }
-                if resp.on_hover_text(name).clicked() {
+                if resp.on_hover_text(super::galleries::table_style_label(ui, name)).clicked() {
                     clicked = Some(name);
                 }
             }

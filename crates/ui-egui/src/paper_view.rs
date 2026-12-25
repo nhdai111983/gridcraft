@@ -884,16 +884,19 @@ pub fn ribbon_tab(app: &mut SheetApp, ui: &mut egui::Ui) {
     for (label, part) in [("Header", false), ("Footer", true)] {
         let r = big_button(ui, if part { Icon::Footer } else { Icon::Header }, label, label, true);
         egui::Popup::menu(&r).show(|ui| {
-            let presets: [(String, &str); 7] = [
-                (tr(app, "(none)").to_string(), ""),
-                ("Page 1".into(), "&CPage &P"),
-                ("Page 1 of ?".into(), "&CPage &P of &N"),
-                (sheet_name.clone(), "&C&A"),
-                (file.clone(), "&C&F"),
-                (format!("{sheet_name}, Page 1"), "&C&A, Page &P"),
-                (format!("{file}, Page 1"), "&C&F, Page &P"),
-            ];
-            for (text, spec) in presets {
+            // The words go into the workbook, in the interface language; a row shows what its
+            // header comes to on page 1.
+            let page = tr(app, "Footer|&CPage &P").to_string();
+            let after = |field: &str| format!("&C{field}, {}", page.trim_start_matches("&C"));
+            let pages = tr(app, "Footer|&CPage &P of &N").to_string();
+            let presets = [String::new(), page.clone(), pages, "&C&A".into(), "&C&F".into(), after("&A"), after("&F")];
+            for spec in presets {
+                let text = if spec.is_empty() {
+                    tr(app, "(none)").to_string()
+                } else {
+                    let shown = spec.replace("&C", "").replace("&P", "1").replace("&N", "?");
+                    shown.replace("&A", &sheet_name).replace("&F", &file)
+                };
                 if ui.button(text).clicked() {
                     let sheet = app.grid.hf_edit.as_ref().map(|e| e.sheet).unwrap_or(0);
                     cancel(app);
