@@ -99,7 +99,7 @@ reason = "Khoá + bản dịch catalog (mọi ngôn ngữ, kể cả các catalo
 
 [[allow]]
 path = "crates/ui-egui/src/ribbon/automate.rs"
-pattern = 'big_button\(ui, Icon::Script, ("Agent\\nControl", "How agents drive GridCraft \(MCP / control channel\)"|"Check for\\nUpdates…", "Look for a newer GridCraft release"|"About\\nGridCraft")'
+pattern = 'big_button\(ui, Icon::\w+, ("Agent\\nControl", "How agents drive GridCraft \(MCP / control channel\)"|"Check for\\nUpdates…", "Look for a newer GridCraft release"|"About\\nGridCraft")'
 reason = "Nhãn và tooltip nút ribbon Automate là khoá catalog: widgets::big_button tra cả hai qua tr() → brand() nên hiển thị 'Nexus Sheet'"
 
 [[allow]]
