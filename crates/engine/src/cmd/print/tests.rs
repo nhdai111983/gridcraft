@@ -601,6 +601,21 @@ fn text_at(pdf: &[u8], text: &str) -> Option<(f32, f32)> {
     Some((x, size))
 }
 
+/// Superscript and subscript cells print smaller, above and below a plain cell of the row.
+#[test]
+fn superscript_and_subscript_print_smaller_and_off_the_line() {
+    let mut s = s();
+    s.execute("range.setValues", json!({"range": "A1", "values": [["plain", "upper", "lower"]]})).unwrap();
+    s.execute("home.superscript", json!({"range": "B1"})).unwrap();
+    s.execute("home.subscript", json!({"range": "C1"})).unwrap();
+    let (pdf, _) = pdf_of(&mut s, json!({}));
+    let at = |text: &str| (text_y(&pdf, text).unwrap(), text_at(&pdf, text).unwrap().1);
+    let (plain, upper, lower) = (at("plain"), at("upper"), at("lower"));
+    assert!(upper.1 < plain.1 && lower.1 < plain.1, "both are smaller: {plain:?} {upper:?} {lower:?}");
+    assert!(upper.0 > plain.0, "superscript is above the line: {plain:?} {upper:?}");
+    assert!(lower.0 < upper.0, "subscript is below superscript: {upper:?} {lower:?}");
+}
+
 #[test]
 fn headers_scale_with_the_sheet_and_align_with_its_margins_unless_turned_off() {
     let mut s = s();

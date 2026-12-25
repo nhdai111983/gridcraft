@@ -229,5 +229,11 @@ fn drop_downs_are_level_with_their_labels() {
         open_tab(&mut h, "View");
         let row = button(&h, "100%");
         assert!(size.top() >= row.top() && language.bottom() + 1.0 <= row.bottom(), "compact {wps}: {size:?} and {language:?} in {row:?}");
+        // What is painted there isn't cut: a frame's clip holds all of it.
+        for drop_down in [size, language] {
+            let frame = h.output().shapes.iter().find(|s| matches!(&s.shape, egui::Shape::Rect(r) if (r.rect.min - drop_down.min).length() < 1.5 && (r.rect.max - drop_down.max).length() < 1.5));
+            let frame = frame.unwrap_or_else(|| panic!("compact {wps}: the frame of {drop_down:?} is painted"));
+            assert!(frame.clip_rect.contains_rect(*drop_down), "compact {wps}: {drop_down:?} is cut by {:?}", frame.clip_rect);
+        }
     }
 }

@@ -131,7 +131,7 @@ ui.spacing_mut().item_spacing.y = 0.0;
 pub(super) fn select_data(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dialog, confirm: &mut bool, open: &mut bool) {
     let text = |d: &Dialog, k: &str| d.values.get(k).and_then(Json::as_str).unwrap_or("").to_string();
     let edit = |ui: &mut egui::Ui, d: &mut Dialog, key: &str, label: &str| {
-        let label = ui.label(label);
+        let label = ui.label(t(ui, label));
         let mut v = text(d, key);
         if ui.add(crate::nexus_form::line(&mut v)).labelled_by(label.id).changed() {
             d.values.insert(key.into(), json!(v));

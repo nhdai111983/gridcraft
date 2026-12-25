@@ -6,8 +6,8 @@ use super::cell_paint::{
 use super::geo::Geo;
 use super::tables::{filter_button_rect, paint_filter_button};
 use super::{
-    CellRef, CfCache, CfLook, Color32, FontId, HAlign, MAX_COLS, Painter, Pos2, RangeRef, Rect, Sheet, Stroke, StrokeKind, Tokens, Underline, VAlign,
-    Value, Workbook, pos2, theme, vec2,
+    CellRef, CfCache, CfLook, Color32, FontId, HAlign, MAX_COLS, Painter, Pos2, RangeRef, Rect, Sheet, Stroke, StrokeKind, Style, Tokens, Underline,
+    VAlign, Value, VertAlign, Workbook, pos2, theme, vec2,
 };
 
 /// Mirror what the grid painted into `layer` (the shape indices in `range`) for a right-to-left
@@ -337,6 +337,33 @@ fn shown_formula(wb: &gridcraft_engine::model::Workbook, sh: &gridcraft_engine::
     (!gridcraft_engine::display::formula_hidden(wb, sh, c)).then(|| Value::text(formula.text.as_str()))
 }
 
+/// How tall superscript and subscript text is, against the cell's font size.
+const RAISED_TEXT_SCALE: f32 = 0.66;
+
+/// The font a cell's text is drawn in when its line takes `line_font`: smaller for superscript and
+/// subscript.
+fn raised_font(st: &Style, line_font: &FontId) -> FontId {
+    match st.font.vert {
+        VertAlign::Baseline => line_font.clone(),
+        VertAlign::Superscript | VertAlign::Subscript => FontId::new(line_font.size * RAISED_TEXT_SCALE, line_font.family.clone()),
+    }
+}
+
+/// Where a line of text `text_height` high, its letters starting `text_top` into its galley, is
+/// drawn from. Superscript and subscript keep to the top and the bottom of the line that
+/// `line_font`, the cell's own size, takes; `font` is the one they are drawn in.
+fn text_line_top(p: &Painter, st: &Style, rect: Rect, (text_top, text_height): (f32, f32), (line_font, font): (&FontId, &FontId), z: f32) -> f32 {
+    let line_height = if st.font.vert == VertAlign::Baseline {
+        text_height
+    } else {
+        let (top, bottom) = galley_baseline_bounds(&p.layout_no_wrap("0".to_string(), line_font.clone(), Color32::PLACEHOLDER));
+        bottom - top
+    };
+    let height = aligned_text_height(p, st.align.v, line_height, if st.font.vert == VertAlign::Baseline { font } else { line_font });
+    let below = if st.font.vert == VertAlign::Subscript { line_height - text_height } else { 0.0 };
+    cell_text_y(st.align.v, rect, height, z) + below - text_top
+}
+
 /// Paint one worksheet cell using its computed appearance and visible geometry.
 ///
 /// Handles text layout, wrapping, alignment, overflow into neighbouring cells,
@@ -379,9 +406,11 @@ fn paint_cell(q: &QuadrantPaint<'_>, painted: &(CellRef, Rect, Look, Option<CfLo
     let text_rect = Rect::from_min_max(rect.min, pos2((rect.right() - filter_space).max(rect.left()), rect.bottom()));
     let rect = &text_rect;
     let st = &lk.style;
-    let size = st.font.size * 96.0 / 72.0 * z;
     let fam = theme::cell_family(&st.font.name, st.font.bold, st.font.italic);
-    let font = FontId::new(size, fam);
+    // Superscript and subscript text is two thirds as tall and keeps to the top or the bottom of
+    // the line the cell's own size takes (`line_font`).
+    let line_font = FontId::new(st.font.size * 96.0 / 72.0 * z, fam);
+    let font = raised_font(st, &line_font);
     // Digits fit by the cell's own font and size, not the default 11pt (9pt marks in narrow columns).
     let char_w = p.layout_no_wrap("0".to_string(), font.clone(), Color32::PLACEHOLDER).size().x.max(1.0);
     let avail_w = rect.right() - text_left;
@@ -531,7 +560,7 @@ fn paint_cell(q: &QuadrantPaint<'_>, painted: &(CellRef, Rect, Look, Option<CfLo
     };
     let (text_top, text_bottom) = galley_baseline_bounds(&galley);
     let text_height = text_bottom - text_top;
-    let y = cell_text_y(st.align.v, *rect, aligned_text_height(p, st.align.v, text_height, &font), z) - text_top;
+    let y = text_line_top(p, st, *rect, (text_top, text_height), (&line_font, &font), z);
     let cp = p.with_clip_rect(clip.intersect(p.clip_rect()));
     if rotated {
         let angle = -(st.align.rotation as f32).to_radians();

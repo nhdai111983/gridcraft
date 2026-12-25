@@ -113,7 +113,11 @@ pub(crate) fn buttons<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
 /// The main button of [`buttons`] (OK, Solve, Save…).
 pub(crate) fn primary(ui: &Ui, text: impl Into<String>) -> egui::Button<'static> {
     let t = Tokens::get(ui.ctx());
-    button(RichText::new(text).color(t.on_accent)).fill(t.accent)
+    let text: String = text.into();
+    // A literal label is said in the interface language here; one translated already stays.
+    let said = crate::nexus_i18n::message(crate::i18n::current(ui.ctx()), text.trim());
+    let shown = if said == text.trim() { text } else { said.to_string() };
+    button(RichText::new(shown).color(t.on_accent)).fill(t.accent)
 }
 
 /// Another button of [`buttons`].

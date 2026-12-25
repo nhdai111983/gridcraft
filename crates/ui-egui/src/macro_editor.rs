@@ -1117,10 +1117,10 @@ fn prompts(app: &mut SheetApp, ctx: &egui::Context, ed: &mut Editor, open: &mut 
                 if ui.add(form::primary(ui, "Keep Changes")).clicked() || ui.input(|i| i.key_pressed(egui::Key::Enter)) {
                     answer = Some(Some(true));
                 }
-                if ui.add(form::button("Undo Changes")).clicked() {
+                if ui.add(form::button(crate::nexus_i18n::t(ui, "Undo Changes"))).clicked() {
                     answer = Some(Some(false));
                 }
-                if ui.add(form::button("Cancel")).clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                if ui.add(form::button(crate::nexus_i18n::t(ui, "Cancel"))).clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                     answer = Some(None);
                 }
             });
@@ -1153,10 +1153,10 @@ fn prompts(app: &mut SheetApp, ctx: &egui::Context, ed: &mut Editor, open: &mut 
                 if ui.add(form::primary(ui, "Save")).clicked() || ui.input(|i| i.key_pressed(egui::Key::Enter)) {
                     answer = Some(Some(true));
                 }
-                if ui.add(form::button("Don't Save")).clicked() {
+                if ui.add(form::button(crate::nexus_i18n::t(ui, "Don't Save"))).clicked() {
                     answer = Some(Some(false));
                 }
-                if ui.add(form::button("Cancel")).clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                if ui.add(form::button(crate::nexus_i18n::t(ui, "Cancel"))).clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                     answer = Some(None);
                 }
             });
@@ -1300,12 +1300,12 @@ fn status_line(app: &SheetApp, ui: &mut Ui, ed: &Editor, t: &Tokens) {
             Some(k) => k.to_string(),
             None => String::new(),
         };
-        let mut head = format!("Paused before step {step} · {what}");
+        let mut head = crate::nexus_i18n::tf(ui, "Paused before step {} · {}", &[step, &what]);
         if let (Some(at), Some(of)) = (cur["iteration"]["at"].as_u64(), cur["iteration"]["of"].as_u64()) {
-            head.push_str(&format!(" · pass {at} of {of}"));
+            head.push_str(&crate::nexus_i18n::tf(ui, " · pass {} of {}", &[&at.to_string(), &of.to_string()]));
         }
         if st["atBreakpoint"] == true {
-            head.push_str(" · at a breakpoint");
+            head.push_str(crate::nexus_i18n::t(ui, " · at a breakpoint"));
         }
         ui.label(egui::RichText::new(head).strong().color(t.text));
         let resolved = cur.get("params").or(cur.get("over")).or(cur.get("cell")).map(|p| p.to_string());
@@ -1348,7 +1348,7 @@ fn status_line(app: &SheetApp, ui: &mut Ui, ed: &Editor, t: &Tokens) {
             ] {
                 let (r, _) = ui.allocate_exact_size(vec2(12.0, 12.0), Sense::hover());
                 ui.painter().rect_filled(r, 2.0, c);
-                ui.label(egui::RichText::new(label).small().color(t.text_dim));
+                ui.label(egui::RichText::new(crate::nexus_i18n::t(ui, label)).small().color(t.text_dim));
                 ui.add_space(6.0);
             }
         });
@@ -1403,8 +1403,9 @@ fn step_list(app: &mut SheetApp, ui: &mut Ui, ed: &mut Editor, debugging: bool) 
             }
             let indent = row.depth as f32 * 16.0;
             if let Some(label) = row.branch {
+                let label = crate::nexus_i18n::t(ui, label);
                 p.text(pos2(rect.left() + 58.0 + indent, rect.center().y), egui::Align2::LEFT_CENTER, label, theme::ui_bold(12.0), t.text_dim);
-                resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("{label} branch {}", row.parent)));
+                resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("{label} {}", row.parent)));
                 continue;
             }
             let Some(st) = step_at(&ed.draft.steps, &row.key) else { continue };
@@ -1663,7 +1664,7 @@ fn picker(ui: &mut Ui, ed: &mut Editor) {
 fn inspector(app: &mut SheetApp, ui: &mut Ui, d: &mut Dialog, ed: &mut Editor, debugging: bool) {
     ui.horizontal_wrapped(|ui| {
         for (tab, label) in [(Tab::Step, "Details"), (Tab::Inputs, "Inputs"), (Tab::Output, "Output")] {
-            if ui.selectable_label(ed.tab == tab, label).clicked() {
+            if ui.selectable_label(ed.tab == tab, crate::nexus_i18n::t(ui, label)).clicked() {
                 ed.tab = tab;
             }
         }
@@ -1839,9 +1840,9 @@ fn step_tab(app: &mut SheetApp, ui: &mut Ui, d: &mut Dialog, ed: &mut Editor) {
         icons::paint(ui.painter(), r, icon, t.cat(cat));
         let title = match &st.kind {
             StepKind::Command { id, .. } => command_label(id),
-            StepKind::Repeat { .. } => "Repeat".into(),
-            StepKind::If { .. } => "If".into(),
-            StepKind::Stop { .. } => "Stop".into(),
+            StepKind::Repeat { .. } => crate::nexus_i18n::t(ui, "Repeat").into(),
+            StepKind::If { .. } => crate::nexus_i18n::t(ui, "If").into(),
+            StepKind::Stop { .. } => crate::nexus_i18n::t(ui, "Stop").into(),
         };
         ui.label(egui::RichText::new(crate::nexus_i18n::tf(ui, "Step {} · {}", &[&path.to_string(), &title])).strong());
         if let StepKind::Command { id, .. } = &st.kind {
@@ -1914,9 +1915,9 @@ fn step_tab(app: &mut SheetApp, ui: &mut Ui, d: &mut Dialog, ed: &mut Editor) {
                 (CompareOp::Contains, "contains"),
             ];
             let label = ops.iter().find(|(o, _)| *o == op).map_or("", |x| x.1);
-            craft_ui::ComboBox::from_id_salt(("me_op", &path)).selected_text(label).show_ui(ui, |ui| {
+            craft_ui::ComboBox::from_id_salt(("me_op", &path)).selected_text(crate::nexus_i18n::t(ui, label)).show_ui(ui, |ui| {
                 for (o, l) in ops {
-                    ui.selectable_value(&mut op2, o, l);
+                    ui.selectable_value(&mut op2, o, crate::nexus_i18n::t(ui, l));
                 }
             });
             let mut text = match &value {
@@ -2158,13 +2159,17 @@ fn inputs_tab(app: &mut SheetApp, ui: &mut Ui, d: &mut Dialog, ed: &mut Editor) 
         let headers = if k == 0 { example_headers(app, &ed.example, i.header) } else { vec![] };
         egui::Grid::new("me_types").num_columns(2).show(ui, |ui| {
             for c in 0..ncols {
-                let label = headers.get(c).filter(|h| !h.is_empty()).cloned().unwrap_or_else(|| format!("Column {}", c + 1));
+                let label = headers
+                    .get(c)
+                    .filter(|h| !h.is_empty())
+                    .cloned()
+                    .unwrap_or_else(|| crate::nexus_i18n::tf(ui, "Column {}", &[&(c + 1).to_string()]));
                 ui.label(label);
                 let mut ty = i.col_types.get(c).copied().unwrap_or(ColType::Any);
                 let before_ty = ty;
-                craft_ui::ComboBox::from_id_salt(("me_ty", c)).selected_text(type_name(ty)).show_ui(ui, |ui| {
+                craft_ui::ComboBox::from_id_salt(("me_ty", c)).selected_text(crate::nexus_i18n::t(ui, type_name(ty))).show_ui(ui, |ui| {
                     for x in [ColType::Any, ColType::Number, ColType::Text, ColType::Date, ColType::Bool] {
-                        ui.selectable_value(&mut ty, x, type_name(x));
+                        ui.selectable_value(&mut ty, x, crate::nexus_i18n::t(ui, type_name(x)));
                     }
                 });
                 if ty != before_ty {
@@ -2334,7 +2339,7 @@ fn output_tab(app: &mut SheetApp, ui: &mut Ui, d: &mut Dialog, ed: &mut Editor) 
         (OnConflict::ShiftDown, "Shift the data down"),
         (OnConflict::ShiftRight, "Shift the data right"),
     ] {
-        ui.radio_value(&mut rule, r, label);
+        ui.radio_value(&mut rule, r, crate::nexus_i18n::t(ui, label));
     }
     if rule != ed.draft.output.on_conflict {
         ed.draft.output.on_conflict = rule;

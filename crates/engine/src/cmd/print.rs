@@ -14,7 +14,7 @@ use gridcraft_core::{CellRef, MAX_COLS, MAX_ROWS, RangeRef, Value};
 use gridcraft_model::{Alignment, Image, SheetViewMode};
 use gridcraft_model::{
     Anchor, BorderLine, BorderStyle, Borders, Color, HAlign, Orientation, PageOrder, PatternType, PrintSettings, ReadingOrder, ShapeKind, Sheet,
-    Style, StyleId, StyleTable, Underline, VAlign, Visibility, Workbook,
+    Style, StyleId, StyleTable, Underline, VAlign, VertAlign, Visibility, Workbook,
 };
 use gridcraft_pdf::{Baseline, Font, Page, PdfDoc, Point, Rect, Rgb, TextDirection};
 use serde_json::{Value as Json, json};

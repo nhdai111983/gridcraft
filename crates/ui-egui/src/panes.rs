@@ -308,7 +308,7 @@ fn format_chart(app: &mut SheetApp, ui: &mut Ui) {
     ui.collapsing("Data Table", |ui| {
         let supported = chart.supports_data_table();
         let mut on = chart.data_table.is_some();
-        if ui.add_enabled(supported, egui::Checkbox::new(&mut on, "Show Data Table")).changed() {
+        if ui.add_enabled(supported, egui::Checkbox::new(&mut on, tx(ui, "Show Data Table"))).changed() {
             app.run_or_alert("chart.set", json!({"chart": id, "dataTable": on}));
         }
         if !supported {
@@ -321,7 +321,7 @@ fn format_chart(app: &mut SheetApp, ui: &mut Ui) {
                 ("Vertical Borders", "dataTableVerticalBorder", table.vertical_border),
                 ("Outline", "dataTableOutline", table.outline),
             ] {
-                if ui.checkbox(&mut value, label).changed() {
+                if ui.checkbox(&mut value, tx(ui, label)).changed() {
                     app.run_or_alert("chart.set", json!({"chart": id, key: value}));
                 }
             }
