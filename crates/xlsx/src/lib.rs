@@ -20,6 +20,7 @@ mod csv;
 mod drawing;
 mod feature_bags;
 mod fmla;
+mod nexus_chart_text;
 mod ods;
 mod omml;
 mod package;

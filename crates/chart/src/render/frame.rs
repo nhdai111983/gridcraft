@@ -1,4 +1,5 @@
-use super::{AXIS, AXIS_TITLE_SIZE, Chart, ChartData, Ctx, DARK_TEXT, Fmt, GRID, HAlign, LABEL_SIZE, PI, Prim, Rgba, Scale, TEXT, VAlign, WHITE};
+use super::nexus_text::{Placement, draw_slanted, place};
+use super::{AXIS, Chart, ChartData, Ctx, DARK_TEXT, Fmt, GRID, HAlign, PI, Prim, Rgba, Scale, TEXT, VAlign, WHITE};
 
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Bx {
@@ -41,20 +42,20 @@ pub(super) fn chart_title(chart: &Chart, data: &ChartData) -> Option<String> {
 }
 
 pub(super) fn axis_titles(ctx: &mut Ctx, chart: &Chart, mut area: Bx) -> Bx {
-    let lh = AXIS_TITLE_SIZE * 1.4 + 2.0;
+    let lh = ctx.size.axis_title * 1.4 + 2.0;
     if let Some(t) = chart.x_title.as_deref().map(str::trim).filter(|t| !t.is_empty()) {
-        let t = ctx.fit(t, AXIS_TITLE_SIZE, area.w);
-        ctx.text(area.cx(), area.bottom(), &t, AXIS_TITLE_SIZE, TEXT, (HAlign::Center, VAlign::Bottom));
+        let t = ctx.fit(t, ctx.size.axis_title, area.w);
+        ctx.text(area.cx(), area.bottom(), &t, ctx.size.axis_title, TEXT, (HAlign::Center, VAlign::Bottom));
         area.h -= lh;
     }
     if let Some(t) = chart.y_title.as_deref().map(str::trim).filter(|t| !t.is_empty()) {
-        let t = ctx.fit(t, AXIS_TITLE_SIZE, area.h);
+        let t = ctx.fit(t, ctx.size.axis_title, area.h);
         if !t.is_empty() {
             ctx.out.push(Prim::Text {
                 x: area.x,
                 y: area.cy(),
                 text: t,
-                size: AXIS_TITLE_SIZE,
+                size: ctx.size.axis_title,
                 color: TEXT,
                 bold: false,
                 align: HAlign::Center,
@@ -100,14 +101,16 @@ impl ValAxis<'_> {
 
 /// Draws gridlines, axis labels and the category axis line; returns the plot rectangle.
 pub(super) fn frame(ctx: &mut Ctx, area: Bx, cat: CatAxis, y: &ValAxis, y2: Option<&ValAxis>, horizontal: bool, grid: bool) -> Bx {
-    let ls = LABEL_SIZE;
+    // The labels along the bottom are `ls` large, those up the side `side`.
+    let (ls, side) = if horizontal { (ctx.size.values, ctx.size.categories) } else { (ctx.size.categories, ctx.size.values) };
     let lh = ls * 1.4;
     let ylabels = y.labels();
     let stub = match &cat {
         CatAxis::Table(_, width) => *width,
         _ => 0.0,
     };
-    let maxw = |ctx: &Ctx, l: &[(f64, String)]| l.iter().map(|(_, t)| ctx.tw(t, ls)).fold(0.0f32, f32::max);
+    let value_size = ctx.size.values;
+    let maxw = |ctx: &Ctx, l: &[(f64, String)]| l.iter().map(|(_, t)| ctx.tw(t, value_size)).fold(0.0f32, f32::max);
     if !horizontal {
         let left = (maxw(ctx, &ylabels) + 6.0).min(area.w * 0.4).max(stub);
         let y2labels = y2.map(ValAxis::labels);
@@ -120,7 +123,16 @@ pub(super) fn frame(ctx: &mut Ctx, area: Bx, cat: CatAxis, y: &ValAxis, y2: Opti
             CatAxis::Labels(_, o) => o.len() as f32,
             CatAxis::Numeric(..) | CatAxis::Table(..) => 0.0,
         };
-        let plot = Bx { x: area.x + left, y: area.y + lh * 0.5, w: area.w - left - right, h: area.h - lh * 1.5 - 4.0 - lh * levels };
+        // NexusOffice: labels that don't fit side by side slant, and take the room that needs.
+        let placement = match &cat {
+            CatAxis::Labels(l, outer) if outer.is_empty() => place(ctx, l, ls, (area.w - left - right) / l.len().max(1) as f32, area.h),
+            _ => Placement::Level { step: 0 },
+        };
+        let (top, below) = match placement {
+            Placement::Slanted { depth, .. } => (side * 0.7, depth),
+            Placement::Level { .. } => (side * 0.7, lh),
+        };
+        let plot = Bx { x: area.x + left, y: area.y + top, w: area.w - left - right, h: area.h - top - below - 4.0 - lh * levels };
         if !plot.ok() {
             return plot;
         }
@@ -129,12 +141,12 @@ pub(super) fn frame(ctx: &mut Ctx, area: Bx, cat: CatAxis, y: &ValAxis, y2: Opti
             if grid {
                 ctx.hline(plot.x, plot.right(), yy, GRID, 0.75);
             }
-            ctx.text(plot.x - 4.0, yy, t, ls, TEXT, (HAlign::Right, VAlign::Middle));
+            ctx.text(plot.x - 4.0, yy, t, side, TEXT, (HAlign::Right, VAlign::Middle));
         }
         if let (Some(a), Some(l)) = (y2, &y2labels) {
             for (v, t) in l {
                 let yy = plot.bottom() - a.scale.frac(*v) * plot.h;
-                ctx.text(plot.right() + 4.0, yy, t, ls, TEXT, (HAlign::Left, VAlign::Middle));
+                ctx.text(plot.right() + 4.0, yy, t, side, TEXT, (HAlign::Left, VAlign::Middle));
             }
         }
         let zero = if y.scale.min <= 0.0 && y.scale.max >= 0.0 { 0.0 } else { y.scale.min };
@@ -142,6 +154,11 @@ pub(super) fn frame(ctx: &mut Ctx, area: Bx, cat: CatAxis, y: &ValAxis, y2: Opti
         ctx.hline(plot.x, plot.right(), y0, AXIS, 0.75);
         match cat {
             CatAxis::Table(..) => {}
+            CatAxis::Labels(l, _) if matches!(placement, Placement::Slanted { .. }) => {
+                if let Placement::Slanted { step, depth } = placement {
+                    draw_slanted(ctx, l, ls, plot, area.x, (step, depth));
+                }
+            }
             CatAxis::Labels(l, outer) => {
                 let n = l.len().max(1);
                 let cw = plot.w / n as f32;
@@ -191,10 +208,10 @@ pub(super) fn frame(ctx: &mut Ctx, area: Bx, cat: CatAxis, y: &ValAxis, y2: Opti
             CatAxis::Table(l, _) => (l.to_vec(), &[]),
             CatAxis::Numeric(..) => (vec![], &[]),
         };
-        let lw = (labels.iter().take(2000).map(|t| ctx.tw(t, ls)).fold(0.0f32, f32::max) + 6.0).min(area.w * 0.35);
+        let lw = (labels.iter().take(2000).map(|t| ctx.tw(t, side)).fold(0.0f32, f32::max) + 6.0).min(area.w * 0.35);
         // Outer levels stand in columns left of the labels, each as wide as its longest name.
         let level_w: Vec<f32> =
-            outer.iter().map(|l| (l.iter().take(2000).map(|t| ctx.tw(t, ls)).fold(0.0f32, f32::max) + 6.0).min(area.w * 0.15)).collect();
+            outer.iter().map(|l| (l.iter().take(2000).map(|t| ctx.tw(t, side)).fold(0.0f32, f32::max) + 6.0).min(area.w * 0.15)).collect();
         let levels_w: f32 = level_w.iter().sum();
         let right = ylabels.last().map(|(_, t)| ctx.tw(t, ls) / 2.0).unwrap_or(0.0).min(area.w * 0.2) + 2.0;
         let left = (lw + levels_w).max(stub);
@@ -219,10 +236,10 @@ pub(super) fn frame(ctx: &mut Ctx, area: Bx, cat: CatAxis, y: &ValAxis, y2: Opti
         ctx.vline(x0, plot.y, plot.bottom(), AXIS, 0.75);
         let n = labels.len().max(1);
         let ch = plot.h / n as f32;
-        let k = ((lh / ch.max(1e-3)).ceil() as usize).clamp(1, n);
+        let k = ((side * 1.4 / ch.max(1e-3)).ceil() as usize).clamp(1, n);
         for (j, t) in labels.iter().enumerate().step_by(k) {
-            let t = ctx.fit(t, ls, lw - 6.0);
-            ctx.text(plot.x - 4.0, plot.bottom() - (j as f32 + 0.5) * ch, &t, ls, TEXT, (HAlign::Right, VAlign::Middle));
+            let t = ctx.fit(t, side, lw - 6.0);
+            ctx.text(plot.x - 4.0, plot.bottom() - (j as f32 + 0.5) * ch, &t, side, TEXT, (HAlign::Right, VAlign::Middle));
         }
         // Outer levels: a group's name centred beside its categories, separators at the
         // boundaries running right to the axis.
@@ -232,8 +249,8 @@ pub(super) fn frame(ctx: &mut Ctx, area: Bx, cat: CatAxis, y: &ValAxis, y2: Opti
             for (first, end) in level_groups(level, n) {
                 let (y0, y1) = (plot.bottom() - end as f32 * ch, plot.bottom() - first as f32 * ch);
                 if let Some(t) = level.get(first).filter(|t| !t.is_empty()) {
-                    let t = ctx.fit(t, ls, w - 4.0);
-                    ctx.text((x0 + x1) / 2.0, (y0 + y1) / 2.0, &t, ls, TEXT, (HAlign::Center, VAlign::Middle));
+                    let t = ctx.fit(t, side, w - 4.0);
+                    ctx.text((x0 + x1) / 2.0, (y0 + y1) / 2.0, &t, side, TEXT, (HAlign::Center, VAlign::Middle));
                 }
                 if first > 0 {
                     ctx.hline(x0, plot.x, y1, AXIS, 0.75);

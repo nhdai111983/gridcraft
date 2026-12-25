@@ -7,6 +7,7 @@ use crate::*;
 
 mod budget;
 mod data_table;
+mod nexus_text_sizes;
 
 const ALL_KINDS: [ChartKind; 26] = [
     ChartKind::ColumnClustered,
@@ -56,6 +57,7 @@ fn chart(kind: ChartKind) -> Chart {
         source: None,
         by_rows: false,
         pivot: None,
+        font_sizes: Default::default(),
     }
 }
 
