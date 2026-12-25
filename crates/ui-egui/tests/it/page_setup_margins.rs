@@ -23,10 +23,13 @@ fn page_setup_ok_without_edits_keeps_custom_margins() {
     // Custom Margins / File > Page Setup open it bare; Print Titles opens it on the Sheet tab.
     for params in [json!({}), json!({"tab": "Sheet"})] {
         let mut app = app_with_custom_margins();
-        app.open_dialog("pageSetup", params);
+        app.open_dialog("pageSetup", params.clone());
         let d = app.dialog.take().unwrap();
-        let shown = json!({"left": 2.0, "right": 2.5, "top": 3.0, "bottom": 0.25, "header": 0.1, "footer": 0.2, "pageOrder": "downThenOver"});
-        assert_eq!(Value::Object(d.values.clone()), shown);
+        // NexusOffice: Print Titles has its own page, without the margins; OK there keeps them too.
+        if params == json!({}) {
+            let shown = json!({"left": 2.0, "right": 2.5, "top": 3.0, "bottom": 0.25, "header": 0.1, "footer": 0.2, "pageOrder": "downThenOver"});
+            assert_eq!(Value::Object(d.values.clone()), shown);
+        }
         app.run(d.command.unwrap(), Value::Object(d.values)).unwrap();
         assert_eq!(margins(&app), [2.0, 2.5, 3.0, 0.25, 0.1, 0.2]);
     }

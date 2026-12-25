@@ -750,9 +750,11 @@ pub(crate) fn size_combo(app: &mut SheetApp, ui: &mut Ui, st: &Style) {
 fn number_combo(app: &mut SheetApp, ui: &mut Ui, st: &Style) {
     let code = st.num_fmt.as_str().to_string();
     let kind = gridcraft_engine::display::number_format(&code).kind();
-    let current = format!("{kind:?}");
     let lang = app.ui.language;
     let region = app.ui.regional_format();
+    // NexusOffice: a date by the list's own name for it, so the list marks it.
+    let date = ["Short Date", "Long Date"].into_iter().find(|n| number_format_code(region, n) == code);
+    let current = date.map_or_else(|| format!("{kind:?}"), str::to_string);
     let sample = app.session.active().and_then(|d| d.wb.active().map(|sh| sh.value(d.selection.active))).unwrap_or_default();
     // Left-aligned like the font name box beside it.
     let resp = combo_box(ui, lang.tr(&current));
@@ -790,22 +792,24 @@ fn cf_menu(app: &mut SheetApp, ui: &mut Ui) {
             app.open_dialog("cfQuick", json!({"type": "timePeriod", "title": "A Date Occurring"}));
         }
         if ui.button(tx(ui, "Duplicate Values…")).clicked() {
-            act(app, "home.conditionalFormat", json!({"rule": {"type": "duplicate"}}));
+            app.open_dialog("cfQuick", json!({"type": "duplicate", "title": "Duplicate Values"}));
         }
     });
     ui.menu_button(tx(ui, "Top/Bottom Rules"), |ui| {
-        menu_items(
-            app,
-            ui,
-            &[
-                ("Top 10 Items", "home.conditionalFormat", json!({"rule": {"type": "top10", "rank": 10}})),
-                ("Top 10%", "home.conditionalFormat", json!({"rule": {"type": "top10", "rank": 10, "percent": true}})),
-                ("Bottom 10 Items", "home.conditionalFormat", json!({"rule": {"type": "top10", "rank": 10, "bottom": true}})),
-                ("Bottom 10%", "home.conditionalFormat", json!({"rule": {"type": "top10", "rank": 10, "bottom": true, "percent": true}})),
-                ("Above Average", "home.conditionalFormat", json!({"rule": {"type": "aboveAverage"}})),
-                ("Below Average", "home.conditionalFormat", json!({"rule": {"type": "aboveAverage", "below": true}})),
-            ],
-        );
+        for (label, params) in [
+            ("Top 10 Items", json!({"type": "top10"})),
+            ("Top 10%", json!({"type": "top10", "percent": true})),
+            ("Bottom 10 Items", json!({"type": "top10", "bottom": true})),
+            ("Bottom 10%", json!({"type": "top10", "bottom": true, "percent": true})),
+            ("Above Average", json!({"type": "aboveAverage"})),
+            ("Below Average", json!({"type": "aboveAverage", "below": true})),
+        ] {
+            if ui.button(format!("{}…", crate::nexus_i18n::t(ui, label))).clicked() {
+                let mut params = params;
+                params["title"] = json!(label);
+                app.open_dialog("cfQuick", params);
+            }
+        }
     });
     ui.menu_button(tx(ui, "Data Bars"), |ui| {
         for (label, c) in

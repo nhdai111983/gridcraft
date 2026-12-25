@@ -24,6 +24,7 @@ mod format_cells;
 mod insert_function;
 mod names;
 // NexusOffice: numbers typed the interface's regional way.
+mod nexus_cf;
 mod nexus_locale;
 mod nexus_number;
 mod nexus_print_titles;
@@ -47,7 +48,7 @@ use find::go_to_entries;
 pub(crate) use names::insert_name;
 use names::pasteable_names;
 use nexus_locale::localize_solver_numbers;
-pub(crate) use nexus_whatif::{show_answer, trace};
+pub(crate) use nexus_whatif::{nothing_to_act_on, show_answer, trace};
 pub(crate) use ref_edit::SHEET_DELETED;
 pub(crate) use show::build_params;
 pub use show::show;
@@ -984,72 +985,7 @@ impl Dialog {
                 data_validation_fields("any", "between"),
                 validation_defaults(app),
             ),
-            "cfQuick" => {
-                let ty = p("type").as_str().unwrap_or("cellIs").to_string();
-                let title = p("title").as_str().unwrap_or("Conditional Formatting").to_string();
-                let mut fields = vec![];
-                match ty.as_str() {
-                    "cellIs" => {
-                        fields.push(Text { key: "value", label: "Format cells that are (value):" });
-                        if p("operator").as_str() == Some("between") {
-                            fields.push(Text { key: "value2", label: "and:" });
-                        }
-                    }
-                    "containsText" => fields.push(Text { key: "text", label: "Format cells that contain the text:" }),
-                    "timePeriod" => fields.push(Choice {
-                        key: "period",
-                        label: "Format cells that contain a date occurring:",
-                        options: vec![
-                            ("yesterday", "Yesterday"),
-                            ("today", "Today"),
-                            ("tomorrow", "Tomorrow"),
-                            ("last7Days", "In the last 7 days"),
-                            ("lastWeek", "Last week"),
-                            ("thisWeek", "This week"),
-                            ("nextWeek", "Next week"),
-                            ("lastMonth", "Last month"),
-                            ("thisMonth", "This month"),
-                            ("nextMonth", "Next month"),
-                        ],
-                    }),
-                    _ => fields.push(Text { key: "formula", label: "Format values where this formula is true:" }),
-                }
-                fields.push(Choice {
-                    key: "preset",
-                    label: "with",
-                    options: vec![
-                        ("lightRedFillDarkRedText", "Light Red Fill with Dark Red Text"),
-                        ("yellowFillDarkYellowText", "Yellow Fill with Dark Yellow Text"),
-                        ("greenFillDarkGreenText", "Green Fill with Dark Green Text"),
-                        ("lightRedFill", "Light Red Fill"),
-                        ("redText", "Red Text"),
-                        ("redBorder", "Red Border"),
-                    ],
-                });
-                let mut d = Dialog::form(
-                    "cfQuick",
-                    &title,
-                    "home.conditionalFormat",
-                    fields,
-                    json!({"preset": "lightRedFillDarkRedText", "period": "today"}),
-                );
-                if ty == "expression" {
-                    let (sheet, applies_to) = app
-                        .session
-                        .active()
-                        .map(|doc| {
-                            (
-                                doc.wb.active().map(|sh| sh.name.clone()).unwrap_or_default(),
-                                doc.selection.ranges.iter().map(RangeRef::a1).collect::<Vec<_>>().join(","),
-                            )
-                        })
-                        .unwrap_or_default();
-                    d.pick = Some(RefPick { key: "formula", sheet, caret: 0, point: None, anchor: CellRef::new(0, 0), refocus: false, applies_to });
-                }
-                d.values.insert("type".into(), json!(ty));
-                d.values.insert("operator".into(), p("operator"));
-                d
-            }
+            "cfQuick" => nexus_cf::open(app, &params),
             "formatCells" => {
                 let mut d = Dialog::custom("formatCells", "Format Cells", json!({}));
                 d.tab = p("tab").as_str().unwrap_or("Number").to_string();
