@@ -207,6 +207,10 @@ impl SheetApp {
         if id == "insert.pivotTable" && ["source", "range"].iter().all(|k| params.get(*k).is_none_or(Json::is_null)) {
             return self.open_dialog("createPivotTable", json!({}));
         }
+        // NexusOffice: a merge that drops values asks first.
+        if dialogs::nexus_merge::ask(self, id, &params) {
+            return;
+        }
         // NexusOffice: a command that only answers with data opens the window its button opens.
         if params.as_object().is_none_or(serde_json::Map::is_empty) && crate::dialogs::show_answer(self, id) {
             return;
