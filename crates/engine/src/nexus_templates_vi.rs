@@ -275,7 +275,6 @@ fn goods(b: &mut Build, top: u32, n: u32, vat: bool) -> u32 {
         total = sum + 2;
         b.values(&format!("A{tax}"), json!([["Thuế GTGT", null, null, null, 0.1]]));
         b.run("home.mergeCenter", json!({"range": format!("A{tax}:D{tax}")}));
-        b.run("home.numberFormat", json!({"range": format!("E{tax}"), "code": "0%"}));
         b.formula(&format!("F{tax}"), &format!("=ROUND(F{sum}*E{tax},0)"));
         b.values(&format!("A{total}"), json!([["Tổng cộng thanh toán"]]));
         b.run("home.mergeCenter", json!({"range": format!("A{total}:E{total}")}));
@@ -283,6 +282,10 @@ fn goods(b: &mut Build, top: u32, n: u32, vat: bool) -> u32 {
     }
     b.bold(&format!("A{sum}:F{total}"));
     b.money(&format!("D{first}:F{total}"));
+    if vat {
+        // After the amounts' format, which covers the row: the rate showed as "0".
+        b.run("home.numberFormat", json!({"range": format!("E{}", sum + 1), "code": "0%"}));
+    }
     b.center(&format!("A{first}:A{last}"));
     b.center(&format!("C{first}:C{last}"));
     b.grid(&format!("A{top}:F{total}"));

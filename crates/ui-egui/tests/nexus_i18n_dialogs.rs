@@ -61,7 +61,7 @@ fn labels(h: &H) -> BTreeSet<String> {
 const KEEP: &[&str] = &[
     "Nexus",
     "Sheet",
-    "NexusOffice",
+    "Nexus Offices",
     "SonnyTech",
     "Solver",
     "Simplex",
