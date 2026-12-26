@@ -2,6 +2,7 @@ use egui::{Align, Layout};
 use gridcraft_engine::model::CfRule;
 
 use super::{Json, SheetApp, json};
+use crate::icons::Icon;
 use crate::nexus_i18n::{t, tf};
 
 /// The list scrolls inside the dialog: a sheet read from a file can carry thousands of rules, and
@@ -52,12 +53,11 @@ pub(super) fn manage_rules(app: &mut SheetApp, ui: &mut egui::Ui) {
             let text = tf(ui, "{}. {}  applies to {}", &[&(i + 1).to_string(), kind, &ranges]);
             // The buttons stand in columns at the right edge; the rule takes the rest of its row.
             ui.allocate_ui_with_layout(egui::vec2(ui.available_width(), row_height), Layout::right_to_left(Align::Center), |ui| {
-                for (label, tip, key) in [(t(ui, "Delete"), "", "delete"), ("▼", "Move Down", "moveDown"), ("▲", "Move Up", "moveUp")] {
-                    let mut r = ui.add(egui::Button::new(label));
-                    if !tip.is_empty() {
-                        r = r.on_hover_text(t(ui, tip));
-                    }
-                    if r.clicked() {
+                if ui.button(t(ui, "Delete")).clicked() {
+                    action = Some(json!({"delete": i}));
+                }
+                for (icon, tip, key) in [(Icon::Chevron, "Move Down", "moveDown"), (Icon::ChevronUp, "Move Up", "moveUp")] {
+                    if crate::widgets::row_icon_button(ui, icon, tip).clicked() {
                         action = Some(json!({key: i}));
                     }
                 }

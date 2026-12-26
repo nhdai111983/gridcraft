@@ -147,7 +147,7 @@ fn a_rule_scrolled_into_view_is_moved_and_deleted() {
     // Rule n is the n-th listed; new rules go first, so it applies to A{RULES + 1 - n}.
     let target = format!("A{}", RULES + 1 - n);
     assert_eq!(rule_ranges(&h)[n - 1], target);
-    let down = row_button(&h, row, "▼").expect("the row's move-down button is in the dialog");
+    let down = row_button(&h, row, "Move Down").expect("the row's move-down button is in the dialog");
     click(&mut h, down);
     let ranges = rule_ranges(&h);
     assert_eq!(ranges[n], target, "rule {n} moved down one place");
@@ -167,7 +167,7 @@ fn a_rule_with_a_long_label_keeps_its_buttons_in_the_dialog() {
     let mut h = harness_with_ranges(&["A1".into(), long.clone(), "B1".into()]);
     assert_eq!(rule_ranges(&h), ["B1", long.as_str(), "A1"]);
     let row = row_of(&h, 2);
-    let down = row_button(&h, row, "▼").expect("the long rule's move-down button is in the dialog without scrolling");
+    let down = row_button(&h, row, "Move Down").expect("the long rule's move-down button is in the dialog without scrolling");
     assert!(row.right() <= down.left(), "the rule's text {row:?} ends before its buttons {down:?}");
     click(&mut h, down);
     assert_eq!(rule_ranges(&h), ["B1", "A1", long.as_str()], "the long rule moved down");
