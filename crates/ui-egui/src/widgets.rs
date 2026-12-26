@@ -85,7 +85,7 @@ pub fn glyph_button(ui: &mut Ui, ch: char, tip: &str) -> Response {
 
 /// A toggle-able small button (e.g. Bold) showing a checked state.
 pub fn toggle_button(ui: &mut Ui, icon: Icon, on: bool, tip: &str) -> Response {
-    let (rect, resp) = ui.allocate_exact_size(vec2(26.0, 24.0), Sense::click());
+    let (rect, resp) = ui.allocate_exact_size(vec2(26.0, small_h(ui).max(24.0)), Sense::click());
     let t = Tokens::get(ui.ctx());
     if on {
         ui.painter().rect_filled(rect, 4.0, t.pressed);
@@ -302,8 +302,8 @@ pub fn small_toggle_button(ui: &mut Ui, icon: Icon, label: &str, tip: &str, on: 
 /// Returns (main clicked, arrow response).
 pub fn split_button(ui: &mut Ui, icon: Icon, accent: Option<Color32>, tip: &str) -> (bool, Response) {
     let t = Tokens::get(ui.ctx());
-    let (rect, _) = ui.allocate_exact_size(vec2(38.0, 24.0), Sense::hover());
-    let main = Rect::from_min_size(rect.min, vec2(25.0, 24.0));
+    let (rect, _) = ui.allocate_exact_size(vec2(38.0, small_h(ui).max(24.0)), Sense::hover());
+    let main = Rect::from_min_size(rect.min, vec2(25.0, rect.height()));
     let arrow = Rect::from_min_max(pos2(main.right(), rect.top()), rect.max);
     let m = ui.interact(main, ui.scope_id().with((tip, "main")), Sense::click());
     let a = ui.interact(arrow, ui.scope_id().with((tip, "arrow")), Sense::click());

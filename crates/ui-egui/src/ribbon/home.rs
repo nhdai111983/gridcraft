@@ -637,7 +637,7 @@ fn combo_box(ui: &mut Ui, value: &str) -> egui::Response {
     let text = egui::RichText::new(value).font(theme::ui_font(12.5));
     // The atom at the right keeps the room of the arrow, painted below, and the value at the left.
     let arrow = egui::Atom::custom(egui::IdSalt::new("combo_arrow"), vec2(ARROW, ARROW));
-    let r = ui.add_sized([150.0, 24.0], egui::Button::new(text).right_text(arrow).truncate());
+    let r = ui.add_sized([150.0, crate::widgets::small_h(ui).max(24.0)], egui::Button::new(text).right_text(arrow).truncate());
     let at = Rect::from_center_size(egui::pos2(r.rect.right() - 8.5, r.rect.center().y), vec2(ARROW, ARROW));
     crate::icons::paint(ui.painter(), at, Icon::Chevron, t.text_dim);
     r
@@ -685,7 +685,7 @@ pub(crate) fn size_combo(app: &mut SheetApp, ui: &mut Ui, st: &Style) {
     let mut text = ui.data_mut(|d| d.get_temp::<String>(draft)).unwrap_or_else(|| current.clone());
     // One frame like the Font name box beside it (same fill, border, height and corners), with the
     // text field and the dropdown arrow inside it, as in Excel.
-    let (frame, _) = ui.allocate_exact_size(vec2(52.0, 24.0), egui::Sense::hover());
+    let (frame, _) = ui.allocate_exact_size(vec2(52.0, crate::widgets::small_h(ui).max(24.0)), egui::Sense::hover());
     // Painted once the field's focus and hover are known, but beneath the field and the arrow.
     let bg = ui.painter().add(egui::Shape::Noop);
     let text_rect = Rect::from_min_max(frame.min, egui::pos2(frame.right() - 16.0, frame.bottom()));
