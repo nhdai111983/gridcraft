@@ -184,6 +184,7 @@ pub fn show(app: &mut SheetApp, ui: &mut Ui) {
                 app.run_or_alert("pivot.calculatedField", json!({"pivot": name}));
             }
             craft_ui::ComboBox::from_id_salt("pv_layout")
+                .icon(crate::nexus_combo::chevron)
                 .selected_text(lang.tr("Report Layout"))
                 .show_ui(ui, |ui| {
                     for (l, v) in [("Compact", "compact"), ("Outline", "outline"), ("Tabular", "tabular")] {

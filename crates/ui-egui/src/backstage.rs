@@ -728,6 +728,7 @@ fn save_as(app: &mut SheetApp, ui: &mut Ui, bs: &mut Backstage, out: &mut Outcom
     ui.horizontal(|ui| {
         let label = ui.label(lang.tr("Save as type"));
         craft_ui::ComboBox::from_id_salt("backstage_save_type")
+            .icon(crate::nexus_combo::chevron)
             .width(280.0)
             .selected_text(lang.tr(current))
             .show_ui(ui, |ui| {

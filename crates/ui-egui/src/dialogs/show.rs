@@ -705,11 +705,18 @@ pub(super) fn form_fields(app: &SheetApp, ui: &mut egui::Ui, d: &mut Dialog) {
                 Field::Choice { key, label, options } => {
                     ui.vertical(|ui| {
                         ui.spacing_mut().item_spacing.y = label_gap;
-                        let field_label = ui.label(egui::RichText::new(lang.tr(label)).strong());
+                        let as_list = matches!(d.name.as_str(), "dataValidation" | "forecastSheet");
+                        // NexusOffice: Forecast Sheet's three sets of radio buttons made it taller than a
+                        // laptop's screen, its title above the top. A list is a field like the text boxes around it, so its label
+                        // reads like theirs; only a set of radio buttons has a heading.
+                        let text = egui::RichText::new(lang.tr(label));
+                        let field_label =
+                            if as_list { ui.label(format!("{}:", lang.tr(label).trim_end_matches(':'))) } else { ui.label(text.strong()) };
                         let cur = d.values.get(key).and_then(Json::as_str).unwrap_or("").to_string();
-                        if d.name == "dataValidation" {
+                        if as_list {
                             let selected = options.iter().find(|(val, _)| *val == cur).map(|(_, text)| lang.tr(text)).unwrap_or("");
-                            craft_ui::ComboBox::from_id_salt(("dataValidation", key))
+                            craft_ui::ComboBox::from_id_salt((d.name.clone(), key))
+                                .icon(crate::nexus_combo::chevron)
                                 .selected_text(selected)
                                 .width(ui.available_width())
                                 .show_ui(ui, |ui| {

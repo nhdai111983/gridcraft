@@ -136,6 +136,7 @@ pub(super) fn view(app: &mut SheetApp, ui: &mut Ui) {
             // NexusOffice: a label and its box share a centre line.
             setting(ui, setting_width(ui, &[theme_label]), theme_label, |ui, name| {
                 craft_ui::ComboBox::from_id_salt("display_theme")
+                    .icon(crate::nexus_combo::chevron)
                     .selected_text(lang.tr(label))
                     .width(88.0)
                     .show_ui(ui, |ui| {
@@ -166,6 +167,7 @@ pub(super) fn view(app: &mut SheetApp, ui: &mut Ui) {
                 let current = app.ui.interface_scale;
                 let text = |v: u16| if v == 100 { lang.tr("Auto").to_string() } else { format!("{v}%") };
                 craft_ui::ComboBox::from_id_salt("ui_interface_size")
+                    .icon(crate::nexus_combo::chevron)
                     .width(120.0)
                     .selected_text(egui::RichText::new(text(current)).font(theme::ui_font(12.5)))
                     .show_ui(ui, |ui| {
@@ -182,6 +184,7 @@ pub(super) fn view(app: &mut SheetApp, ui: &mut Ui) {
             // the current language so it stays readable; the choices are always shown in their own script.
             setting(ui, width, language_label, |ui, label| {
                 craft_ui::ComboBox::from_id_salt("ui_language")
+                    .icon(crate::nexus_combo::chevron)
                     .width(120.0)
                     .selected_text(egui::RichText::new(lang.name()).font(theme::ui_font(12.5)))
                     .show_ui(ui, |ui| {
