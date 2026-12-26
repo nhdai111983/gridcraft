@@ -65,6 +65,7 @@ mod nexus_search;
 pub mod nexus_toolbar;
 pub mod nexus_web_data;
 pub mod nexus_wps;
+mod nexus_zoom;
 pub mod objects;
 pub mod outline;
 pub mod panes;
