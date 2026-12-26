@@ -9,6 +9,15 @@ use gridcraft_engine::model::{ObjKind, ObjRef};
 use crate::SheetApp;
 use crate::theme::{self, Tokens};
 
+/// NexusOffice: the size of a task pane's title, the same in the four editors.
+const PANE_TITLE: f32 = 14.0;
+
+/// NexusOffice: what an empty pane says, muted as in the other editors.
+fn note(ui: &mut Ui, text: impl Into<String>) {
+    let dim = Tokens::get(ui.ctx()).text_dim;
+    ui.label(egui::RichText::new(text).color(dim));
+}
+
 pub fn show(app: &mut SheetApp, ui: &mut Ui) {
     // The Comments pane is engine state (`review.showComments`, so agents can drive it); the other
     // panes are UI state. One pane shows at a time: opening another one closes Comments.
@@ -33,7 +42,7 @@ pub fn show(app: &mut SheetApp, ui: &mut Ui) {
                 "changes" => "Changes",
                 _ => "",
             };
-            ui.label(egui::RichText::new(crate::nexus_i18n::t(ui, title)).font(theme::ui_bold(15.0)));
+            ui.label(egui::RichText::new(crate::nexus_i18n::t(ui, title)).font(theme::ui_bold(PANE_TITLE)));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if crate::widgets::icon_button(ui, crate::icons::Icon::Close, t.text_dim, "Close", vec2(22.0, 22.0)).clicked() {
                     if pane == "comments" {
@@ -43,7 +52,7 @@ pub fn show(app: &mut SheetApp, ui: &mut Ui) {
                 }
             });
         });
-        ui.separator();
+        ui.add_space(6.0);
         egui::ScrollArea::vertical().show(ui, |ui| match pane.as_str() {
             "comments" => comments(app, ui),
             "watch" => watch(app, ui),
@@ -61,7 +70,7 @@ fn comments(app: &mut SheetApp, ui: &mut Ui) {
     let Some(sh) = d.wb.active() else { return };
     let list: Vec<(String, gridcraft_engine::model::Comment)> = sh.comments.iter().map(|(c, m)| (c.a1(), m.clone())).collect();
     if list.is_empty() {
-        ui.label(egui::RichText::new(tx(ui, "No comments on this sheet yet. Select a cell and choose New Comment.")).italics());
+        note(ui, tx(ui, "No comments on this sheet yet. Select a cell and choose New Comment."));
     }
     let t = crate::theme::Tokens::get(ui.ctx());
     for (cell, c) in list {
@@ -189,7 +198,7 @@ fn selection(app: &mut SheetApp, ui: &mut Ui) {
     let list = app.session.run("arrange.selectionPane", json!({})).unwrap_or(Json::Null);
     let items = list.as_array().cloned().unwrap_or_default();
     if items.is_empty() {
-        ui.label(egui::RichText::new(tx(ui, "There are no shapes, pictures or charts on this sheet.")).italics());
+        note(ui, tx(ui, "There are no shapes, pictures or charts on this sheet."));
     }
     for it in items.iter().rev() {
         let kind = it["kind"].as_str().unwrap_or("").to_string();
@@ -200,15 +209,18 @@ fn selection(app: &mut SheetApp, ui: &mut Ui) {
             if ui.selectable_label(sel, it["name"].as_str().unwrap_or("")).clicked() {
                 app.selected_object = obj;
             }
-            if ui.small_button("▲").on_hover_text(tx(ui, "Bring Forward")).clicked() {
-                app.run_or_alert("arrange.bringForward", json!({"kind": kind, "id": id}));
-            }
-            if ui.small_button("▼").on_hover_text(tx(ui, "Send Backward")).clicked() {
-                app.run_or_alert("arrange.sendBackward", json!({"kind": kind, "id": id}));
-            }
-            if crate::widgets::icon_button(ui, crate::icons::Icon::Close, Tokens::get(ui.ctx()).text_dim, "Delete", vec2(18.0, 18.0)).clicked() {
-                app.run_or_alert("object.delete", json!({"kind": kind, "id": id}));
-            }
+            // NexusOffice: the buttons in a column at the pane's edge, whatever the names' lengths.
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if crate::widgets::row_icon_button(ui, crate::icons::Icon::Close, "Delete").clicked() {
+                    app.run_or_alert("object.delete", json!({"kind": kind, "id": id}));
+                }
+                if crate::widgets::row_icon_button(ui, crate::icons::Icon::Chevron, "Send Backward").clicked() {
+                    app.run_or_alert("arrange.sendBackward", json!({"kind": kind, "id": id}));
+                }
+                if crate::widgets::row_icon_button(ui, crate::icons::Icon::ChevronUp, "Bring Forward").clicked() {
+                    app.run_or_alert("arrange.bringForward", json!({"kind": kind, "id": id}));
+                }
+            });
         });
     }
 }
@@ -216,7 +228,7 @@ fn selection(app: &mut SheetApp, ui: &mut Ui) {
 /// Draws the chart format pane: title, type, legend, elements/axis titles, series colors, palettes/layouts and size.
 fn format_chart(app: &mut SheetApp, ui: &mut Ui) {
     let Some(id) = app.selected_chart() else {
-        ui.label(egui::RichText::new(tx(ui, "Select a chart to format it.")).italics());
+        note(ui, tx(ui, "Select a chart to format it."));
         return;
     };
     let Some(chart) = app.session.active().and_then(|d| d.wb.active().and_then(|s| s.charts.iter().find(|c| c.id == id).cloned())) else {

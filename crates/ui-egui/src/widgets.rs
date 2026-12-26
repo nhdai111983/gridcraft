@@ -69,6 +69,16 @@ pub fn icon_button(ui: &mut Ui, icon: Icon, color: Color32, tip: &str, size: egu
     resp.on_hover_text(tip_text(ui, tip))
 }
 
+/// NexusOffice: [`icon_button`] for a pane's or a list's row, named by its tip for screen readers
+/// (a drawn button has no text of its own).
+pub fn row_icon_button(ui: &mut Ui, icon: Icon, tip: &str) -> Response {
+    let color = Tokens::get(ui.ctx()).text_dim;
+    let r = icon_button(ui, icon, color, tip, vec2(22.0, 22.0));
+    let (on, name) = (ui.is_enabled(), tr(ui, tip));
+    r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, on, name));
+    r
+}
+
 /// A button for a character the interface inserts (the Symbol gallery). When the current font set
 /// has no glyph for it, the code-drawn icon with the same meaning is painted instead of a tofu
 /// box. Only the button's appearance changes: clicking still inserts the exact requested character.
