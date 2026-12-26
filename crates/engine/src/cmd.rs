@@ -16,6 +16,7 @@ pub mod insert;
 pub mod inspect;
 pub mod macros;
 pub mod nexus_merge;
+pub mod nexus_merge_loss;
 pub mod nexus_split;
 mod nexus_table_range;
 pub mod nexus_templates;

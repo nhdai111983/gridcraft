@@ -26,6 +26,8 @@ mod names;
 // NexusOffice: numbers typed the interface's regional way.
 mod nexus_cf;
 mod nexus_locale;
+// NexusOffice: the question before a merge that drops values.
+pub(crate) mod nexus_merge;
 mod nexus_number;
 mod nexus_print_titles;
 // NexusOffice: the shared "Lưu thay đổi?" prompt when embedded.
