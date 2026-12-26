@@ -57,6 +57,8 @@ fn the_quotation_adds_the_tax() {
     let goods = number(&mut s, "F16");
     let total = number(&mut s, "F18");
     assert!(total > goods && goods > 0.0, "{total} > {goods}");
+    let rate = s.execute("cell.get", json!({"cell": "E17"})).unwrap();
+    assert_eq!(rate["text"], "10%", "the rate reads as a rate");
 }
 
 /// The cash book carries the balance from line to line.

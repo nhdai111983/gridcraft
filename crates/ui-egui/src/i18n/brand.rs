@@ -15,7 +15,7 @@ use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
 /// Upstream name → the name NexusOffice shows, in the order they are replaced.
-const NAMES: [(&str, &str); 2] = [("GridCraft", "Nexus Sheet"), ("ArtCraft", "NexusOffice")];
+const NAMES: [(&str, &str); 2] = [("GridCraft", "Nexus Sheet"), ("ArtCraft", "Nexus Offices")];
 
 /// At most this many distinct branded strings are kept ([`branded`]). Interface labels that name
 /// the product number a handful; the cap only bounds memory if something unexpected were ever
@@ -92,7 +92,7 @@ mod tests {
     #[test]
     fn brand_substitutes_product_names() {
         assert_eq!(brand("About GridCraft"), "About Nexus Sheet");
-        assert_eq!(brand("Join the ArtCraft Discord"), "Join the NexusOffice Discord");
+        assert_eq!(brand("Join the ArtCraft Discord"), "Join the Nexus Offices Discord");
         assert_eq!(brand("Giới thiệu về GridCraft"), "Giới thiệu về Nexus Sheet");
         assert!(matches!(brand("Giới thiệu"), Cow::Borrowed("Giới thiệu")));
         // Shortcuts: Mac glyphs on macOS, key names elsewhere (QC-SHT-14).

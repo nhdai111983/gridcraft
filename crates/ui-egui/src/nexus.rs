@@ -10,7 +10,7 @@ use crate::i18n::{Language, nexus_text};
 /// The product name shown in the window title, menus, message boxes and About.
 pub const APP_NAME: &str = "Nexus Sheet";
 /// The suite the app belongs to.
-pub const SUITE_NAME: &str = "NexusOffice";
+pub const SUITE_NAME: &str = "Nexus Offices";
 /// The publisher.
 pub const PUBLISHER: &str = "SonnyTech";
 /// Desktop app id (Wayland app id, X11 WM_CLASS, macOS bundle id, Linux desktop file).
@@ -30,15 +30,15 @@ pub const SOURCE_URL: &str = "https://github.com/sonnytech-vn/gridcraft";
 
 /// The About page's one-line description and suite sentence (English, Vietnamese).
 pub const ABOUT_LINE: (&str, &str) = (
-    "A free, open-source spreadsheet.\nPart of the NexusOffice suite by SonnyTech.",
-    "Bảng tính miễn phí, mã nguồn mở.\nThuộc bộ ứng dụng văn phòng NexusOffice của SonnyTech.",
+    "A free, open-source spreadsheet.\nPart of the Nexus Offices suite by SonnyTech.",
+    "Bảng tính miễn phí, mã nguồn mở.\nThuộc bộ ứng dụng văn phòng Nexus Offices của SonnyTech.",
 );
 
 /// The About page's attribution to upstream, which the MIT/Apache licences and ArtCraft's brand
 /// licence ask for (text only, no logo, no endorsement implied). Never branded.
 pub const ATTRIBUTION: (&str, &str) = (
-    "NexusOffice is developed from the open-source apps of ArtCraft (MIT/Apache-2.0 licences). Nexus Sheet is based on GridCraft.",
-    "NexusOffice được phát triển dựa trên các ứng dụng mã nguồn mở của ArtCraft (giấy phép MIT/Apache-2.0). Nexus Sheet dựa trên GridCraft.",
+    "Nexus Offices is developed from the open-source apps of ArtCraft (MIT/Apache-2.0 licences). Nexus Sheet is based on GridCraft.",
+    "Nexus Offices được phát triển dựa trên các ứng dụng mã nguồn mở của ArtCraft (giấy phép MIT/Apache-2.0). Nexus Sheet dựa trên GridCraft.",
 );
 /// Upstream's copyright notice (`NOTICE`), kept as upstream wrote it. Never branded.
 pub const UPSTREAM_COPYRIGHT: &str = "Copyright (c) 2026 ArtCraft Team and the GridCraft contributors. MIT OR Apache-2.0.";
@@ -48,8 +48,8 @@ pub const UPSTREAM_COPYRIGHT: &str = "Copyright (c) 2026 ArtCraft Team and the G
 pub fn updates_text(language: Language) -> &'static str {
     nexus_text(
         language,
-        "Nexus Sheet is updated with NexusOffice. To get a newer version, install the latest NexusOffice release.",
-        "Nexus Sheet được cập nhật cùng bộ NexusOffice. Để có phiên bản mới hơn, hãy cài bản NexusOffice mới nhất.",
+        "Nexus Sheet is updated with Nexus Offices. To get a newer version, install the latest Nexus Offices release.",
+        "Nexus Sheet được cập nhật cùng bộ Nexus Offices. Để có phiên bản mới hơn, hãy cài bản Nexus Offices mới nhất.",
     )
 }
 
@@ -223,7 +223,7 @@ mod tests {
     fn updates_come_from_the_suite_not_upstream() {
         for language in [Language::En, Language::Vi] {
             let text = updates_text(language);
-            assert!(text.contains("NexusOffice") && !text.contains("Craft"), "{language:?}: {text}");
+            assert!(text.contains("Nexus Offices") && !text.contains("Craft"), "{language:?}: {text}");
         }
         assert!(updates_text(Language::Vi).contains("cập nhật"));
     }
@@ -231,14 +231,14 @@ mod tests {
     #[test]
     fn names_follow_the_branding_table() {
         assert_eq!(APP_NAME, "Nexus Sheet");
-        assert_eq!(SUITE_NAME, "NexusOffice");
+        assert_eq!(SUITE_NAME, "Nexus Offices");
         assert_eq!(PUBLISHER, "SonnyTech");
         assert_eq!(APP_ID, "vn.sonnytech.nexus.sheets");
         assert_ne!(SETTINGS_DIR, "GridCraft", "never GridCraft's settings folder");
         assert_ne!(SETTINGS_DIR_XDG, "gridcraft", "never GridCraft's settings folder");
         assert_eq!(SOURCE_URL, "https://github.com/sonnytech-vn/gridcraft");
-        assert!(ABOUT_LINE.0.ends_with("Part of the NexusOffice suite by SonnyTech."));
-        assert!(ABOUT_LINE.1.ends_with("Thuộc bộ ứng dụng văn phòng NexusOffice của SonnyTech."));
+        assert!(ABOUT_LINE.0.ends_with("Part of the Nexus Offices suite by SonnyTech."));
+        assert!(ABOUT_LINE.1.ends_with("Thuộc bộ ứng dụng văn phòng Nexus Offices của SonnyTech."));
     }
 
     /// About attributes upstream in plain text (no logo, no link to ArtCraft) in both languages.

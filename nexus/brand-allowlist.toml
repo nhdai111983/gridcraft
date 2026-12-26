@@ -114,7 +114,7 @@ reason = "Đi qua tr() → brand(); và không bao giờ hiện: updates_ui::sta
 
 [[allow]]
 path = "crates/ui-egui/src/nexus.rs"
-pattern = '"NexusOffice (is developed from|được phát triển dựa trên) [^"]*"'
+pattern = '"Nexus Offices (is developed from|được phát triển dựa trên) [^"]*"'
 reason = "Câu ghi công ArtCraft/GridCraft trong About (en/vi), chỉ bằng chữ"
 
 [[allow]]
