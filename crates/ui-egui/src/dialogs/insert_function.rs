@@ -36,6 +36,7 @@ pub(super) fn insert_function(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dia
     let menu_was_open = egui::Popup::is_any_open(ui.ctx());
     let picker = form::row(ui, labels, category_label, |ui, label| {
         craft_ui::ComboBox::from_id_salt("insertFunctionCategory")
+            .icon(crate::nexus_combo::chevron)
             .width(ui.available_width())
             .selected_text(language.tr(&category))
             .show_ui(ui, |ui| {
