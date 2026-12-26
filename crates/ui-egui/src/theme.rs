@@ -226,7 +226,7 @@ impl Tokens {
         Tokens {
             dark,
             window: pick(dark, Color32::from_rgb(0xF1, 0xF5, 0xF9), Color32::from_rgb(0x0F, 0x17, 0x2A)), // NexusOffice
-            ribbon: pick(dark, Color32::from_rgb(0xF8, 0xFA, 0xFC), Color32::from_rgb(0x1E, 0x29, 0x3B)), // NexusOffice
+            ribbon: pick(dark, Color32::WHITE, Color32::from_rgb(0x1E, 0x29, 0x3B)),                      // NexusOffice
             ribbon_border: pick(dark, Color32::from_rgb(0xE2, 0xE8, 0xF0), Color32::from_rgb(0x33, 0x41, 0x55)), // NexusOffice
             text: pick(dark, Color32::from_rgb(0x1E, 0x29, 0x3B), Color32::from_rgb(0xF1, 0xF5, 0xF9)),   // NexusOffice
             text_dim: pick(dark, Color32::from_rgb(0x47, 0x55, 0x69), Color32::from_rgb(0xA8, 0xB4, 0xC4)), // NexusOffice
@@ -234,8 +234,8 @@ impl Tokens {
             accent: pick(dark, APP_INK, Color32::from_rgb(0x34, 0xD3, 0x99)),                             // NexusOffice
             accent_dark: pick(dark, Color32::from_rgb(0x06, 0x5F, 0x46), Color32::from_rgb(0x6E, 0xE7, 0xB7)), // NexusOffice
             accent_soft: pick(dark, Color32::from_rgb(0xD1, 0xFA, 0xE5), Color32::from_rgb(0x06, 0x4E, 0x3B)), // NexusOffice
-            hover: pick(dark, Color32::from_rgb(0xE9, 0xED, 0xF2), Color32::from_rgb(0x33, 0x41, 0x55)),  // NexusOffice
-            pressed: pick(dark, Color32::from_rgb(0xDC, 0xE3, 0xEA), Color32::from_rgb(0x3F, 0x4C, 0x5F)), // NexusOffice
+            hover: pick(dark, Color32::from_rgb(0xEE, 0xF2, 0xF6), Color32::from_rgb(0x33, 0x41, 0x55)),  // NexusOffice
+            pressed: pick(dark, Color32::from_rgb(0xE2, 0xE8, 0xF0), Color32::from_rgb(0x3F, 0x4C, 0x5F)), // NexusOffice
             separator: pick(dark, Color32::from_rgb(0xE2, 0xE8, 0xF0), Color32::from_rgb(0x33, 0x41, 0x55)), // NexusOffice
             grid_bg: Color32::WHITE,
             desk: pick(dark, Color32::from_rgb(0xE9, 0xED, 0xF2), Color32::from_rgb(0x02, 0x06, 0x17)), // NexusOffice
@@ -270,8 +270,8 @@ impl Tokens {
                 dark,
                 // NexusOffice: the icons' green is Emerald (ink shade #047857, Emerald 400 in dark),
                 // not a spreadsheet-brand green.
-                [rgb(0x2F6FCF), rgb(0x047857), rgb(0xC8601A), rgb(0xC8372D), rgb(0x8350C8), rgb(0x13808A), rgb(0x9C6C00), rgb(0x5A6B7D)],
-                [rgb(0x6EA8F7), rgb(0x34D399), rgb(0xF0965A), rgb(0xF07B6E), rgb(0xB394EE), rgb(0x4CC7CF), rgb(0xF2C14E), rgb(0xA9B6C4)],
+                [rgb(0x059669), rgb(0x047857), rgb(0x0D9488), rgb(0xC8372D), rgb(0x0F766E), rgb(0x0D9488), rgb(0xB5700A), rgb(0x5A6B7D)],
+                [rgb(0x34D399), rgb(0x6EE7B7), rgb(0x2DD4BF), rgb(0xF07B6E), rgb(0x5EEAD4), rgb(0x2DD4BF), rgb(0xF2C14E), rgb(0xA9B6C4)],
             ),
             paper: pick(dark, Color32::WHITE, rgb(0x454545)),
             ref_colors: pick(
@@ -361,6 +361,9 @@ pub fn apply(ctx: &egui::Context, dark: bool) {
         s.spacing.item_spacing = egui::vec2(6.0, 4.0);
         s.spacing.button_padding = egui::vec2(6.0, 3.0);
         s.spacing.interact_size.y = 22.0;
+        // NexusOffice: a thin rail and a round handle, as in every NexusOffice app.
+        s.visuals.handle_shape = egui::style::HandleShape::Circle;
+        s.spacing.slider_rail_height = 4.0;
         s.text_styles.insert(egui::TextStyle::Body, ui_font(13.0));
         s.text_styles.insert(egui::TextStyle::Button, ui_font(13.0));
         s.text_styles.insert(egui::TextStyle::Small, ui_font(11.0));

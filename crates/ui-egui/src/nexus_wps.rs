@@ -120,6 +120,7 @@ fn bar(app: &mut SheetApp, ui: &mut Ui, t: &Tokens, tabs: &[&'static str]) {
     let left = if mac { crate::ribbon::MAC_CONTENT_LEFT.clamp(0.0, f32::from(i8::MAX)) as i8 } else { 12 };
     egui::Panel::top("wps_bar")
         .exact_size(height)
+        .show_separator_line(false)
         .frame(egui::Frame::NONE.fill(t.ribbon).inner_margin(egui::Margin { left, right: 10, top: 0, bottom: 0 }))
         .show(ui, |ui| {
             let full = ui.max_rect();
@@ -411,13 +412,16 @@ fn more_menu(ui: &mut Ui, app: &mut SheetApp, t: &Tokens) {
 fn strip(app: &mut SheetApp, ui: &mut Ui, t: &Tokens) {
     egui::Panel::top("ribbon")
         .exact_size(STRIP_H)
+        .show_separator_line(false)
         .frame(
             egui::Frame::NONE
                 .fill(t.ribbon)
-                .inner_margin(egui::Margin { left: 12, right: 8, top: 3, bottom: 3 })
-                .stroke(Stroke::new(1.0, t.ribbon_border)),
+                // One hairline under the band, the panel's own; no frame around the strip.
+                .inner_margin(egui::Margin { left: 12, right: 8, top: 3, bottom: 3 }),
         )
         .show(ui, |ui| {
+            let edge = ui.clip_rect();
+            ui.painter().hline(edge.x_range(), edge.max.y - 0.5, Stroke::new(1.0, t.ribbon_border));
             let lang = crate::i18n::current(ui.ctx()).code();
             let key = Id::unique("nexus_wps_group_widths").with((app.ui.ribbon_tab.as_str(), lang));
             let known: Known = ui.data(|d| d.get_temp(key)).unwrap_or_default();
@@ -791,6 +795,30 @@ thread_local! {
 /// What follows a group on the strip: a gap, the divider, a gap.
 const DIVIDER_W: f32 = 11.0;
 
+/// The line between two groups of the strip, drawn once the second one starts on the same row, so
+/// the last group ends in blank space instead of a line with nothing after it.
+fn pending_divider(ui: &Ui) -> egui::Id {
+    egui::Id::unique("nexus_wps_divider").with(ui.layer_id())
+}
+
+/// Leaves a divider at `x` for the next group to draw ([`draw_divider`]).
+fn leave_divider(ui: &Ui, x: f32, y: egui::Rangef) {
+    let id = pending_divider(ui);
+    // Read before `data_mut`, which holds the context's lock.
+    let frame = ui.ctx().cumulative_frame_nr();
+    ui.data_mut(|d| d.insert_temp(id, (frame, x, y.min, y.max)));
+}
+
+/// Draws the divider the group before left, as the next group starts at `at`.
+fn draw_divider(ui: &Ui, at: egui::Pos2, color: Color32) {
+    let id = pending_divider(ui);
+    let Some((frame, x, top, bottom)) = ui.data_mut(|d| d.remove_temp::<(u64, f32, f32, f32)>(id)) else { return };
+    let y = egui::Rangef::new(top, bottom);
+    if frame == ui.ctx().cumulative_frame_nr() && (x - at.x).abs() < 24.0 && y.contains(at.y + 8.0) {
+        ui.painter().vline(x, y, Stroke::new(1.0, color));
+    }
+}
+
 /// A ribbon group in the WPS strip or a panel of folded groups: drawn when this pass draws it, or
 /// as its button, then a divider; the strip records the widths so the groups that don't fit can
 /// fold.
@@ -799,10 +827,10 @@ pub(crate) fn group(ui: &mut Ui, app: &mut SheetApp, title: &str, add: impl FnOn
     let t = Tokens::get(ui.ctx());
     let h = widgets::COMPACT_H;
     let start = ui.cursor().min;
+    draw_divider(ui, start, t.ribbon_border);
     let divider = |ui: &mut Ui| {
         ui.add_space(5.0);
-        let x = ui.cursor().min.x;
-        ui.painter().line_segment([pos2(x, start.y + 6.0), pos2(x, start.y + h - 6.0)], Stroke::new(1.0, t.ribbon_border));
+        leave_divider(ui, ui.cursor().min.x, egui::Rangef::new(start.y + 8.0, start.y + h - 8.0));
         ui.add_space(DIVIDER_W - 5.0);
     };
     if let Slot::Button(n) = slot {
@@ -857,7 +885,7 @@ pub(crate) fn compact_stack(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
         builder = builder.max_rect(max);
     }
     let r = ui.scope_builder(builder, |ui| {
-        ui.spacing_mut().item_spacing = vec2(4.0, 2.0);
+        ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
         add(ui);
     });
     let size = r.response.rect.size();

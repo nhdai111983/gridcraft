@@ -76,7 +76,7 @@ pub fn glyph_button(ui: &mut Ui, ch: char, tip: &str) -> Response {
     let font = theme::ui_font(13.0);
     let has_glyph = ui.ctx().fonts_mut(|f| f.has_glyph(&font, ch));
     if !has_glyph && let Some(icon) = icons::fallback_for_symbol(ch) {
-        return icon_button(ui, icon, Tokens::get(ui.ctx()).text, tip, vec2(24.0, 22.0));
+        return icon_button(ui, icon, Tokens::get(ui.ctx()).text, tip, vec2(24.0, small_h(ui).max(22.0)));
     }
     // An unknown future character without a fallback icon still gets a readable label.
     let label = if has_glyph { ch.to_string() } else { format!("U+{:04X}", ch as u32) };
@@ -85,7 +85,7 @@ pub fn glyph_button(ui: &mut Ui, ch: char, tip: &str) -> Response {
 
 /// A toggle-able small button (e.g. Bold) showing a checked state.
 pub fn toggle_button(ui: &mut Ui, icon: Icon, on: bool, tip: &str) -> Response {
-    let (rect, resp) = ui.allocate_exact_size(vec2(26.0, 24.0), Sense::click());
+    let (rect, resp) = ui.allocate_exact_size(vec2(26.0, small_h(ui).max(24.0)), Sense::click());
     let t = Tokens::get(ui.ctx());
     if on {
         ui.painter().rect_filled(rect, 4.0, t.pressed);
@@ -101,17 +101,17 @@ pub fn toggle_button(ui: &mut Ui, icon: Icon, on: bool, tip: &str) -> Response {
 pub const CONTENT_H: f32 = 72.0;
 /// Height of the content in the NexusOffice WPS strip ([`crate::nexus_wps`]): two rows of small
 /// buttons; a large button is a 20 px icon over one label line there.
-pub const COMPACT_H: f32 = 50.0;
-const COMPACT_ICON_Y: f32 = 15.0;
-const COMPACT_ICON: f32 = 20.0;
-const COMPACT_LABEL_Y: f32 = 37.0;
+pub const COMPACT_H: f32 = 58.0;
+const COMPACT_ICON_Y: f32 = 18.0;
+const COMPACT_ICON: f32 = 26.0;
+const COMPACT_LABEL_Y: f32 = 43.0;
 const _: () = assert!(COMPACT_ICON_Y + COMPACT_ICON / 2.0 <= COMPACT_LABEL_Y - 6.0);
 const _: () = assert!(COMPACT_LABEL_Y + 7.0 <= COMPACT_H);
 
 /// Height of a small ribbon button: in the WPS strip that of the toggles and boxes beside it, so
 /// the row has one centre line; 23 px in upstream's columns of three.
 pub fn small_h(ui: &Ui) -> f32 {
-    if crate::nexus_wps::compact(ui) { 24.0 } else { 23.0 }
+    if crate::nexus_wps::compact(ui) { 26.0 } else { 23.0 }
 }
 
 /// Height of the ribbon content being drawn: [`COMPACT_H`] in the WPS strip, else [`CONTENT_H`].
@@ -302,8 +302,8 @@ pub fn small_toggle_button(ui: &mut Ui, icon: Icon, label: &str, tip: &str, on: 
 /// Returns (main clicked, arrow response).
 pub fn split_button(ui: &mut Ui, icon: Icon, accent: Option<Color32>, tip: &str) -> (bool, Response) {
     let t = Tokens::get(ui.ctx());
-    let (rect, _) = ui.allocate_exact_size(vec2(38.0, 24.0), Sense::hover());
-    let main = Rect::from_min_size(rect.min, vec2(25.0, 24.0));
+    let (rect, _) = ui.allocate_exact_size(vec2(38.0, small_h(ui).max(24.0)), Sense::hover());
+    let main = Rect::from_min_size(rect.min, vec2(25.0, rect.height()));
     let arrow = Rect::from_min_max(pos2(main.right(), rect.top()), rect.max);
     let m = ui.interact(main, ui.scope_id().with((tip, "main")), Sense::click());
     let a = ui.interact(arrow, ui.scope_id().with((tip, "arrow")), Sense::click());

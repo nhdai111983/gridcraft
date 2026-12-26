@@ -1109,6 +1109,7 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Subscript" => "Chỉ số dưới",
         "Color:" => "Màu:",
         "Outline" => "Viền ngoài",
+        "Data|Outline" => "Phân nhóm",
         "Diagonal ↘" => "Chéo ↘",
         "Diagonal ↗" => "Chéo ↗",
         "none" => "không",
