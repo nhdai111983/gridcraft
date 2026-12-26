@@ -317,7 +317,7 @@ fn format_chart(app: &mut SheetApp, ui: &mut Ui) {
             }
         });
     });
-    ui.collapsing("Data Table", |ui| {
+    ui.collapsing(tx(ui, "Chart|Data Table"), |ui| {
         let supported = chart.supports_data_table();
         let mut on = chart.data_table.is_some();
         if ui.add_enabled(supported, egui::Checkbox::new(&mut on, tx(ui, "Show Data Table"))).changed() {
@@ -378,7 +378,10 @@ fn format_chart(app: &mut SheetApp, ui: &mut Ui) {
             }
         });
     });
-    ui.collapsing(tx(ui, "Size"), |ui| {
+    // NexusOffice: plain "Size" is the paper's in Vietnamese; a language without the chart's own
+    // word keeps the one it has.
+    let size = if lang.tr("Chart|Size") == "Size" { "Size" } else { "Chart|Size" };
+    ui.collapsing(tx(ui, size), |ui| {
         // Keep the value being typed or dragged between frames; reloading it from the chart every frame threw the edit away.
         let draft = egui::Id::unique(("gridcraft.chart_size_draft", id));
         let current = (chart.anchor.width, chart.anchor.height);
@@ -386,8 +389,9 @@ fn format_chart(app: &mut SheetApp, ui: &mut Ui) {
         // A file can make a chart larger than the 4,000 points a field otherwise reaches. The
         // range keeps such a size, so the field shows it instead of clamping it to 4,000.
         let range = |v: f32| 40.0..=v.max(4000.0);
-        let a = ui.add(egui::DragValue::new(&mut w).prefix("Width ").range(range(current.0)));
-        let b = ui.add(egui::DragValue::new(&mut h).prefix("Height ").range(range(current.1)));
+        let (width, height) = (format!("{} ", tx(ui, "Chart|Width")), format!("{} ", tx(ui, "Chart|Height")));
+        let a = ui.add(egui::DragValue::new(&mut w).prefix(width).range(range(current.0)));
+        let b = ui.add(egui::DragValue::new(&mut h).prefix(height).range(range(current.1)));
         if a.drag_stopped() || a.lost_focus() || b.drag_stopped() || b.lost_focus() {
             ui.data_mut(|d| d.remove::<(f32, f32)>(draft));
             if !ui.input(|i| i.key_pressed(egui::Key::Escape)) {
