@@ -218,7 +218,7 @@ pub fn show(app: &mut SheetApp, ui: &mut Ui) {
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
             egui::Frame::NONE.inner_margin(egui::Margin { left: 44, right: 32, top: 26, bottom: 32 }).show(ui, |ui| {
                 ui.set_max_width(CONTENT_W);
-                ui.label(RichText::new(lang.tr(bs.page.label())).font(theme::ui_font(28.0)).color(t.text));
+                ui.label(RichText::new(lang.tr(bs.page.label())).font(theme::ui_bold(22.0)).color(t.text));
                 ui.add_space(18.0);
                 match bs.page {
                     Page::Home => home(app, ui, &mut bs, &mut out),
@@ -288,7 +288,14 @@ struct NavColors {
 
 impl NavColors {
     fn of(t: &Tokens) -> NavColors {
-        NavColors { bg: t.window, text: t.text, selected: t.accent_soft, marker: t.accent, hover: t.hover, edge: t.separator }
+        NavColors {
+            bg: t.window,
+            text: t.text,
+            selected: t.ribbon.lerp_to_gamma(t.accent, 0.12),
+            marker: t.accent,
+            hover: t.hover,
+            edge: t.separator,
+        }
     }
 }
 
@@ -297,21 +304,24 @@ fn nav_item(ui: &mut Ui, icon: Icon, label: &str, selected: bool, nav: &NavColor
     let (rect, resp) = ui.allocate_exact_size(vec2(NAV_W, 38.0), Sense::click());
     resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, selected, label));
     let p = ui.painter();
+    // NexusOffice: a rounded row inside the bar's edges, as on the other apps' File pages.
+    let row = rect.shrink2(vec2(8.0, 2.0));
     if selected {
-        p.rect_filled(rect, 0.0, nav.selected);
-        p.rect_filled(Rect::from_min_size(rect.min, vec2(4.0, rect.height())), 0.0, nav.marker);
+        p.rect_filled(row, 8.0, nav.selected);
+        p.rect_filled(Rect::from_min_size(pos2(row.left(), row.top() + 8.0), vec2(3.0, row.height() - 16.0)), 1.5, nav.marker);
     } else if resp.hovered() {
-        p.rect_filled(rect, 0.0, nav.hover);
+        p.rect_filled(row, 8.0, nav.hover);
     }
-    icons::paint(p, Rect::from_center_size(pos2(rect.left() + 30.0, rect.center().y), vec2(17.0, 17.0)), icon, nav.text);
-    p.text(pos2(rect.left() + 50.0, rect.center().y), Align2::LEFT_CENTER, label, theme::ui_font(14.0), nav.text);
+    let (ink, font) = if selected { (nav.marker, theme::ui_bold(14.0)) } else { (nav.text, theme::ui_font(14.0)) };
+    icons::paint(p, Rect::from_center_size(pos2(rect.left() + 30.0, rect.center().y), vec2(17.0, 17.0)), icon, ink);
+    p.text(pos2(rect.left() + 50.0, rect.center().y), Align2::LEFT_CENTER, label, font, ink);
     resp
 }
 
 fn nav_separator(ui: &mut Ui, text: Color32) {
     let (rect, _) = ui.allocate_exact_size(vec2(NAV_W, 17.0), Sense::hover());
     let y = rect.center().y;
-    ui.painter().line_segment([pos2(rect.left() + 20.0, y), pos2(rect.right() - 20.0, y)], Stroke::new(1.0, text.gamma_multiply(0.35)));
+    ui.painter().line_segment([pos2(rect.left() + 20.0, y), pos2(rect.right() - 20.0, y)], Stroke::new(1.0, text.gamma_multiply(0.15)));
 }
 
 // ---------------------------------------------------------------- shared pieces
@@ -343,13 +353,17 @@ fn tile(ui: &mut Ui, label: &str, sample: Option<usize>) -> egui::Response {
     if let Some(i) = sample {
         // A header band and a few "values" so each sample reads differently from a blank book.
         p.rect_filled(Rect::from_min_size(inner.min, vec2(inner.width(), rh)), 0.0, t.accent_soft);
+        // Short strokes for the cells' text, the last column (the amounts) in the app's colour. Bars
+        // across several columns, as here before, read as a chart run over the grid.
         for r in 1..rows {
-            let len = ((r * (i + 2) * 7 + i * 3) % 10) as f32 / 10.0;
-            let bar = Rect::from_min_size(
-                pos2(inner.left() + cw + 3.0, inner.top() + r as f32 * rh + 3.0),
-                vec2((cw * 3.0 - 6.0) * (0.25 + 0.75 * len), rh - 6.0),
-            );
-            p.rect_filled(bar, 1.0, t.accent.gamma_multiply(0.75));
+            for c in 0..cols {
+                let len = ((r * (i + 2) * 7 + c * 5 + i * 3) % 10) as f32 / 10.0;
+                let w = (cw - 8.0) * (0.35 + 0.6 * len);
+                let y = inner.top() + (r as f32 + 0.5) * rh;
+                let x = if c + 1 == cols { inner.right() - 4.0 - w } else { inner.left() + c as f32 * cw + 4.0 };
+                let ink = if c + 1 == cols { t.accent.gamma_multiply(0.7) } else { t.text_dim.gamma_multiply(0.35) };
+                p.rect_filled(Rect::from_min_size(pos2(x, y - 1.5), vec2(w, 3.0)), 1.5, ink);
+            }
         }
     }
     for r in 0..=rows {
