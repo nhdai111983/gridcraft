@@ -571,8 +571,10 @@ fn chartex_parts_as_excel_expects_them() {
     // Data through hidden `_xlchart` names, with style and colour parts.
     let cx = part("xl/charts/chartEx1.xml");
     assert!(cx.contains("<cx:f>_xlchart.v1.2</cx:f>") && !cx.contains("Data!"), "{cx}");
-    // Fills are spelled out, not left to the style part.
-    assert!(cx.contains(r#"<cx:spPr><a:solidFill><a:schemeClr val="accent1"/></a:solidFill></cx:spPr>"#), "{cx}");
+    // Fills are spelled out, not left to the style part. (NexusOffice: a waterfall's on each of its
+    // points; one on the series would paint every entry of the legend.)
+    assert_eq!(cx.matches("<cx:dataPt idx=").count(), 4, "{cx}");
+    assert_eq!(cx.matches("\"><cx:spPr><a:solidFill><a:srgbClr val=").count(), 4, "{cx}");
     assert!(cx.contains(r#"</cx:chart><cx:spPr><a:solidFill><a:schemeClr val="bg1"/>"#), "{cx}");
     let book = part("xl/workbook.xml");
     assert!(book.contains(r#"<definedName name="_xlchart.v1.1" hidden="1">Data!$B$2:$B$5</definedName>"#), "{book}");

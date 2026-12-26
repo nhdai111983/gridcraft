@@ -156,7 +156,7 @@ pub(crate) fn from_dml_chartex(dc: craft_drawingml::chart::Chart, root: Option<&
         title: dc.title,
         series,
         legend,
-        data_labels: dc.data_labels,
+        data_labels: crate::nexus_chartex_look::shows_values(kind, &series_els).unwrap_or(dc.data_labels),
         data_table: None,
         gridlines: dc.gridlines,
         style: 2,
@@ -217,7 +217,7 @@ fn tx_xml(t: &str, wb: &Workbook, si: usize, names: &mut Vec<String>) -> String 
 }
 
 /// The chart style part a chartex part comes with: every element at its plain default.
-pub fn style_xml() -> String {
+pub fn style_xml(kind: ChartKind) -> String {
     let mut s = String::from(
         "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<cs:chartStyle xmlns:cs=\"http://schemas.microsoft.com/office/drawing/2012/chartStyle\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" id=\"201\">",
     );
@@ -256,6 +256,9 @@ pub fn style_xml() -> String {
     ] {
         if e == "dataPointMarkerLayout" {
             s.push_str("<cs:dataPointMarkerLayout symbol=\"circle\" size=\"5\"/>");
+        } else if e == "dataPoint" && kind == ChartKind::Waterfall {
+            // NexusOffice: painted from the colour part, so that the legend is too.
+            s.push_str(crate::nexus_chartex_look::PAINTED_POINT);
         } else {
             let _ = write!(
                 s,
@@ -268,10 +271,13 @@ pub fn style_xml() -> String {
 }
 
 /// The colour style part a chartex part comes with: the theme accents in turn.
-pub fn colors_xml() -> String {
+pub fn colors_xml(kind: ChartKind) -> String {
     let mut s = String::from(
         "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<cs:colorStyle xmlns:cs=\"http://schemas.microsoft.com/office/drawing/2012/chartStyle\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" meth=\"cycle\" id=\"10\">",
     );
+    if kind == ChartKind::Waterfall {
+        s.push_str(&crate::nexus_chartex_look::WATERFALL.concat());
+    }
     for i in 1..=6 {
         let _ = write!(s, "<a:schemeClr val=\"accent{i}\"/>");
     }
@@ -281,7 +287,8 @@ pub fn colors_xml() -> String {
 
 /// A solid fill (and outline, for line-drawn parts like whiskers) as `cx:spPr`.
 fn fill_xml(color: &str, line: bool) -> String {
-    let ln = if line { format!("<a:ln w=\"9525\"><a:solidFill>{color}</a:solidFill></a:ln>") } else { String::new() };
+    // NexusOffice: a line of the fill's colour would hide a box's median and mean.
+    let ln = if line { crate::nexus_chartex_look::BOX_LINE } else { "" };
     format!("<cx:spPr><a:solidFill>{color}</a:solidFill>{ln}</cx:spPr>")
 }
 
@@ -328,14 +335,21 @@ pub fn write_chartex(wb: &Workbook, si: usize, ch: &Chart, names: &mut Vec<Strin
         // Fills are written out: they don't come from the style part. Waterfall decreases and
         // treemap/sunburst boxes get their own colours.
         let color = ser.color.as_ref().and_then(|c| srgb(c, &wb.theme)).unwrap_or_else(|| accent(i));
-        s.push_str(&fill_xml(&color, ch.kind == ChartKind::BoxWhisker));
+        // NexusOffice: a waterfall's legend shows the series' own fill for all of its entries.
+        if ch.kind != ChartKind::Waterfall || ser.color.is_some() {
+            s.push_str(&fill_xml(&color, ch.kind == ChartKind::BoxWhisker));
+        }
         let points = || crate::chart::ref_values(wb, si, &ser.values).unwrap_or_default().into_iter().take(10_000).enumerate();
         match ch.kind {
             ChartKind::Waterfall => {
+                let total = crate::nexus_chartex_look::total(wb, si, ser);
                 for (j, v) in points() {
-                    if v.as_f64().is_some_and(|n| n < 0.0) {
-                        let _ = write!(s, "<cx:dataPt idx=\"{j}\">{}</cx:dataPt>", fill_xml(&accent(i + 1), false));
-                    }
+                    let color = match (Some(j) == total, v.as_f64()) {
+                        (true, _) => &color,
+                        (_, Some(n)) if n < 0.0 => crate::nexus_chartex_look::WATERFALL[1],
+                        _ => crate::nexus_chartex_look::WATERFALL[0],
+                    };
+                    let _ = write!(s, "<cx:dataPt idx=\"{j}\">{}</cx:dataPt>", fill_xml(color, false));
                 }
             }
             ChartKind::Treemap | ChartKind::Sunburst if ser.color.is_none() => {
@@ -345,7 +359,14 @@ pub fn write_chartex(wb: &Workbook, si: usize, ch: &Chart, names: &mut Vec<Strin
             }
             _ => {}
         }
-        if ch.data_labels {
+        if hierarchy {
+            // NexusOffice: the names of the tiles, which are always drawn here.
+            let _ = write!(
+                s,
+                "<cx:dataLabels><cx:visibility seriesName=\"0\" categoryName=\"1\" value=\"{}\"/></cx:dataLabels>",
+                u8::from(ch.data_labels)
+            );
+        } else if ch.data_labels {
             s.push_str("<cx:dataLabels><cx:visibility seriesName=\"0\" categoryName=\"0\" value=\"1\"/></cx:dataLabels>");
         }
         let _ = write!(s, "<cx:dataId val=\"{i}\"/>");
@@ -360,6 +381,11 @@ pub fn write_chartex(wb: &Workbook, si: usize, ch: &Chart, names: &mut Vec<Strin
                     s,
                     "<cx:layoutPr><cx:visibility meanLine=\"0\" meanMarker=\"1\" nonoutliers=\"0\" outliers=\"1\"/><cx:statistics quartileMethod=\"{method}\"/></cx:layoutPr>"
                 );
+            }
+            ChartKind::Waterfall => {
+                if let Some(t) = crate::nexus_chartex_look::total(wb, si, ser) {
+                    let _ = write!(s, "<cx:layoutPr><cx:subtotals><cx:idx val=\"{t}\"/></cx:subtotals></cx:layoutPr>");
+                }
             }
             ChartKind::Treemap => s.push_str("<cx:layoutPr><cx:parentLabelLayout val=\"overlapping\"/></cx:layoutPr>"),
             _ => {}

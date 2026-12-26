@@ -439,10 +439,17 @@ fn write_sheet_drawing_rel(wb: &Workbook, si: usize, sheet: &Sheet, rels: &mut R
         out.charts += 1;
         let rid = if crate::chartex::is_chartex(ch.kind) {
             let n = out.charts;
-            let xml = crate::chartex::write_chartex(wb, si, ch, &mut out.chart_names);
-            out.part(&format!("xl/charts/chartEx{n}.xml"), Some(crate::chartex::CT_CHARTEX), xml.into_bytes());
-            out.part(&format!("xl/charts/style{n}.xml"), Some(crate::chartex::CT_STYLE), crate::chartex::style_xml().into_bytes());
-            out.part(&format!("xl/charts/colors{n}.xml"), Some(crate::chartex::CT_COLORS), crate::chartex::colors_xml().into_bytes());
+            let made = crate::nexus_chart_origin::over(ch, crate::chartex::write_chartex(wb, si, ch, &mut out.chart_names));
+            out.part(&format!("xl/charts/chartEx{n}.xml"), Some(crate::chartex::CT_CHARTEX), made.xml.clone().into_bytes());
+            // NexusOffice: a chart from a file keeps the style and colours it came with.
+            if made.has("chartStyle") && made.has("chartColorStyle") {
+                crate::nexus_chart_origin::write_beside(&made, &format!("chartEx{n}.xml"), n, out);
+                let rid = drels.add_uri(crate::chartex::REL_CHARTEX, &format!("../charts/chartEx{n}.xml"));
+                objs.push(Obj::Chart(ch, rid));
+                continue;
+            }
+            out.part(&format!("xl/charts/style{n}.xml"), Some(crate::chartex::CT_STYLE), crate::chartex::style_xml(ch.kind).into_bytes());
+            out.part(&format!("xl/charts/colors{n}.xml"), Some(crate::chartex::CT_COLORS), crate::chartex::colors_xml(ch.kind).into_bytes());
             let mut crels = Rels::default();
             crels.add_uri(crate::chartex::REL_STYLE, &format!("style{n}.xml"));
             crels.add_uri(crate::chartex::REL_COLORS, &format!("colors{n}.xml"));
@@ -450,7 +457,9 @@ fn write_sheet_drawing_rel(wb: &Workbook, si: usize, sheet: &Sheet, rels: &mut R
             drels.add_uri(crate::chartex::REL_CHARTEX, &format!("../charts/chartEx{n}.xml"))
         } else {
             let name = format!("xl/charts/chart{}.xml", out.charts);
-            out.part(&name, Some(CT_CHART), crate::chart::write_chart(wb, si, ch, &out.book_name).into_bytes());
+            let made = crate::nexus_chart_origin::over(ch, crate::chart::write_chart(wb, si, ch, &out.book_name));
+            crate::nexus_chart_origin::write_beside(&made, &format!("chart{}.xml", out.charts), out.charts, out);
+            out.part(&name, Some(CT_CHART), made.xml.into_bytes());
             drels.add("chart", &format!("../charts/chart{}.xml", out.charts))
         };
         objs.push(Obj::Chart(ch, rid));

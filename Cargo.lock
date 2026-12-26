@@ -2297,6 +2297,7 @@ dependencies = [
  "craft-csv",
  "craft-gridcraft-format",
  "craft-proof",
+ "craft-xml",
  "gridcraft-calc",
  "gridcraft-chart",
  "gridcraft-core",

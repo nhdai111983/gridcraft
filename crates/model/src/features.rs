@@ -653,7 +653,7 @@ impl Default for ChartDataTable {
 
 /// NexusOffice: the font sizes, in points, a file gives the parts of a chart's text. `None`: the
 /// file says nothing, and the part is drawn at the default size.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ChartFontSizes {
     pub title: Option<f32>,
@@ -666,6 +666,9 @@ pub struct ChartFontSizes {
     pub legend: Option<f32>,
     /// Data labels.
     pub labels: Option<f32>,
+    /// The part these were read from, which holds the rest of the chart's look.
+    #[serde(skip_serializing_if = "crate::ChartOrigin::is_none")]
+    pub origin: crate::ChartOrigin,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

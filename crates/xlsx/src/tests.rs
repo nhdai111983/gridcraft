@@ -18,6 +18,7 @@ mod literal_category_roundtrip;
 mod locale_numfmt;
 mod malformed;
 mod multilevel_category_roundtrip;
+mod nexus_chart_look;
 mod note_box;
 mod ods_tests;
 mod page_order;
