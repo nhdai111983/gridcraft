@@ -270,7 +270,7 @@ impl Tokens {
                 dark,
                 // NexusOffice: the icons' green is Emerald (ink shade #047857, Emerald 400 in dark),
                 // not a spreadsheet-brand green.
-                [rgb(0x059669), rgb(0x047857), rgb(0x0D9488), rgb(0xC8372D), rgb(0x0F766E), rgb(0x0D9488), rgb(0xC27A0A), rgb(0x5A6B7D)],
+                [rgb(0x059669), rgb(0x047857), rgb(0x0D9488), rgb(0xC8372D), rgb(0x0F766E), rgb(0x0D9488), rgb(0xB5700A), rgb(0x5A6B7D)],
                 [rgb(0x34D399), rgb(0x6EE7B7), rgb(0x2DD4BF), rgb(0xF07B6E), rgb(0x5EEAD4), rgb(0x2DD4BF), rgb(0xF2C14E), rgb(0xA9B6C4)],
             ),
             paper: pick(dark, Color32::WHITE, rgb(0x454545)),
