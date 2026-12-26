@@ -18,7 +18,7 @@ fn paragraph(p: &El) -> Option<f32> {
 
 /// The size `c:txPr` gives the text of `el`.
 fn text_size(el: &El) -> Option<f32> {
-    el.child("txPr")?.kids("p").find_map(paragraph)
+    el.kids("txPr").flat_map(|t| t.kids("p")).find_map(paragraph)
 }
 
 fn title_size(title: &El) -> Option<f32> {
@@ -34,13 +34,16 @@ pub(crate) fn read(root: Option<&El>, x: Option<&El>, y: Option<&El>) -> ChartFo
     let groups = chart.and_then(|c| c.child("plotArea")).into_iter().flat_map(|p| p.children.iter()).filter(|g| g.name.ends_with("Chart"));
     let labels = groups.flat_map(|g| g.child("dLbls").into_iter().chain(g.kids("ser").filter_map(|s| s.child("dLbls")))).find_map(text_size);
     let axis_title = [x, y].into_iter().flatten().filter_map(|a| a.child("title")).find_map(title_size);
+    // The sizes text is drawn at anyway say nothing (the writer puts them where a chart has none).
+    let own = |size: Option<f32>, usual: f32| size.filter(|s| *s != usual);
     ChartFontSizes {
-        title: chart.and_then(|c| c.child("title")).and_then(title_size),
-        axis_title: axis_title.or(all),
-        categories: x.and_then(text_size).or(all),
-        values: y.and_then(text_size).or(all),
-        legend: chart.and_then(|c| c.child("legend")).and_then(text_size).or(all),
-        labels: labels.or(all),
+        title: own(chart.and_then(|c| c.child("title")).and_then(title_size), 14.0),
+        axis_title: own(axis_title.or(all), 10.0),
+        categories: own(x.and_then(text_size).or(all), 10.0),
+        values: own(y.and_then(text_size).or(all), 10.0),
+        legend: own(chart.and_then(|c| c.child("legend")).and_then(text_size).or(all), 10.0),
+        labels: own(labels.or(all), 10.0),
+        origin: Default::default(),
     }
 }
 
@@ -94,6 +97,7 @@ mod tests {
             values: Some(9.5),
             legend: Some(12.0),
             labels: Some(7.0),
+            ..Default::default()
         };
         let xml = crate::chart::write_chart(&wb, 0, &chart, "a.xlsx");
         assert_eq!(read_back(&xml).font_sizes, chart.font_sizes, "{xml}");

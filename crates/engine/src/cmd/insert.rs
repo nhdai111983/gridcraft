@@ -23,6 +23,7 @@ mod links;
 mod objects;
 mod table;
 
+pub(crate) use chart::named_chart_kind;
 pub(super) use chart::update_data_table;
 pub use chart::{build_chart, chart_kind, recommend_charts, scatter_x_from_first, series_from_range};
 use chart::{chart_delete, chart_set, chart_switch, insert_chart};

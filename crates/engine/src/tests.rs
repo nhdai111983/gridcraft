@@ -6878,6 +6878,7 @@ mod controls;
 mod equation;
 mod json_golden;
 mod macros;
+mod nexus_chart_look;
 mod objects;
 mod python_cells;
 mod python_commands;

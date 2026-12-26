@@ -68,6 +68,41 @@ pub fn chart_kind(t: &str, sub: &str) -> ChartKind {
     }
 }
 
+/// NexusOffice: [`chart_kind`] for a type and subtype that are asked for by name. One that isn't
+/// there is refused, with those that are, rather than drawn as another.
+pub(crate) fn named_chart_kind(cmd: &str, t: &str, sub: &str) -> Result<ChartKind> {
+    const TYPES: [(&str, &[&str]); 16] = [
+        ("column", &["clustered", "stacked", "stacked100"]),
+        ("bar", &["clustered", "stacked", "stacked100"]),
+        ("line", &["markers", "stacked"]),
+        ("pie", &[]),
+        ("doughnut", &[]),
+        ("area", &["stacked", "stacked100"]),
+        ("scatter", &["markers", "lines"]),
+        ("bubble", &[]),
+        ("radar", &[]),
+        ("histogram", &[]),
+        ("waterfall", &[]),
+        ("funnel", &[]),
+        ("treemap", &[]),
+        ("sunburst", &[]),
+        ("boxWhisker", &[]),
+        ("stock", &[]),
+    ];
+    if t == "combo" && sub.is_empty() {
+        return Ok(ChartKind::Combo);
+    }
+    let Some((_, subs)) = TYPES.iter().find(|(n, _)| *n == t) else {
+        let names: Vec<&str> = TYPES.iter().map(|(n, _)| *n).chain(["combo"]).collect();
+        return Err(bad(cmd, format!("there is no chart type \"{t}\": type is one of {}", names.join(", "))));
+    };
+    if sub.is_empty() || subs.contains(&sub) {
+        return Ok(chart_kind(t, sub));
+    }
+    let have = if subs.is_empty() { "it has none".to_owned() } else { format!("it has {}", subs.join(", ")) };
+    Err(bad(cmd, format!("a {t} chart has no subtype \"{sub}\": {have}")))
+}
+
 /// Builds series from a block: first row/column as names/categories when they're text.
 pub fn series_from_range(sh: &Sheet, r: RangeRef, by_rows: bool) -> Vec<Series> {
     let q = gridcraft_formula::quote_sheet(&sh.name);
@@ -265,7 +300,7 @@ pub fn build_chart(s: &Session, p: &Json) -> Result<(usize, Chart)> {
     let sheet = target_sheet(s, p)?;
     let d = s.doc()?;
     let sh = d.wb.sheet(sheet).ok_or(EngineError::NoDocument)?;
-    let kind = chart_kind(&t, &sub);
+    let kind = named_chart_kind("insert.chart", &t, &sub)?;
     let (bounds, by_rows, mut series) = series_from_areas(sh, &areas)?;
     if series.is_empty() {
         return Err(EngineError::Other("Select data for the chart first.".into()));
@@ -345,7 +380,7 @@ pub(super) fn chart_set(s: &mut Session, p: &Json) -> Result<Json> {
         let sh = cx.sheet_mut(si)?;
         let Some(c) = sh.charts.get_mut(ci) else { return Ok(Json::Null) };
         if let Some(t) = str_param(p, "type") {
-            let kind = chart_kind(t, str_param(p, "subtype").unwrap_or(""));
+            let kind = named_chart_kind("chart.set", t, str_param(p, "subtype").unwrap_or(""))?;
             // A new type (other than a combo) applies to every series, as choosing it did before
             // series kept their own: their markers or lines from a file go with the old type.
             if kind != c.kind && kind != ChartKind::Combo {

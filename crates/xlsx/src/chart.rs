@@ -381,7 +381,9 @@ pub(crate) fn from_dml_chart(dc: DmlChart, root: Option<&El>) -> Chart {
                         _ => None,
                     })
                 })
-                .or_else(|| sel.and_then(|e| e.path(&["marker", "spPr", "solidFill"])).and_then(dml_color));
+                .or_else(|| sel.and_then(|e| e.path(&["marker", "spPr", "solidFill"])).and_then(dml_color))
+                // NexusOffice: the colour it is drawn in anyway (as for the newer charts).
+                .filter(|c| !crate::nexus_chart_look::usual_color(c, i, drawn));
             let mut trendline_els = sel
                 .into_iter()
                 .flat_map(|e| e.kids("trendline").take(16))
@@ -407,7 +409,11 @@ pub(crate) fn from_dml_chart(dc: DmlChart, root: Option<&El>) -> Chart {
                 kind: None,
                 quartiles: Default::default(),
                 smooth: sel.map_or(s.smooth, |e| e.child("smooth").is_some_and(|c| c.flag("val", true))),
-                trendlines: s.trendlines.iter().map(|t| map_trendline(t, trendline_els.next())).collect(),
+                trendlines: s
+                    .trendlines
+                    .iter()
+                    .map(|t| crate::nexus_chart_look::usual_trendline(map_trendline(t, trendline_els.next()), color.as_ref(), i))
+                    .collect(),
             };
             (series, drawn, sel)
         })
@@ -766,7 +772,7 @@ fn series_xml(s: &Series, idx: usize, g: G, own: ChartKind, wb: &Workbook, si: u
             let _ = write!(x, "<c:tx><c:v>{}</c:v></c:tx>", esc(lit));
         }
     }
-    let color = s.color.as_ref().and_then(|c: &Color| srgb(c, &wb.theme));
+    let color = s.color.as_ref().and_then(|c: &Color| crate::nexus_chart_look::color(c, &wb.theme));
     let line_like = matches!(g, G::Line { .. } | G::Radar | G::Scatter { lines: true });
     match (&color, line_like) {
         (Some(c), true) => {
@@ -987,6 +993,12 @@ fn strip_book(link: &str) -> &str {
 
 /// Chart part XML for a model chart on sheet `si`.
 pub fn write_chart(wb: &Workbook, si: usize, ch: &Chart, book_name: &str) -> String {
+    // NexusOffice: with the colours and lines it is drawn with (`nexus_chart_look`).
+    let ch = &crate::nexus_chart_look::colored(ch);
+    crate::nexus_chart_look::dress(plain_chart(wb, si, ch, book_name), ch, wb)
+}
+
+fn plain_chart(wb: &Workbook, si: usize, ch: &Chart, book_name: &str) -> String {
     let mut s = String::from(
         "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<c:chartSpace xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><c:roundedCorners val=\"0\"/>",
     );
