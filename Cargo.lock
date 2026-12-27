@@ -2308,6 +2308,7 @@ dependencies = [
  "gridcraft-numfmt",
  "gridcraft-pdf",
  "gridcraft-xlsx",
+ "icu_normalizer",
  "image",
  "log",
  "serde",

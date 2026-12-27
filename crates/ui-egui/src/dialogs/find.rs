@@ -48,16 +48,23 @@ pub(super) fn find(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dialog, open: 
     let mut case = d.values.get("matchCase").and_then(Json::as_bool).unwrap_or(false);
     let mut whole = d.values.get("wholeCell").and_then(Json::as_bool).unwrap_or(false);
     let mut wb = d.values.get("within").and_then(Json::as_str) == Some("workbook");
-    ui.horizontal_wrapped(|ui| {
-        ui.spacing_mut().item_spacing.x = 16.0;
+    // NexusOffice: off in Find, so "cong van" finds "Công văn"; on in Replace, where taking more
+    // than what was typed would change the wrong words.
+    let marks_key = if d.tab == "Replace" { "replaceMarks" } else { "findMarks" };
+    let mut marks = d.values.get(marks_key).and_then(Json::as_bool).unwrap_or(d.tab == "Replace");
+    egui::Grid::new("find-options").num_columns(2).spacing([24.0, 4.0]).show(ui, |ui| {
         ui.checkbox(&mut case, t(ui, "Match case"));
         ui.checkbox(&mut whole, t(ui, "Match entire cell contents"));
+        ui.end_row();
+        ui.checkbox(&mut marks, t(ui, "Match diacritics"));
         ui.checkbox(&mut wb, t(ui, "Within workbook"));
+        ui.end_row();
     });
     d.values.insert("what".into(), json!(what));
     d.values.insert("with".into(), json!(with));
     d.values.insert("matchCase".into(), json!(case));
     d.values.insert("wholeCell".into(), json!(whole));
+    d.values.insert(marks_key.into(), json!(marks));
     d.values.insert("within".into(), json!(if wb { "workbook" } else { "sheet" }));
     // As in Excel, a selected range (more than one cell) limits the search on the sheet to it.
     // One selected cell, merged or not, searches the sheet, as in Excel.
@@ -73,7 +80,7 @@ pub(super) fn find(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dialog, open: 
     } else {
         "sheet"
     };
-    let base = json!({"what": what, "matchCase": case, "wholeCell": whole, "within": within});
+    let base = json!({"what": what, "matchCase": case, "wholeCell": whole, "matchDiacritics": marks, "within": within});
     // Find Next (which Enter presses), Find All, Replace, Replace All.
     form::buttons(ui, |ui| {
         if ui.add(form::primary(ui, t(ui, "Find Next"))).clicked() || ui.input(|i| i.key_pressed(Key::Enter)) {
