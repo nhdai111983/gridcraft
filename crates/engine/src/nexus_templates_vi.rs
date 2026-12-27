@@ -1,5 +1,6 @@
 //! NexusOffice (W1.3): Vietnamese office spreadsheets — payroll, timesheet, quotation, debt
-//! ledger, sales slip and cash book. Built by replaying commands like the samples (`sample.rs`),
+//! ledger, sales slip and cash book, and
+//! those of [`plan`]. Built by replaying commands like the samples (`sample.rs`),
 //! with working formulas: amounts in words come from `DOCSO`. The wording is our own; places to
 //! fill in are `[IN CAPITALS]` or dotted (`…`). `file.new {"sample": "vi.…"}` opens one, and
 //! `file.templatesVi` lists them.
@@ -24,15 +25,22 @@ pub struct TemplateInfo {
 
 const STAFF: &str = "Nhân sự";
 const SALES: &str = "Bán hàng, kế toán";
+const PLAN: &str = "Kế hoạch, theo dõi";
 
 /// The templates, in gallery order.
-pub const CATALOG: [TemplateInfo; 6] = [
+pub const CATALOG: [TemplateInfo; 12] = [
     TemplateInfo { id: "vi.bangluong", name: "Bảng lương", group: STAFF, keywords: "bang luong tien luong bhxh thuc linh" },
     TemplateInfo { id: "vi.chamcong", name: "Bảng chấm công", group: STAFF, keywords: "bang cham cong ngay cong nghi phep" },
     TemplateInfo { id: "vi.baogia", name: "Báo giá", group: SALES, keywords: "bao gia bang gia vat" },
     TemplateInfo { id: "vi.congno", name: "Công nợ khách hàng", group: SALES, keywords: "cong no khach hang qua han thu tien" },
     TemplateInfo { id: "vi.phieubanhang", name: "Phiếu bán hàng", group: SALES, keywords: "phieu ban hang hoa don le" },
     TemplateInfo { id: "vi.sothuchi", name: "Sổ thu chi", group: SALES, keywords: "so thu chi quy tien mat" },
+    TemplateInfo { id: "vi.tonkho", name: "Nhập xuất tồn kho", group: SALES, keywords: "nhap xuat ton kho hang hoa thu kho" },
+    TemplateInfo { id: "vi.congviec", name: "Theo dõi công việc", group: PLAN, keywords: "theo doi cong viec tien do du an han" },
+    TemplateInfo { id: "vi.ngansach", name: "Ngân sách tháng", group: PLAN, keywords: "ngan sach ke hoach chi phi thuc chi" },
+    TemplateInfo { id: "vi.lichtuan", name: "Lịch công tác tuần", group: PLAN, keywords: "lich cong tac tuan lam viec" },
+    TemplateInfo { id: "vi.chitieu", name: "Thu chi gia đình", group: PLAN, keywords: "thu chi gia dinh chi tieu tiet kiem" },
+    TemplateInfo { id: "vi.bangdiem", name: "Bảng điểm lớp", group: PLAN, keywords: "bang diem hoc sinh lop giao vien xep loai" },
 ];
 
 /// The title a template's workbook opens with, or `None` for a name that isn't one.
@@ -56,7 +64,14 @@ pub fn build(name: &str) -> Option<Workbook> {
         "vi.baogia" => quotation(&mut b),
         "vi.congno" => debts(&mut b),
         "vi.phieubanhang" => sales_slip(&mut b),
-        _ => cash_book(&mut b),
+        "vi.sothuchi" => cash_book(&mut b),
+        "vi.tonkho" => plan::stock(&mut b),
+        "vi.congviec" => plan::tasks(&mut b),
+        "vi.ngansach" => plan::budget(&mut b),
+        "vi.lichtuan" => plan::week(&mut b),
+        "vi.chitieu" => plan::household(&mut b),
+        "vi.bangdiem" => plan::marks(&mut b),
+        _ => return None,
     }
     if !b.ok {
         return None;
@@ -68,6 +83,8 @@ pub fn build(name: &str) -> Option<Workbook> {
     }
     Some(wb)
 }
+
+mod plan;
 
 /// Replays commands, remembering whether one failed.
 struct Build<'a> {
@@ -98,7 +115,8 @@ impl Build<'_> {
         self.run("home.italic", json!({"range": range, "on": true}));
     }
     fn center(&mut self, range: &str) {
-        self.run("home.alignCenter", json!({"range": range}));
+        // `on`: without it a centred A1 (the active cell) turns the others back.
+        self.run("home.alignCenter", json!({"range": range, "on": true}));
     }
     fn money(&mut self, range: &str) {
         self.run("home.numberFormat", json!({"range": range, "code": "#,##0"}));
