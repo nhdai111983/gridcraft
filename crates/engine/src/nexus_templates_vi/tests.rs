@@ -75,3 +75,43 @@ fn the_cash_book_carries_the_balance() {
 fn an_unknown_name_is_no_template() {
     assert!(super::build("vi.nope").is_none());
 }
+
+/// Stock that ran out or low is called so, and only that.
+#[test]
+fn the_stock_sheet_warns_of_low_stock() {
+    let mut s = Session::new();
+    s.execute("file.new", json!({"sample": "vi.tonkho"})).unwrap();
+    let warnings: Vec<String> = (9..=13).map(|r| text(&mut s, &format!("K{r}"))).collect();
+    assert_eq!(warnings, ["Đủ", "Cần nhập", "Đủ", "Hết hàng", ""]);
+}
+
+/// The marks sheet weighs, grades and ranks; a pupil with a mark missing has no average yet.
+#[test]
+fn the_marks_sheet_grades_and_ranks() {
+    let mut s = Session::new();
+    s.execute("file.new", json!({"sample": "vi.bangdiem"})).unwrap();
+    let grades: Vec<String> = (5..=9).map(|r| text(&mut s, &format!("H{r}"))).collect();
+    assert_eq!(grades, ["Tốt", "Khá", "Tốt", "Chưa đạt", ""]);
+    assert!(number(&mut s, "I7") < number(&mut s, "I5") && number(&mut s, "I5") < number(&mut s, "I8"));
+    let refused = s.execute("data.validate", json!({"cell": "C5", "input": "11"})).unwrap();
+    assert_eq!(refused["ok"], json!(false), "a mark is 0 to 10");
+}
+
+/// A template's sheet has no error in any cell, and its charts have figures.
+#[test]
+fn no_template_shows_an_error() {
+    for t in super::CATALOG {
+        let wb = super::build(t.id).unwrap_or_else(|| panic!("{}", t.id));
+        let mut s = Session::new();
+        s.add_document(crate::DocState::new(wb, None, t.name.into(), crate::Trust::Local));
+        for row in 1..=25 {
+            for col in "ABCDEFGHIJKL".chars() {
+                let shown = text(&mut s, &format!("{col}{row}"));
+                assert!(!shown.starts_with('#'), "{} {col}{row}: {shown}", t.id);
+            }
+        }
+        for c in &s.doc().unwrap().wb.active().unwrap().charts {
+            assert!(!c.series.is_empty(), "{}: an empty chart", t.id);
+        }
+    }
+}
