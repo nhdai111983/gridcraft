@@ -1143,6 +1143,7 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Find what:" => "Tìm gì:",
         "Replace with:" => "Thay bằng:",
         "Match case" => "Khớp chữ hoa/thường",
+        "Match diacritics" => "Phân biệt dấu",
         "Match entire cell contents" => "Khớp toàn bộ nội dung ô",
         "Within workbook" => "Trong cả sổ làm việc",
         "Replace All" => "Thay tất cả",

@@ -55,6 +55,7 @@ pub mod nexus_errors;
 mod nexus_form;
 pub mod nexus_function_help;
 pub mod nexus_i18n;
+mod nexus_kept;
 pub mod nexus_object_menu;
 pub mod nexus_picture;
 pub mod nexus_region;
@@ -176,6 +177,9 @@ pub struct UiState {
     /// interface language ([`nexus_region`]). Saved as its tag (`"vi-VN"`); junk reads as `None`.
     #[serde(skip_serializing_if = "Option::is_none", serialize_with = "nexus_region::serialize", deserialize_with = "nexus_region::lenient")]
     pub region: Option<gridcraft_engine::core::Locale>,
+    /// NexusOffice: what dialogs open with again ([`nexus_kept`]). Empty writes no key.
+    #[serde(skip_serializing_if = "serde_json::Map::is_empty")]
+    pub kept_choices: serde_json::Map<String, Json>,
 }
 
 fn lenient_accent<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<String>, D::Error> {
@@ -219,6 +223,7 @@ impl Default for UiState {
             interface_scale: 100,
             accent: None,
             region: None,
+            kept_choices: Default::default(),
         }
     }
 }

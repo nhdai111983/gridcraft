@@ -176,6 +176,7 @@ pub fn show(app: &mut SheetApp, ctx: &egui::Context) {
     if d.name == "pasteSpecial" {
         paste_special_shortcuts(&mut d, ctx);
     }
+    crate::nexus_kept::fill(&mut d, &app.ui.kept_choices);
     let mut open = true;
     let mut win_open = true;
     let mut confirm = false;
@@ -227,7 +228,10 @@ pub fn show(app: &mut SheetApp, ctx: &egui::Context) {
                 "dataValidation" => data_validation_form(app, ui, &mut d, &mut confirm, &mut open),
                 "advancedFilter" => advanced_filter_form(app, ui, &mut d, &mut confirm, &mut open),
                 "insertFunction" => insert_function(app, ui, &mut d, &mut confirm),
-                "find" => find(app, ui, &mut d, &mut open),
+                "find" => {
+                    find(app, ui, &mut d, &mut open);
+                    crate::nexus_kept::keep(&d, &mut app.ui.kept_choices);
+                }
                 "goTo" => go_to(app, ui, &mut d, &mut confirm),
                 super::nexus_merge::NAME => super::nexus_merge::show(app, ui, &mut d, &mut open),
                 "zoom" => zoom(ui, &mut d, &mut confirm, &mut open),

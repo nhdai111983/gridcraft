@@ -1,10 +1,12 @@
 use super::cell::input_to_cell;
+use crate::nexus_marks::{Compare, folded};
+
 use super::{Cell, CellRef, EngineError, Json, Result, Session, Value, bad, bool_param, edit, json, str_param};
 
 // ---------------------------------------------------------------- find & replace
 
-fn matches(hay: &str, what: &str, case: bool, whole: bool) -> bool {
-    let (h, w) = if case { (hay.to_string(), what.to_string()) } else { (hay.to_lowercase(), what.to_lowercase()) };
+fn matches(hay: &str, what: &str, by: Compare, whole: bool) -> bool {
+    let (h, w) = (folded(hay, by), folded(what, by));
     let has_wild = w.contains(['*', '?']);
     if has_wild {
         let pat = if whole { w } else { format!("*{w}*") };
@@ -116,6 +118,8 @@ pub(super) fn find(s: &mut Session, p: &Json) -> Result<Json> {
     }
     let case = bool_param(p, "matchCase").unwrap_or(false);
     let whole = bool_param(p, "wholeCell").unwrap_or(false);
+    // NexusOffice: a search typed without diacritics finds letters with them, unless asked not to.
+    let by = Compare::new(&what, case, bool_param(p, "matchDiacritics").unwrap_or(false));
     let values = str_param(p, "lookIn") == Some("values");
     let by_cols = bool_param(p, "byColumns").unwrap_or(false);
     let all = bool_param(p, "all").unwrap_or(false);
@@ -138,7 +142,7 @@ pub(super) fn find(s: &mut Session, p: &Json) -> Result<Json> {
                 } else {
                     cell.input_text()
                 };
-                matches(&text, &what, case, whole).then_some((c, text))
+                matches(&text, &what, by, whole).then_some((c, text))
             })
             .collect();
         if by_cols {
@@ -191,6 +195,8 @@ pub(super) fn replace(s: &mut Session, p: &Json) -> Result<Json> {
     }
     let case = bool_param(p, "matchCase").unwrap_or(false);
     let whole = bool_param(p, "wholeCell").unwrap_or(false);
+    let marks = bool_param(p, "matchDiacritics").unwrap_or(true);
+    let by = Compare::new(&what, case, marks);
     let all = bool_param(p, "all").unwrap_or(true);
     let workbook = str_param(p, "within") == Some("workbook");
     let selection = (str_param(p, "within") == Some("selection")).then(|| s.doc().map(|d| d.selection.clone())).transpose()?;
@@ -211,11 +217,14 @@ pub(super) fn replace(s: &mut Session, p: &Json) -> Result<Json> {
                 if (!all && c != active) || selection.as_ref().is_some_and(|sel| !sel.contains(c)) {
                     continue;
                 }
-                if !matches(&text, &what, case, whole) {
+                if !matches(&text, &what, by, whole) {
                     continue;
                 }
                 let new = if whole {
                     (with.len() <= REPLACE_CELL_MAX_BYTES).then(|| with.to_string())
+                } else if !by.marks || [text.as_str(), what.as_str()].iter().any(|t| t.contains(crate::nexus_marks::combining)) {
+                    // NexusOffice: letter by letter, so a mark spelled apart goes with its letter.
+                    replace_letters_within(&text, &what, with, by, REPLACE_CELL_MAX_BYTES)
                 } else if case {
                     replace_cs_within(&text, &what, with, REPLACE_CELL_MAX_BYTES)
                 } else {
@@ -271,6 +280,24 @@ pub(super) fn replace(s: &mut Session, p: &Json) -> Result<Json> {
         return Ok(json!({"replaced": n, "skipped": skipped}));
     }
     Ok(json!({"replaced": n}))
+}
+
+/// NexusOffice: `text` with every match of `what` under `by` replaced by `with`, or `None` once
+/// the result passes `limit` bytes.
+fn replace_letters_within(text: &str, what: &str, with: &str, by: Compare, limit: usize) -> Option<String> {
+    let (chars, what): (Vec<char>, Vec<char>) = (text.chars().collect(), what.chars().collect());
+    let mut out = String::new();
+    let mut from = 0;
+    for (a, b) in crate::nexus_marks::find(&chars, &what, by) {
+        out.extend(chars.get(from..a).unwrap_or_default());
+        if out.len() + with.len() > limit {
+            return None;
+        }
+        out.push_str(with);
+        from = b;
+    }
+    out.extend(chars.get(from..).unwrap_or_default());
+    (out.len() <= limit).then_some(out)
 }
 
 /// Whether case-folding `s` maps every char to exactly one char of the same UTF-8 length, so
@@ -339,4 +366,29 @@ pub(super) fn replace_ci_within(text: &str, what: &str, with: &str, limit: usize
     }
     out.push_str(rest);
     Some(out)
+}
+
+#[cfg(test)]
+mod nexus_tests {
+    #![allow(clippy::unwrap_used)]
+
+    use super::*;
+
+    #[test]
+    fn find_ignores_marks_and_replace_keeps_to_them() {
+        let mut s = Session::new();
+        s.execute("file.new", json!({})).unwrap();
+        for (cell, text) in [("A1", "Công văn đến"), ("A2", "cong van"), ("A3", "Co\u{302}ng va\u{306}n đi"), ("A4", "Khác")] {
+            s.execute("cell.set", json!({"cell": cell, "value": text})).unwrap();
+        }
+        let n = |s: &mut Session, p: Json| s.execute("edit.find", p).unwrap()["count"].as_u64().unwrap();
+        assert_eq!(n(&mut s, json!({"what": "cong van", "all": true})), 3);
+        assert_eq!(n(&mut s, json!({"what": "cong*di", "all": true})), 1);
+        assert_eq!(n(&mut s, json!({"what": "cong van", "all": true, "matchDiacritics": true})), 1);
+        assert_eq!(n(&mut s, json!({"what": "công văn", "all": true})), 2);
+        assert_eq!(s.execute("edit.replace", json!({"what": "công văn", "with": "Thư"})).unwrap()["replaced"], 2);
+        let text = |s: &Session, c: &str| s.doc().unwrap().wb.active().unwrap().input_text(CellRef::parse(c).unwrap());
+        assert_eq!((text(&s, "A1"), text(&s, "A3")), ("Thư đến".to_string(), "Thư đi".to_string()));
+        assert_eq!(text(&s, "A2"), "cong van");
+    }
 }
