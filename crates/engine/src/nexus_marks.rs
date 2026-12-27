@@ -2,7 +2,7 @@
 //! "duong" finds "đường". A search that has a mark compares marks, in either spelling (one
 //! character for "ố", or an "o" and its combining marks).
 
-use icu_normalizer::DecomposingNormalizerBorrowed;
+use icu_normalizer::{ComposingNormalizerBorrowed, DecomposingNormalizerBorrowed};
 
 /// How two letters are compared.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -54,7 +54,9 @@ fn letters(text: &[char], by: Compare) -> Vec<Letter> {
                 'Đ' if !by.marks => 'D',
                 c => c,
             });
-            if by.case { kept.collect() } else { kept.flat_map(char::to_lowercase).collect() }
+            let key: String = if by.case { kept.collect() } else { kept.flat_map(char::to_lowercase).collect() };
+            // One character again, so a `?` wildcard still takes a whole marked letter.
+            if by.marks { ComposingNormalizerBorrowed::new_nfc().normalize(&key).into_owned() } else { key }
         };
         out.push(Letter { at: (i, end), key });
         i = end;
