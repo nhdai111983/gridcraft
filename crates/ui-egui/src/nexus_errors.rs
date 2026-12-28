@@ -40,7 +40,8 @@ pub const UNKNOWN_QUESTION: &str = "Nexus Sheet needs your confirmation to go on
 ///
 /// Placeholders that hold a message of their own (`detail`, `reason`, `error`) are translated in
 /// turn; `what` is an interface word (Sorting, Filtering) or a reason that may have a translation
-/// of its own, and is shown as it is when it has none; `signature` is a function's syntax,
+/// of its own, and is shown as it is when it has none; `n_…` is a number with grouped digits,
+/// written with the language's separator; `signature` is a function's syntax,
 /// written with the language's argument separator. Other values (file and sheet names, cells,
 /// counts) are shown as they are.
 pub const TEMPLATES: &[&str] = &[
@@ -94,6 +95,10 @@ pub const TEMPLATES: &[&str] = &[
     "Lost: the part {part} (a drawing, chart, picture, table or comments).",
     "{more} more losses are not listed here.",
     "{path} is damaged; open it by itself first to see what can be read",
+    // Text files with more than a sheet holds.
+    "It has {n_rows} rows. The first {n_open} are in the workbook; the last {n_left} are not.",
+    "Rows with data past column {col}, the last one of a sheet: {n_wide}. That data is not in the workbook.",
+    "{path} holds more than one sheet can; open it by itself first to see what fits",
     // Import warnings.
     "{count} additional import warnings.",
     "Excel 2010 conditional format extension \"{kind}\" was partly skipped (only its solid fill is kept)",
@@ -266,6 +271,7 @@ fn translate(lang: Language, message: &str) -> Option<String> {
                 "signature" if lang.formula_locale().list_separator() != ',' => {
                     value.replace(',', &lang.formula_locale().list_separator().to_string())
                 }
+                n if n.starts_with("n_") && lang == Language::Vi => value.replace(',', "."),
                 _ => value.to_owned(),
             };
             filled.push((name, text));

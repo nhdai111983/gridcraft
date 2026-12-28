@@ -2303,6 +2303,23 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "{path} is damaged; open it by itself first to see what can be read" => {
             "Tệp {path} bị hỏng. Hãy mở riêng tệp này trước để xem đọc được những gì."
         }
+        // A text file with more rows or columns than a sheet has.
+        "{name} (part)" => "{name} (một phần)",
+        "This file holds more than one sheet can. The part that fits is open as a new workbook; the rest isn't in it, and the file itself was not changed." => {
+            "Tệp này có nhiều dữ liệu hơn một trang tính chứa được. Phần vừa đã mở thành sổ làm việc mới; phần còn lại không có trong sổ này, còn tệp gốc vẫn giữ nguyên."
+        }
+        "This data holds more than one sheet can. Only the part that fits was imported; the rest isn't in the workbook, and the source was not changed." => {
+            "Dữ liệu này nhiều hơn một trang tính chứa được. Chỉ phần vừa được nhập; phần còn lại không có trong sổ làm việc, còn nguồn dữ liệu vẫn giữ nguyên."
+        }
+        "It has {n_rows} rows. The first {n_open} are in the workbook; the last {n_left} are not." => {
+            "Có tất cả {n_rows} dòng. Sổ làm việc chỉ có {n_open} dòng đầu, thiếu {n_left} dòng cuối."
+        }
+        "Rows with data past column {col}, the last one of a sheet: {n_wide}. That data is not in the workbook." => {
+            "Số dòng có dữ liệu vượt quá cột {col} (cột cuối của trang tính): {n_wide}. Phần vượt quá không có trong sổ làm việc."
+        }
+        "{path} holds more than one sheet can; open it by itself first to see what fits" => {
+            "Tệp {path} có nhiều dữ liệu hơn một trang tính chứa được. Hãy mở riêng tệp này trước để xem phần nào vừa."
+        }
         "nothing to undo" => "Không có gì để hoàn tác.",
         "nothing to redo" => "Không có gì để làm lại.",
         "the clipboard is empty" => "Chưa có ô nào được sao chép trong Nexus Sheet.",

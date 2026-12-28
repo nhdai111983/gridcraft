@@ -24,6 +24,7 @@ mod nexus_chart_look;
 mod nexus_chart_origin;
 mod nexus_chart_text;
 mod nexus_chartex_look;
+mod nexus_csv_cut;
 mod nexus_repair;
 mod ods;
 mod omml;
@@ -53,6 +54,7 @@ use gridcraft_model::Workbook;
 
 pub use crypto::{DecryptError, check_encryption, decrypt};
 pub use csv::{MAX_CSV_BYTES, decode_text, read_csv, read_csv_with_report, write_csv, write_csv_limited};
+pub use nexus_csv_cut::CsvCut;
 pub use nexus_repair::{Loss, Repair, read_or_repair};
 pub use ods::read_ods;
 pub use package::MAX_PART;
@@ -77,6 +79,10 @@ pub enum IoError {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ReadReport {
     pub warnings: Vec<String>,
+    /// A CSV read: the text has data past a sheet's last row or column, which was left out.
+    pub truncated: bool,
+    /// NexusOffice: how much was left out, when `truncated`.
+    pub cut: Option<CsvCut>,
 }
 
 impl ReadReport {

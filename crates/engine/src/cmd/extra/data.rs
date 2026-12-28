@@ -132,6 +132,8 @@ fn from_csv_as(s: &mut Session, p: &Json, cmd: &str) -> Result<Json> {
         return ok();
     };
     let text = String::from_utf8_lossy(&bytes);
+    // NexusOffice: what a delimited text has more than a sheet holds.
+    let mut cut = None;
     // JSON array of objects → rows.
     let rows: Vec<Vec<Json>> = if text.trim_start().starts_with('[') {
         let arr: Vec<Json> = serde_json::from_str(&text).map_err(|e| bad(cmd, e.to_string()))?;
@@ -173,10 +175,11 @@ fn from_csv_as(s: &mut Session, p: &Json, cmd: &str) -> Result<Json> {
         };
         let opts = gridcraft_xlsx::CsvOptions { delimiter: delim, locale, max_used_cells: Some(MAX_IMPORT_CELLS), ..Default::default() };
         // The cell limit is enforced while parsing, before an oversized file is stored.
-        let wb = gridcraft_xlsx::read_csv(&bytes, &opts).map_err(|e| match e {
+        let (wb, report) = gridcraft_xlsx::read_csv_with_report(&bytes, &opts).map_err(|e| match e {
             gridcraft_xlsx::IoError::TooLarge(_) => too_many_cells(),
             e => EngineError::Other(e.to_string()),
         })?;
+        cut = report.cut;
         let sh = wb.sheet(0).ok_or(EngineError::NoDocument)?;
         let Some(u) = sh.used_range() else { return Err(EngineError::Other("The file is empty.".into())) };
         if u.count() > MAX_IMPORT_CELLS {
@@ -207,7 +210,15 @@ fn from_csv_as(s: &mut Session, p: &Json, cmd: &str) -> Result<Json> {
     let range = RangeRef::new(CellRef::new(0, 0), CellRef::new(rows.len() as u32 - 1, w as u32 - 1));
     let _ = s.execute("insert.table", json!({"range": range.a1(), "header": true}));
     let _ = s.execute("home.autofitColumnWidth", json!({"cols": RangeRef::cols(0, w as u32 - 1).a1()}));
-    Ok(json!({"sheet": r["name"], "rows": rows.len(), "cols": w}))
+    let mut out = json!({"sheet": r["name"], "rows": rows.len(), "cols": w});
+    if let Some(cut) = &cut {
+        let warnings = crate::nexus_csv_cut::warnings(cut, crate::nexus_csv_cut::IMPORTED);
+        s.ui_requests.push(crate::UiRequest::Message(warnings.join("\n\n")));
+        out["truncated"] = json!(true);
+        out["leftOut"] = crate::nexus_csv_cut::json(cut);
+        out["warnings"] = json!(warnings);
+    }
+    Ok(out)
 }
 
 pub(super) fn from_table_range(s: &mut Session, p: &Json) -> Result<Json> {

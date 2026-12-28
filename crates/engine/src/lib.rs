@@ -17,6 +17,7 @@ pub mod fill;
 pub mod io;
 pub mod links;
 pub mod macros;
+pub mod nexus_csv_cut;
 pub(crate) mod nexus_marks;
 pub mod nexus_repair;
 pub mod nexus_templates_vi;

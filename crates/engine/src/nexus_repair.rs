@@ -36,8 +36,12 @@ pub fn message(repair: &Repair) -> String {
 /// `So quy (repaired).xlsx`: a workbook of its own, with no file yet. `template` is the name in the
 /// interface's language, with `{name}` in it; without one the regional format decides.
 pub(crate) fn title(name: &str, template: Option<&str>, locale: Locale) -> String {
+    named(name, template, if locale == Locale::ViVn { "{name} (đã sửa)" } else { "{name} (repaired)" })
+}
+
+/// The file name of a new workbook made from the file `name`, by `template` or, without one, `own`.
+pub(crate) fn named(name: &str, template: Option<&str>, own: &str) -> String {
     let stem = std::path::Path::new(name).file_stem().and_then(std::ffi::OsStr::to_str).unwrap_or("Book");
-    let own = if locale == Locale::ViVn { "{name} (đã sửa)" } else { "{name} (repaired)" };
     format!("{}.xlsx", template.filter(|t| t.contains("{name}")).unwrap_or(own).replace("{name}", stem))
 }
 

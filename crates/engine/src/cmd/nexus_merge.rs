@@ -54,6 +54,9 @@ fn merge(s: &mut Session, p: &Json) -> Result<Json> {
         if cx.repair.take().is_some() {
             return Err(bad(ID, format!("{path} is damaged; open it by itself first to see what can be read")));
         }
+        if cx.cut.take().is_some() {
+            return Err(bad(ID, format!("{path} holds more than one sheet can; open it by itself first to see what fits")));
+        }
         let wb = renamed(wb, &mut taken)?;
         for t in wb.sheets.iter().flat_map(|sh| sh.tables.iter()) {
             if tables.contains(&t.name.to_lowercase()) {
