@@ -8,7 +8,7 @@ use crate::DocState;
 pub fn specs() -> Vec<CommandSpec> {
     vec![
         cmd!(noundo "file.new", "New Workbook", ["File"], Some("Cmd+N"), "{sample?: \"budget\"|\"sales\"|\"grades\"}", always, new_workbook),
-        cmd!(noundo "file.open", "Open…", ["File"], Some("Cmd+O"), "{path} | {name, base64}, plus {password} for a password-protected workbook and {csvAsText?: bool} to keep every csv/tsv/txt field as text, with no number or date conversion (xlsx, xlsm, xls import, xlsb and ods data import, csv, tsv, txt, json). A damaged .xlsx opens as a new workbook (named by {repairedTitle?: \"{name} (repaired)\"}) with what could be read: {repaired: true, lost: [{kind, text, sheet?, from?, to?, cells?, first?, part?}]}", always, open),
+        cmd!(noundo "file.open", "Open…", ["File"], Some("Cmd+O"), "{path} | {name, base64}, plus {password} for a password-protected workbook and {csvAsText?: bool} to keep every csv/tsv/txt field as text, with no number or date conversion (xlsx, xlsm, xls import, xlsb and ods data import, csv, tsv, txt, json). A damaged .xlsx opens as a new workbook (named by {repairedTitle?: \"{name} (repaired)\"}) with what could be read: {repaired: true, lost: [{kind, text, sheet?, from?, to?, cells?, first?, part?}]}. A csv, tsv or txt with more than a sheet holds opens as a new workbook (named by {partTitle?: \"{name} (part)\"}) with the part that fits: {truncated: true, leftOut: {rows, rowsLeftOut, rowsCutAtLastColumn}}", always, open),
         cmd!(noundo "file.save", "Save", ["File"], Some("Cmd+S"), "{path?} (xlsx by default; .csv/.tsv/.json/.html/.pdf by extension)", has_doc, save),
         cmd!(noundo "file.saveAs", "Save As…", ["File"], Some("Cmd+Shift+S"), "{path} (.xlsx, .csv, .tsv, .json, .html, or .pdf: a PDF of the active sheet)", has_doc, save_as),
         cmd!(query "file.saveBytes", "Encode Workbook", [], None, "{format?: xlsx|csv|tsv|json|html} → {base64}", has_doc, save_bytes),
@@ -67,6 +67,8 @@ fn open(s: &mut Session, p: &Json) -> Result<Json> {
     let (mut wb, warnings) = crate::io::open_bytes_in(&name, &bytes, str_param(p, "password"), &context)?;
     // NexusOffice: a damaged file opens as a new workbook with what could be read.
     let repair = context.repair.take();
+    // NexusOffice: so does the part that fits of a text file with more than a sheet holds.
+    let cut = context.cut.take();
     wb.source_dir = str_param(p, "path").and_then(crate::io::source_dir);
     // What `CELL("filename")` reports (#1489). A workbook opened from bytes knows its name but
     // never a folder, so it reports `[name]Sheet` with none; an import reports the file it came
@@ -80,6 +82,8 @@ fn open(s: &mut Session, p: &Json) -> Result<Json> {
             || matches!(gridcraft_xlsx::sniff(&bytes), gridcraft_xlsx::Format::Ods | gridcraft_xlsx::Format::Xlsb | gridcraft_xlsx::Format::Xls);
     let title = if repair.is_some() {
         crate::nexus_repair::title(&name, str_param(p, "repairedTitle"), s.locale)
+    } else if cut.is_some() {
+        crate::nexus_csv_cut::title(&name, str_param(p, "partTitle"), s.locale)
     } else if imported {
         format!("{} (imported).xlsx", std::path::Path::new(&name).file_stem().and_then(std::ffi::OsStr::to_str).unwrap_or("Book"))
     } else {
@@ -87,8 +91,9 @@ fn open(s: &mut Session, p: &Json) -> Result<Json> {
     };
     // An import has no save target: ordinary Save must ask for a new destination. Neither does a
     // workbook decrypted with its password, so Save never replaces the encrypted original with
-    // an unprotected copy, and a repaired one, so it never replaces the damaged original.
-    let path = str_param(p, "path").filter(|_| !imported && !encrypted && repair.is_none()).map(str::to_string);
+    // an unprotected copy, a repaired one, so it never replaces the damaged original, and one cut
+    // at the end of the sheet, so it never replaces the whole text file.
+    let path = str_param(p, "path").filter(|_| !imported && !encrypted && repair.is_none() && cut.is_none()).map(str::to_string);
     // Replace an untouched blank Book1 like Excel does.
     if s.documents().len() == 1 && s.active().is_some_and(DocState::is_untouched_blank) {
         s.close_document(0);
@@ -119,6 +124,10 @@ fn open(s: &mut Session, p: &Json) -> Result<Json> {
     if let Some(repair) = &repair {
         out["repaired"] = json!(true);
         out["lost"] = crate::nexus_repair::lost(repair);
+    }
+    if let Some(cut) = &cut {
+        out["truncated"] = json!(true);
+        out["leftOut"] = crate::nexus_csv_cut::json(cut);
     }
     Ok(out)
 }

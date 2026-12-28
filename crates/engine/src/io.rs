@@ -88,6 +88,8 @@ pub struct OpenContext {
     pub csv_as_text: bool,
     /// Filled in when a damaged workbook had to be repaired: what was lost. The warnings say so too.
     pub repair: std::cell::RefCell<Option<gridcraft_xlsx::Repair>>,
+    /// Filled in when a text file has more than a sheet holds: what was left out. The warnings say so too.
+    pub cut: std::cell::Cell<Option<gridcraft_xlsx::CsvCut>>,
 }
 
 /// [`open_bytes_with`] with the interface's regional format.
@@ -372,15 +374,23 @@ fn read_plain(name: &str, bytes: &[u8], cx: &OpenContext) -> Result<(Workbook, V
             // Tab is what makes it a .tsv/.txt; saved as .csv it gets the CSV default.
             wb.csv_delimiter = None;
             rename_first_sheet(&mut wb, name);
-            Ok((wb, report.warnings))
+            Ok((wb, text_warnings(report, cx)))
         }
         _ => {
             let opts = gridcraft_xlsx::CsvOptions { delimiter: 0, parse_values: !cx.csv_as_text, locale: cx.locale, ..Default::default() };
             let (mut wb, report) = gridcraft_xlsx::read_csv_with_report(bytes, &opts).map_err(|e| EngineError::Other(e.to_string()))?;
             rename_first_sheet(&mut wb, name);
-            Ok((wb, report.warnings))
+            Ok((wb, text_warnings(report, cx)))
         }
     }
+}
+
+/// NexusOffice: a text file's warnings; one that didn't fit in the sheet says so first.
+fn text_warnings(report: gridcraft_xlsx::ReadReport, cx: &OpenContext) -> Vec<String> {
+    cx.cut.set(report.cut);
+    let mut warnings = report.cut.map(|cut| crate::nexus_csv_cut::warnings(&cut, crate::nexus_csv_cut::OPENED)).unwrap_or_default();
+    warnings.extend(report.warnings);
+    warnings
 }
 
 /// What to tell the user when one part of an XLSX package unpacks to more than the reader's

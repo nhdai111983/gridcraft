@@ -50,13 +50,14 @@ impl SheetApp {
         ) {
             self.commit_text_box_edit()?;
         }
-        // NexusOffice: a damaged workbook is named in the interface's language, whatever the region.
+        // NexusOffice: a damaged workbook, or the part that fits of a long text file, is named in the interface's language, whatever the region.
         let mut params = params;
         if id == "file.open"
             && let Some(p) = params.as_object_mut()
             && !p.is_empty()
         {
             p.entry("repairedTitle").or_insert_with(|| self.ui.language.tr("{name} (repaired)").into());
+            p.entry("partTitle").or_insert_with(|| self.ui.language.tr("{name} (part)").into());
         }
         // NexusOffice: the host's tabs take new workbooks; this one stays as it is.
         if id == "file.new"

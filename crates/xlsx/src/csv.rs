@@ -20,9 +20,10 @@ pub use craft_csv::{decode_text, sniff_delimiter};
 mod vi;
 pub use vi::sniff_delimiter_in;
 
-/// [`craft_csv::parse_records`] with a record kept to the grid's [`MAX_COLS`] fields.
+/// [`craft_csv::parse_records`] with a record kept to one field past the grid's [`MAX_COLS`], so a
+/// wider record can be told from one that fits; readers use the first `MAX_COLS`.
 fn parse_records(text: &str, delim: char, quote: char, on_record: impl FnMut(Vec<String>) -> bool) {
-    craft_csv::parse_records(text, delim, quote, MAX_COLS as usize, on_record);
+    craft_csv::parse_records(text, delim, quote, MAX_COLS as usize + 1, on_record);
 }
 
 /// How many rows and bytes of a text file are read to decide each column's date order.
@@ -277,10 +278,14 @@ pub fn read_csv_with_report(bytes: &[u8], opts: &CsvOptions) -> Result<(Workbook
     // The bounding box of the non-empty cells, which is the sheet's used range.
     let mut used: Option<(u32, u32, u32, u32)> = None;
     let mut too_many = false;
+    // NexusOffice: a record past the last row or column was met; it may still be blank.
+    let mut past_end = false;
     parse_records(&text, delim, quote, |rec| {
         if row >= MAX_ROWS {
+            past_end = true;
             return false;
         }
+        past_end |= rec.len() > MAX_COLS as usize;
         // A blank line is an empty row.
         for (col, f) in rec.into_iter().enumerate() {
             if col as u32 >= MAX_COLS {
@@ -324,6 +329,10 @@ pub fn read_csv_with_report(bytes: &[u8], opts: &CsvOptions) -> Result<(Workbook
     });
     if too_many {
         return Err(IoError::TooLarge(format!("the CSV's used range is over the limit of {} cells", opts.max_used_cells.unwrap_or(0))));
+    }
+    if past_end {
+        report.cut = crate::CsvCut::find(&text, delim, quote, u64::from(MAX_ROWS), u64::from(MAX_COLS));
+        report.truncated = report.cut.is_some();
     }
     wb.styles = styles;
     wb.sheets = vec![Arc::new(sheet)];
