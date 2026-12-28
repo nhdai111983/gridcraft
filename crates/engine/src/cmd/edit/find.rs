@@ -391,4 +391,18 @@ mod nexus_tests {
         assert_eq!((text(&s, "A1"), text(&s, "A3")), ("Thư đến".to_string(), "Thư đi".to_string()));
         assert_eq!(text(&s, "A2"), "cong van");
     }
+
+    #[test]
+    fn a_question_mark_takes_one_marked_letter_when_marks_count() {
+        let mut s = Session::new();
+        s.execute("file.new", json!({})).unwrap();
+        for (cell, text) in [("A1", "Công văn"), ("A2", "Co\u{302}ng va\u{306}n")] {
+            s.execute("cell.set", json!({"cell": cell, "value": text})).unwrap();
+        }
+        let n = |s: &mut Session, p: Json| s.execute("edit.find", p).unwrap()["count"].as_u64().unwrap();
+        let plain = n(&mut s, json!({"what": "c?ng van", "all": true}));
+        assert_eq!(n(&mut s, json!({"what": "c?ng văn", "all": true})), plain);
+        assert!(s.execute("edit.find", json!({"what": "c?ng van", "all": true, "matchDiacritics": true})).is_err());
+        assert_eq!(n(&mut s, json!({"what": "c?ng", "all": true, "matchDiacritics": true})), plain);
+    }
 }
