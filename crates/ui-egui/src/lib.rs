@@ -55,6 +55,7 @@ pub mod nexus_errors;
 mod nexus_form;
 pub mod nexus_function_help;
 pub mod nexus_i18n;
+mod nexus_input_order;
 mod nexus_kept;
 pub mod nexus_object_menu;
 pub mod nexus_picture;

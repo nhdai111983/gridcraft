@@ -300,6 +300,8 @@ impl SheetApp {
         widgets::toast(self, &ctx);
         // Last, so its resize cursors win over the widgets under the window edges.
         ribbon::window_frame(self, &ctx);
+        // NexusOffice: the next frame's keys act in the order they were pressed.
+        self.note_keyboard(&ctx);
         self.flush_viewport_commands(&ctx);
         // Requests are admitted in `logic`, for the root viewport, so only its pass issues them.
         if ctx.viewport_id() == egui::ViewportId::ROOT {
