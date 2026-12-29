@@ -83,6 +83,10 @@ pub(super) fn data(app: &mut SheetApp, ui: &mut Ui) {
         if __k.clicked() {
             app.open_dialog("removeDuplicates", json!({}));
         }
+        // NexusOffice: the command had no window, so nobody could use it.
+        if big_button(ui, Icon::Consolidate, "Consolidate", "Consolidate", false).clicked() {
+            app.open_dialog("consolidate", json!({}));
+        }
         let dv = big_button(ui, Icon::Validation, "Data\nValidation", "Data Validation", true);
         for sequence in keytip_table::group_extension(app.keytips.prefix().unwrap_or_default(), &["data.validation", "data.circleInvalid"]) {
             keytip(app, ui, sequence, dv.rect.center_bottom());
