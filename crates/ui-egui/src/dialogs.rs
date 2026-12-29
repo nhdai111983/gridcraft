@@ -30,6 +30,7 @@ mod nexus_locale;
 // NexusOffice: the question before a merge that drops values.
 pub(crate) mod nexus_merge;
 mod nexus_number;
+mod nexus_number_format;
 pub(crate) mod nexus_page_setup;
 // NexusOffice: the shared "Lưu thay đổi?" prompt when embedded.
 mod nexus_save;

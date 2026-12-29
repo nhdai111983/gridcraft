@@ -19,6 +19,7 @@ pub mod links;
 pub mod macros;
 pub mod nexus_csv_cut;
 pub(crate) mod nexus_marks;
+mod nexus_paper;
 pub mod nexus_repair;
 pub mod nexus_templates_vi;
 mod nexus_typed;
@@ -792,6 +793,7 @@ impl Session {
     pub fn set_locale(&mut self, locale: gridcraft_core::Locale) {
         self.locale = locale;
         for d in &mut self.docs {
+            nexus_paper::follow_region(d, locale);
             adopt_locale(d, locale);
         }
         // An unset sorting language follows the region (`collation`); cheap when unchanged.
@@ -815,6 +817,7 @@ impl Session {
         }
         // NexusOffice: calculated once, in the session's regional format (`add_document`).
         wb.locale = self.locale;
+        nexus_paper::all_on_usual_paper(&mut wb);
         // NexusOffice: in the session's sorting language (`new_doc_state`).
         let d = self.new_doc_state(wb, None, format!("Book{n}"), Trust::Local);
         self.add_document(d)

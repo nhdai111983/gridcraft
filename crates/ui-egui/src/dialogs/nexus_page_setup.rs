@@ -18,6 +18,10 @@ use crate::theme::Tokens;
 
 mod codes;
 
+/// The height under the tabs: what Header/Footer, the tallest one, takes.
+const TAB_H: f32 = 392.0;
+/// The window's title, tabs, buttons and edges, and a little room around it.
+const AROUND_TAB: f32 = 190.0;
 const CM_PER_INCH: f64 = 2.54;
 /// The six margins, in the order the sheet keeps them.
 const MARGINS: [&str; 6] = ["left", "right", "top", "bottom", "header", "footer"];
@@ -187,6 +191,21 @@ pub(super) fn show(app: &SheetApp, ui: &mut egui::Ui, d: &mut Dialog, confirm: &
         separate_texts(&mut d.values);
     }
     show_tab(app, d);
+    // One height for the four tabs: the window doesn't jump, nor the tabs move from under the
+    // pointer. What a short window has no room for is scrolled to.
+    let room = ui.ctx().content_rect().height() - AROUND_TAB;
+    let height = TAB_H.min(room.max(form::ROW_H));
+    egui::ScrollArea::vertical()
+        .id_salt(d.tab.clone())
+        .max_height(height)
+        .min_scrolled_height(height)
+        .auto_shrink([false, false])
+        .show(ui, |ui| tab(app, ui, d));
+    ok_cancel(ui, confirm, open);
+}
+
+/// The shown tab's own part of the window.
+fn tab(app: &SheetApp, ui: &mut egui::Ui, d: &mut Dialog) {
     match d.tab.as_str() {
         "Page" => page(app, ui, d),
         "HeaderFooter" => header_footer(app, ui, d),
@@ -205,7 +224,6 @@ pub(super) fn show(app: &SheetApp, ui: &mut egui::Ui, d: &mut Dialog, confirm: &
             tick(ui, d, "centerV", "Vertically", print.center_v);
         }
     }
-    ok_cancel(ui, confirm, open);
 }
 
 /// A check box that is the sheet's own setting, `now`, until it is clicked.

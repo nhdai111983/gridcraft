@@ -23,6 +23,7 @@ mod merged_selection_keys;
 mod nexus_chart_text_columns;
 mod nexus_csv_cut;
 mod nexus_open_titles;
+mod nexus_paper;
 mod offset_overflow;
 mod percent_entry;
 mod pivot_unknown_func;

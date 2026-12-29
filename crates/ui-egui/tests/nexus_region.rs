@@ -117,6 +117,13 @@ fn open_number_tab(h: &mut H) {
     h.run_steps(6);
 }
 
+/// Format codes are under Custom only (NexusOffice).
+fn open_codes(h: &mut H) {
+    open_number_tab(h);
+    h.get_by_label("Custom").click();
+    h.run_steps(2);
+}
+
 fn ok(h: &mut H) {
     h.get_by_label("   OK   ").click();
     h.run_steps(6);
@@ -134,7 +141,7 @@ fn format_cells_codes_in_the_regional_format() {
     h.state_mut().session.execute("home.numberFormat", json!({"range": "A1", "code": "#,##0.00"})).unwrap();
     h.state_mut().session.execute("cell.set", json!({"cell": "A2", "input": "10/25/2026"})).unwrap();
     h.state_mut().run("selection.set", json!({"cell": "A1"})).unwrap();
-    open_number_tab(&mut h);
+    open_codes(&mut h);
     // The code field and the presets are spelled vi-VN; nothing is spelled en-US.
     assert!(h.query_by_value("#,##0.00").is_none() && h.query_all_by_value("#.##0,00").next().is_some(), "the code field");
     h.get_by_label("#.##0,00");
@@ -143,7 +150,7 @@ fn format_cells_codes_in_the_regional_format() {
     ok(&mut h);
     assert_eq!(code(&h, "A1"), "#,##0.00", "unchanged by opening the dialog");
     // A preset is stored en-US.
-    open_number_tab(&mut h);
+    open_codes(&mut h);
     h.get_by_label("#.##0").click();
     h.run_steps(2);
     ok(&mut h);
@@ -153,19 +160,22 @@ fn format_cells_codes_in_the_regional_format() {
     open_number_tab(&mut h);
     h.get_by_label("Currency").click();
     h.run_steps(2);
+    assert!(h.query_all_by_value("#.##0 [$₫-42A]").next().is_none(), "no codes under Currency");
+    h.get_by_label("Custom").click();
+    h.run_steps(2);
     assert!(h.query_all_by_value("#.##0 [$₫-42A]").next().is_some());
     ok(&mut h);
     assert_eq!(code(&h, "A1"), "#,##0 [$₫-42A]");
     // The system short date shows day first and stays the system date when confirmed.
     h.state_mut().run("selection.set", json!({"cell": "A2"})).unwrap();
     assert_eq!(code(&h, "A2"), "m/d/yyyy");
-    open_number_tab(&mut h);
+    open_codes(&mut h);
     assert!(h.query_all_by_value("dd/mm/yyyy").next().is_some() && h.query_by_value("m/d/yyyy").is_none());
     ok(&mut h);
     assert_eq!(code(&h, "A2"), "m/d/yyyy");
     // A typed code reads vi-VN.
     h.state_mut().run("selection.set", json!({"cell": "A1"})).unwrap();
-    open_number_tab(&mut h);
+    open_codes(&mut h);
     let field = h.get_all_by_role(Role::TextInput).find(|n| n.value().as_deref() == Some("#.##0 [$₫-42A]")).unwrap().rect();
     h.input_mut().events.push(egui::Event::PointerMoved(field.center()));
     h.run_steps(1);
@@ -202,7 +212,7 @@ fn format_cells_codes_in_en_us_are_unchanged() {
     h.state_mut().session.execute("cell.set", json!({"cell": "A1", "input": "1234.5"})).unwrap();
     h.state_mut().session.execute("home.numberFormat", json!({"range": "A1", "code": "#,##0.00"})).unwrap();
     h.state_mut().run("selection.set", json!({"cell": "A1"})).unwrap();
-    open_number_tab(&mut h);
+    open_codes(&mut h);
     assert!(h.query_all_by_value("#,##0.00").next().is_some());
     h.get_by_label("0.00%").click();
     h.run_steps(2);
