@@ -233,8 +233,6 @@ pub fn show(app: &mut SheetApp, ctx: &egui::Context) {
                     find(app, ui, &mut d, &mut open);
                     crate::nexus_kept::keep(&d, &mut app.ui.kept_choices);
                 }
-                "moveSheet" => super::nexus_lists::move_sheet(app, ui, &mut d, &mut confirm, &mut open),
-                "removeDuplicates" => super::nexus_lists::duplicates(app, ui, &mut d, &mut confirm, &mut open),
                 "goTo" => go_to(app, ui, &mut d, &mut confirm),
                 super::nexus_merge::NAME => super::nexus_merge::show(app, ui, &mut d, &mut open),
                 "zoom" => zoom(ui, &mut d, &mut confirm, &mut open),
@@ -484,10 +482,9 @@ pub fn show(app: &mut SheetApp, ctx: &egui::Context) {
         match app.run(cmd, params) {
             Ok(r) => {
                 open = false;
+                super::nexus_lists::say_removed(app, &d, &r);
                 if d.name == "solver" {
                     app.open_dialog("solverResults", r);
-                } else if d.name == "removeDuplicates" {
-                    super::nexus_lists::say_removed(app, &d.title, &r);
                 } else if d.name == "openPassword" {
                     let path = d.values.get("path").and_then(Json::as_str).map(str::to_string);
                     app.after_open(path.as_deref(), &r);
@@ -592,8 +589,15 @@ pub(super) fn ok_cancel_around(ui: &mut egui::Ui, confirm: &mut bool, open: &mut
 }
 
 fn form_dialog(app: &SheetApp, ui: &mut egui::Ui, d: &mut Dialog, confirm: &mut bool, open: &mut bool) {
-    form_fields(app, ui, d);
-    ok_cancel(ui, confirm, open);
+    match d.name.as_str() {
+        // NexusOffice: these pick from the workbook's sheets, columns and settings.
+        "moveSheet" => super::nexus_lists::move_sheet(app, ui, d, confirm, open),
+        "removeDuplicates" => super::nexus_lists::duplicates(app, ui, d, confirm, open),
+        _ => {
+            form_fields(app, ui, d);
+            ok_cancel(ui, confirm, open);
+        }
+    }
 }
 
 /// Gives keyboard focus to the first text or number field the first time a form is drawn. A

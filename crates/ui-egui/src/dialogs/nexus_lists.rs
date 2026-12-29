@@ -183,12 +183,15 @@ pub(super) fn duplicates(app: &SheetApp, ui: &mut egui::Ui, d: &mut Dialog, conf
 }
 
 /// How many rows went and how many stay, once Remove Duplicates ran.
-pub(super) fn say_removed(app: &mut SheetApp, title: &str, result: &Json) {
+pub(super) fn say_removed(app: &mut SheetApp, d: &Dialog, result: &Json) {
+    if d.name != "removeDuplicates" {
+        return;
+    }
     let count = |key: &str| result.get(key).and_then(Json::as_u64).unwrap_or(0);
     let (removed, left) = (count("removed"), count("remaining"));
     let text =
         if removed == 0 { "No duplicate rows were found.".to_owned() } else { format!("Duplicate rows removed: {removed}. Rows left: {left}.") };
-    app.message = Some((title.to_owned(), text));
+    app.message = Some((d.title.clone(), text));
 }
 
 /// New Name's scope: the workbook or one of its sheets.
