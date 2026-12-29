@@ -65,6 +65,7 @@ pub mod nexus_reports;
 pub mod nexus_save_prompt;
 mod nexus_screen_clip;
 mod nexus_search;
+mod nexus_statistics;
 mod nexus_tab_row;
 pub mod nexus_toolbar;
 pub mod nexus_web_data;
