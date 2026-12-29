@@ -95,6 +95,7 @@ pub(crate) fn build_params(d: &Dialog) -> Json {
             v["delimiters"] = Json::Array(delims);
         }
         "diagram" | "scenarioAdd" | "fromWeb" => nexus_params(d, &mut v),
+        "moveSheet" => super::nexus_lists::move_sheet_params(d, &mut v),
         "removeDuplicates" | "subtotal" => {
             if let Some(t) = d.values.get("columnsText").and_then(Json::as_str).filter(|t| !t.trim().is_empty()) {
                 v["columns"] = Json::Array(t.split(',').map(|c| json!(c.trim().to_ascii_uppercase())).collect());
@@ -481,6 +482,7 @@ pub fn show(app: &mut SheetApp, ctx: &egui::Context) {
         match app.run(cmd, params) {
             Ok(r) => {
                 open = false;
+                super::nexus_lists::say_removed(app, &d, &r);
                 if d.name == "solver" {
                     app.open_dialog("solverResults", r);
                 } else if d.name == "openPassword" {
@@ -587,8 +589,15 @@ pub(super) fn ok_cancel_around(ui: &mut egui::Ui, confirm: &mut bool, open: &mut
 }
 
 fn form_dialog(app: &SheetApp, ui: &mut egui::Ui, d: &mut Dialog, confirm: &mut bool, open: &mut bool) {
-    form_fields(app, ui, d);
-    ok_cancel(ui, confirm, open);
+    match d.name.as_str() {
+        // NexusOffice: these pick from the workbook's sheets, columns and settings.
+        "moveSheet" => super::nexus_lists::move_sheet(app, ui, d, confirm, open),
+        "removeDuplicates" => super::nexus_lists::duplicates(app, ui, d, confirm, open),
+        _ => {
+            form_fields(app, ui, d);
+            ok_cancel(ui, confirm, open);
+        }
+    }
 }
 
 /// Gives keyboard focus to the first text or number field the first time a form is drawn. A
@@ -647,6 +656,9 @@ pub(super) fn form_fields(app: &SheetApp, ui: &mut egui::Ui, d: &mut Dialog) {
                     ui.vertical(|ui| {
                         ui.spacing_mut().item_spacing.y = label_gap;
                         let label = ui.label(lang.tr(label));
+                        if d.name == "defineName" && key == "scope" {
+                            return super::nexus_lists::scope(app, ui, d, label.id);
+                        }
                         let mut s = d
                             .values
                             .get(key)
