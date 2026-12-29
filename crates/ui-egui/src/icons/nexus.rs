@@ -60,6 +60,20 @@ pub(super) fn paint(g: &G<'_>, icon: Icon, ink: &Ink) {
                 g.line(&[(x + 3.2 * dx, y), (x, y), (x, y + 3.2 * dy)], c, 1.3);
             }
         }
+        // Three small tables on the left, and the one they are made into.
+        Icon::Consolidate => {
+            for y in [1.5, 6.3, 11.1] {
+                g.rect(1.0, y, 4.4, 3.4, Some(ink.paper), Some(c));
+                g.stroke(&[(1.0, y + 1.5), (5.4, y + 1.5)], c);
+            }
+            g.stroke(&[(6.3, 8.0), (7.6, 8.0)], ink.blue);
+            g.poly(&[(9.2, 8.0), (7.2, 6.4), (7.2, 9.6)], ink.blue);
+            g.rect(10.0, 3.0, 5.2, 10.0, Some(ink.paper), Some(ink.green));
+            g.poly(&[(10.0, 3.0), (15.2, 3.0), (15.2, 5.6), (10.0, 5.6)], ink.green);
+            for y in [8.0, 10.5] {
+                g.stroke(&[(10.0, y), (15.2, y)], ink.green);
+            }
+        }
         // A search line over the commands it finds.
         Icon::CommandList => {
             g.rect(1.5, 1.5, 13.0, 4.6, None, Some(c));

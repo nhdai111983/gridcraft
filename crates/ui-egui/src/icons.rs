@@ -202,6 +202,8 @@ pub enum Icon {
     /// NexusOffice: Zoom to 100%, and Zoom to Selection.
     ZoomActual,
     ZoomSelection,
+    /// NexusOffice: Consolidate, several small tables into one.
+    Consolidate,
     /// NexusOffice: the Automate tab's Command Palette, Agent Control, Action Journal, Check for
     /// Updates and New Macro.
     CommandList,
@@ -963,6 +965,7 @@ fn paint_with(p: &Painter, rect: Rect, icon: Icon, c: Color32, pal: &Palette) {
         | Icon::Marker(_)
         | Icon::ZoomActual
         | Icon::ZoomSelection
+        | Icon::Consolidate
         | Icon::CommandList
         | Icon::Agent
         | Icon::Journal

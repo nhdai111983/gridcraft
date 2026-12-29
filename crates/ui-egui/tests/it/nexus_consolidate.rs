@@ -74,6 +74,45 @@ fn ranges_of_two_sheets_become_one_table_by_their_labels() {
 }
 
 #[test]
+fn the_result_goes_where_its_box_says_and_what_it_replaces_is_told_first() {
+    let mut h = harness();
+    let set = json!({"range": "D5:E6", "values": [["cũ", 1], ["", 2]]});
+    h.state_mut().run("range.setValues", set).expect("values");
+    add(&mut h, "Bắc", "A1:C3");
+    click(&mut h, Role::CheckBox, "Hàng trên cùng");
+    click(&mut h, Role::CheckBox, "Cột bên trái");
+    assert!(h.query_by_label_contains("Sẽ ghi đè").is_none(), "nothing at B2:D4");
+    h.get_by_role_and_label(Role::TextInput, "Đặt kết quả tại:").focus();
+    h.run_steps(3);
+    h.state_mut().run("selection.set", json!({"range": "D5"})).expect("selected");
+    h.run_steps(4);
+    // The list is still there, and the corner, which nothing is written to, doesn't count.
+    h.get_by_label("Sẽ ghi đè 2 ô đang có dữ liệu.");
+    click(&mut h, Role::Button, "   OK   ");
+    assert!(h.state().dialog.is_none(), "{:?}", h.state().message);
+    assert_eq!(text(&h, "D5:F7"), "cũ|Q1|Q2/Táo|10|20/Lê|5|6");
+    h.state_mut().run("edit.undo", json!({})).expect("undone");
+    assert_eq!(text(&h, "D5:E6"), "cũ|1/|2");
+}
+
+/// OK also adds a range left in the box: when that makes the result reach filled cells, the
+/// window says so before anything is written.
+#[test]
+fn a_range_added_by_ok_cannot_replace_cells_unannounced() {
+    let mut h = harness();
+    h.state_mut().run("range.setValues", json!({"range": "B4", "values": [["cũ"]]})).expect("values");
+    add(&mut h, "Bắc", "B2:B3");
+    h.state_mut().dialog.as_mut().expect("open").values.insert("reference".into(), json!("Nam!B1:B3"));
+    h.run_steps(2);
+    click(&mut h, Role::Button, "   OK   ");
+    assert_eq!(text(&h, "B4"), "cũ");
+    h.get_by_label("Sẽ ghi đè 1 ô đang có dữ liệu.");
+    click(&mut h, Role::Button, "   OK   ");
+    assert!(h.state().dialog.is_none(), "{:?}", h.state().message);
+    assert_eq!(text(&h, "B4"), "7");
+}
+
+#[test]
 fn what_cannot_be_consolidated_is_named() {
     let mut h = harness();
     click(&mut h, Role::Button, "   OK   ");

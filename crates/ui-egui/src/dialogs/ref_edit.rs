@@ -50,6 +50,13 @@ pub(super) struct RefBoxes {
     other_field: bool,
 }
 
+impl RefBoxes {
+    /// NexusOffice: whether a selection on the grid goes into the box `key`.
+    pub(super) fn picks_into(&self, key: &str) -> bool {
+        self.target.as_deref() == Some(key)
+    }
+}
+
 /// The dialog's own sheet: the sheet shown when the dialog opened ([`record_home`]), kept for as
 /// long as the dialog is open (a failed OK leaves it open, and a later OK still needs to know
 /// whether that sheet is there), and the selection on it to put back once picking ends.

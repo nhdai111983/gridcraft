@@ -2,15 +2,17 @@
 //! function, by position or by the labels they share. OK runs `data.consolidate`.
 
 use std::collections::HashSet;
+use std::sync::Arc;
 
 use gridcraft_engine::core::{CellRef, RangeRef, split_sheet};
-use gridcraft_engine::model::Workbook;
+use gridcraft_engine::model::{Sheet, Workbook};
 use gridcraft_engine::{display, formula::quote_sheet};
 use serde_json::{Value as Json, json};
 
 use super::ref_edit::{RefLabel, ref_edit};
 use super::show::ok_cancel;
 use super::{Dialog, SheetApp};
+use crate::i18n::Language;
 use crate::nexus_form as form;
 use crate::nexus_i18n::t;
 
@@ -28,6 +30,10 @@ const FUNCTIONS: [(&str, &str); 7] = [
 const REFERENCE: &str = "reference";
 const HOME: &str = "home";
 const PROBLEM: &str = "problem";
+/// How many filled cells the result would replace, and what that was counted for.
+const FILLED: &str = "filled";
+const FILLED_FOR: &str = "filledFor";
+const DESTINATION: &str = "destination";
 
 /// Opens on the active cell, where the result goes, with what `given` has of the command's own
 /// parameters filled in.
@@ -37,10 +43,10 @@ pub(super) fn open(app: &SheetApp, given: &Json) -> Dialog {
     let at = doc.map(|d| d.selection.active.a1()).unwrap_or_default();
     let values = json!({
         "function": "sum", "sources": [], "topRow": false, "leftColumn": false,
-        "destination": format!("{}!{at}", quote_sheet(&home)), REFERENCE: "", HOME: home,
+        DESTINATION: at, REFERENCE: "", HOME: home,
     });
     let mut d = Dialog::custom("consolidate", "Consolidate", values);
-    for key in ["function", "sources", "topRow", "leftColumn", "destination"] {
+    for key in ["function", "sources", "topRow", "leftColumn", DESTINATION] {
         if let Some(value) = given.get(key) {
             d.values.insert(key.into(), value.clone());
         }
@@ -52,7 +58,14 @@ pub(super) fn open(app: &SheetApp, given: &Json) -> Dialog {
 /// What the command takes.
 pub(super) fn params(params: &mut Json) {
     if let Some(params) = params.as_object_mut() {
-        for own in [REFERENCE, HOME, PROBLEM] {
+        // The box says no sheet for a cell on the one the dialog was opened on.
+        let home = params.get(HOME).and_then(Json::as_str).unwrap_or_default().to_owned();
+        if let Some(Json::String(at)) = params.get_mut(DESTINATION)
+            && split_sheet(at.trim()).0.is_none()
+        {
+            *at = format!("{}!{}", quote_sheet(&home), at.trim());
+        }
+        for own in [REFERENCE, HOME, PROBLEM, FILLED, FILLED_FOR] {
             params.remove(own);
         }
     }
@@ -113,7 +126,7 @@ fn add(app: &SheetApp, d: &mut Dialog) -> bool {
 fn result(wb: &Workbook, d: &Dialog, ranges: &[(usize, RangeRef)]) -> Option<(usize, RangeRef)> {
     let on = |key: &str| d.values.get(key).and_then(Json::as_bool) == Some(true);
     let (top, left) = (on("topRow"), on("leftColumn"));
-    let (sheet, at) = place(wb, &text(d, "destination"), &text(d, HOME))?;
+    let (sheet, at) = place(wb, &text(d, DESTINATION), &text(d, HOME))?;
     let (mut rows, mut cols) = ((HashSet::new(), 0), (HashSet::new(), 0));
     for (source, range) in ranges {
         let sheet = wb.sheet(*source)?;
@@ -133,8 +146,40 @@ fn result(wb: &Workbook, d: &Dialog, ranges: &[(usize, RangeRef)]) -> Option<(us
     Some((sheet, RangeRef::new(at.start, end)))
 }
 
+/// The ranges of the list that are still there.
+fn places(wb: &Workbook, d: &Dialog) -> Vec<(usize, RangeRef)> {
+    let home = text(d, HOME);
+    sources(d).iter().filter_map(|source| place(wb, source, &home)).collect()
+}
+
+/// How many cells that hold something the result would replace. Counted again only when what it
+/// depends on changed: reading the labels of long ranges on every frame would be slow.
+fn filled(app: &SheetApp, d: &mut Dialog) -> u64 {
+    let Some(wb) = app.session.active().map(|doc| &doc.wb) else { return 0 };
+    let inputs = json!([Arc::as_ptr(wb) as usize, d.values.get("sources"), d.values.get("topRow"), d.values.get("leftColumn"), text(d, DESTINATION)]);
+    if d.values.get(FILLED_FOR) != Some(&inputs) {
+        let ranges = places(wb, d);
+        // Between labels above and labels at the left, nothing is written.
+        let corner = ["topRow", "leftColumn"].iter().all(|key| d.values.get(*key).and_then(Json::as_bool) == Some(true));
+        let area = if ranges.is_empty() { None } else { result(wb, d, &ranges) };
+        let count = area.and_then(|(sheet, area)| Some(held(wb.sheet(sheet)?, area, corner))).unwrap_or(0);
+        d.values.insert(FILLED.into(), json!(count));
+        d.values.insert(FILLED_FOR.into(), inputs);
+    }
+    d.values.get(FILLED).and_then(Json::as_u64).unwrap_or(0)
+}
+
+/// The cells of `area`, without its first one for a `corner`, that have a value, a formula, a
+/// formula's spilled value or a picture.
+fn held(sheet: &Sheet, area: RangeRef, corner: bool) -> u64 {
+    let typed = sheet.cells.iter_range(area).filter(|(_, cell)| cell.formula.is_some() || !cell.value.is_empty()).map(|(at, _)| at);
+    let others = sheet.spill.keys().chain(sheet.cell_pictures.keys()).copied();
+    typed.chain(others).filter(|at| area.contains(*at) && !(corner && *at == area.start)).collect::<HashSet<_>>().len() as u64
+}
+
 /// Whether OK can run: there are ranges, all of them still there, and the result covers none.
 fn ready(app: &SheetApp, d: &mut Dialog) -> bool {
+    let told = filled(app, d);
     // A range picked and not added yet is meant to be one of them.
     if !text(d, REFERENCE).trim().is_empty() && !add(app, d) {
         return false;
@@ -146,19 +191,35 @@ fn ready(app: &SheetApp, d: &mut Dialog) -> bool {
         Some(lang.tr("Add at least one range.").to_owned())
     } else if let Some(gone) = list.iter().zip(&ranges).find_map(|(source, place)| place.is_none().then_some(source)) {
         Some(lang.tr_fill("'{range}' is not a range of cells.", &[("range", gone)]))
+    } else if place(wb, &text(d, DESTINATION), &home).is_none() {
+        Some(lang.tr_fill("'{range}' is not a range of cells.", &[("range", text(d, DESTINATION).trim())]))
     } else {
         let ranges: Vec<_> = ranges.into_iter().flatten().collect();
         let covered = result(wb, d, &ranges).and_then(|(sheet, cells)| ranges.iter().position(|(s, r)| *s == sheet && r.intersects(&cells)));
         let covered = covered.and_then(|i| list.get(i));
-        covered.map(|range| lang.tr_fill("The result would cover '{range}'. Choose another cell for it first.", &[("range", range)]))
+        covered.map(|range| lang.tr_fill("The result would cover '{range}'. Choose another cell in the box above.", &[("range", range)]))
     };
-    let ready = problem.is_none();
+    // The range just added made the result larger: what it now replaces is shown first.
+    let ready = problem.is_none() && filled(app, d) <= told;
     d.values.insert(PROBLEM.into(), json!(problem));
     ready
 }
 
+/// `n` with its digits in groups of three.
+fn grouped(n: u64, mark: char) -> String {
+    let digits = n.to_string();
+    let mut out = String::new();
+    for (i, digit) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
+            out.push(mark);
+        }
+        out.push(digit);
+    }
+    out
+}
+
 /// The window: the function, a range to add, the list of them, and which labels to go by.
-pub(super) fn show(app: &SheetApp, ui: &mut egui::Ui, d: &mut Dialog, confirm: &mut bool, open: &mut bool) {
+pub(super) fn show(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dialog, confirm: &mut bool, open: &mut bool) {
     let label = ui.label(t(ui, "Function:"));
     let current = text(d, "function");
     let shown = FUNCTIONS.iter().find(|(id, _)| *id == current).map_or("", |(_, name)| t(ui, name));
@@ -199,7 +260,29 @@ pub(super) fn show(app: &SheetApp, ui: &mut egui::Ui, d: &mut Dialog, confirm: &
             }
         }
     });
-    ui.label(egui::RichText::new(app.ui.language.tr_fill("The result starts at {cell}.", &[("cell", &text(d, "destination"))])).small());
+    let label = ui.label(t(ui, "Place the result at:"));
+    let before = d.refs.picks_into(DESTINATION);
+    ref_edit(app, ui, d, DESTINATION, RefLabel::By(label.id), ui.available_width());
+    if !before && d.refs.picks_into(DESTINATION) {
+        // The sheet shown may still be the one the last range was picked on.
+        let sheet = split_sheet(text(d, DESTINATION).trim()).0.unwrap_or_else(|| text(d, HOME));
+        if app.session.active().is_some_and(|doc| doc.wb.sheet_index(&sheet).is_some_and(|i| i != doc.wb.active_sheet())) {
+            app.run_or_alert("sheet.activate", json!({"sheet": sheet}));
+        }
+    }
+    let filled = filled(app, d);
+    if filled > 0 {
+        let lang = app.ui.language;
+        let line = if filled == 1 {
+            lang.tr("It will replace 1 cell that holds data.").to_owned()
+        } else {
+            lang.tr_fill(
+                "It will replace {n_cells} cells that hold data.",
+                &[("n_cells", &grouped(filled, if lang == Language::Vi { '.' } else { ',' }))],
+            )
+        };
+        ui.add(egui::Label::new(line).wrap());
+    }
     let problem = text(d, PROBLEM);
     if !problem.is_empty() {
         let danger = crate::theme::Tokens::get(ui.ctx()).danger;

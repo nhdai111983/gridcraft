@@ -84,7 +84,7 @@ pub(super) fn data(app: &mut SheetApp, ui: &mut Ui) {
             app.open_dialog("removeDuplicates", json!({}));
         }
         // NexusOffice: the command had no window, so nobody could use it.
-        if big_button(ui, Icon::Merge, "Consolidate", "Consolidate", false).clicked() {
+        if big_button(ui, Icon::Consolidate, "Consolidate", "Consolidate", false).clicked() {
             app.open_dialog("consolidate", json!({}));
         }
         let dv = big_button(ui, Icon::Validation, "Data\nValidation", "Data Validation", true);
