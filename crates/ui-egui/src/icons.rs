@@ -326,6 +326,15 @@ pub fn paint_on_sheet(p: &Painter, rect: Rect, icon: Icon, c: Color32) {
     paint_with(p, rect, icon, c, &Palette::of(&Tokens::light()));
 }
 
+/// The eight teeth of the Settings gear.
+fn gear_teeth(g: &G<'_>, c: Color32) {
+    for k in 0..8 {
+        let t = k as f32 * std::f32::consts::FRAC_PI_4;
+        let at = |radius: f32, dt: f32| (8.0 + radius * (t + dt).cos(), 8.0 + radius * (t + dt).sin());
+        g.poly(&[at(4.2, -0.28), at(6.8, -0.17), at(6.8, 0.17), at(4.2, 0.28)], c);
+    }
+}
+
 /// Draws `icon` into `rect` (square-ish), in colour `c`, with palette `pal`.
 fn paint_with(p: &Painter, rect: Rect, icon: Icon, c: Color32, pal: &Palette) {
     let side = rect.width().min(rect.height());
@@ -781,8 +790,10 @@ fn paint_with(p: &Painter, rect: Rect, icon: Icon, c: Color32, pal: &Palette) {
             g.line(&[(5.5, 5.0), (8.0, 2.5), (10.5, 5.0)], c, 1.2);
         }
         Icon::Settings => {
-            g.circle(8.0, 8.0, 5.0, None, Some(c));
-            g.circle(8.0, 8.0, 2.0, Some(c), None);
+            // NexusOffice: a gear, as in the other Nexus apps.
+            gear_teeth(&g, c);
+            g.circle(8.0, 8.0, 4.5, None, Some(c));
+            g.circle(8.0, 8.0, 1.8, None, Some(c));
         }
         Icon::Appearance => {
             g.circle(8.0, 8.0, 5.5, None, Some(c));

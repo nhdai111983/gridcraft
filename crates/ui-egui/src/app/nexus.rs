@@ -63,6 +63,11 @@ impl SheetApp {
         ctx.set_fonts(with_ui_fallback(merged));
     }
 
+    /// Whether this is a test's app with a fixed font set ([`Self::use_prepared_fonts`]).
+    pub(crate) fn prepared_fonts(&self) -> bool {
+        self.prepared_fonts
+    }
+
     /// The grid and the cell editor own Tab, the arrows and Escape, but egui learns that only from
     /// a widget that held the focus in the previous frame (`set_focus_lock_filter`). In the frame
     /// right after one of them took the focus (a character typed starts the editor; committing

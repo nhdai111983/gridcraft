@@ -12,6 +12,7 @@
 //! hosted in the NexusOffice window; `--accent`: a user accent colour.
 //! `--select B5` selects a cell (or range) before drawing; `--region vi-VN|en-US` sets the regional
 //! format apart from the language (NexusOffice, File › Options › Region).
+//! `--wait MS` lets work in the background (the pictures of File › New) finish before the shot.
 //! `--ui-cmd 'id={json}'` runs an app command (`ui.backstage`…) before drawing; `--click LABEL` and
 //! `--hover LABEL` act on the widget so named (in order) before the shot, to show an open menu.
 
@@ -28,6 +29,7 @@ fn main() {
     let mut cmds: Vec<String> = vec![];
     let mut tab = None;
     let mut dark = false;
+    let mut wait = 0u64;
     let mut pane: Option<String> = None;
     let mut chart: Option<u32> = None;
     let mut dialog: Option<String> = None;
@@ -75,6 +77,10 @@ fn main() {
                 tab = args.get(i).cloned();
             }
             "--dark" => dark = true,
+            "--wait" => {
+                i += 1;
+                wait = args.get(i).and_then(|s| s.parse().ok()).unwrap_or(0);
+            }
             "--toolbar" => toolbar = true,
             "--wps" => wps = true,
             "--embedded" => embedded = true,
@@ -227,6 +233,10 @@ fn main() {
         }
         app.session.execute("selection.set", json!({"range": range})).expect("select");
         harness.run_steps(8);
+    }
+    for _ in 0..wait / 50 {
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        harness.run_steps(1);
     }
     let img = harness.render().expect("render");
     img.save(&out).expect("save png");

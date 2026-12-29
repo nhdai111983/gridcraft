@@ -18,18 +18,20 @@ use serde_json::{Value as Json, json};
 use crate::SheetApp;
 use crate::i18n::{self, Language};
 use crate::icons::{self, Icon};
+use crate::nexus_file_page as file_page;
 use crate::theme::{self, Tokens};
 
+mod nexus_tiles;
 mod options;
 mod print;
 
 use options::{options, platform};
 use print::print;
 
-/// Width of the navigation column.
-const NAV_W: f32 = 196.0;
 /// Width of the content column (pages are left-aligned like a document, not stretched).
 const CONTENT_W: f32 = 760.0;
+/// NexusOffice: the same for the pages with tiles.
+const TILES_W: f32 = 1180.0;
 
 /// A Backstage page.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -79,7 +81,8 @@ impl Page {
             Page::Print => "Print",
             Page::Export => "Export",
             Page::Options => "Options",
-            Page::Account => "Account",
+            // NexusOffice: there are no accounts; the page tells about the app.
+            Page::Account => "About",
         }
     }
 
@@ -169,60 +172,25 @@ pub fn show(app: &mut SheetApp, ui: &mut Ui) {
     let mut out = Outcome::default();
     let nav = NavColors::of(&t);
     egui::Panel::left("backstage_nav")
-        .exact_size(NAV_W)
+        .exact_size(file_page::NAV_W)
         .resizable(false)
-        .frame(egui::Frame::NONE.fill(nav.bg).inner_margin(egui::Margin { left: 0, right: 0, top: 10, bottom: 10 }))
+        .frame(egui::Frame::NONE.fill(nav.bg).inner_margin(egui::Margin { left: 0, right: 0, top: 12, bottom: 12 }))
         .show(ui, |ui| {
-            ui.spacing_mut().item_spacing.y = 0.0;
             // The line between the side bar and the page, which are close in colour.
-            let edge = ui.max_rect().expand2(vec2(0.0, 10.0));
+            let edge = ui.max_rect().expand2(vec2(0.0, 12.0));
             ui.painter().vline(edge.right() - 0.5, edge.y_range(), Stroke::new(1.0, nav.edge));
-            if nav_item(ui, Icon::Back, lang.tr("Back"), false, &nav).clicked() {
-                out.close = true;
-            }
-            ui.add_space(10.0);
-            for page in [Page::Home, Page::New, Page::Open] {
-                if nav_item(ui, page.icon(), lang.tr(page.label()), bs.page == page, &nav).clicked() {
-                    out.page = Some(page);
-                }
-            }
-            nav_separator(ui, nav.text);
-            if nav_item(ui, Page::Info.icon(), lang.tr("Info"), bs.page == Page::Info, &nav).clicked() {
-                out.page = Some(Page::Info);
-            }
-            if nav_item(ui, Icon::Save, lang.tr("Save"), false, &nav).clicked() {
-                save(app, &mut out);
-            }
-            for page in [Page::SaveAs, Page::Print, Page::Export] {
-                if nav_item(ui, page.icon(), lang.tr(page.label()), bs.page == page, &nav).clicked() {
-                    out.page = Some(page);
-                }
-            }
-            if nav_item(ui, Icon::Close, lang.tr("Close"), false, &nav).clicked() {
-                // A cell still being edited is part of the workbook; Close keeps the unsaved prompt.
-                if app.commit_edit(0, 0, false, false) {
-                    app.run_or_alert("file.close", json!({}));
-                    out.close = true;
-                }
-            }
-            // Bottom up: Account sits just above Options, as in Excel.
-            ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
-                for page in [Page::Options, Page::Account] {
-                    if nav_item(ui, page.icon(), lang.tr(page.label()), bs.page == page, &nav).clicked() {
-                        out.page = Some(page);
-                    }
-                }
-            });
+            side_bar(app, ui, &t, bs.page, &mut out);
         });
     egui::CentralPanel::default().frame(egui::Frame::NONE.fill(t.ribbon)).show(ui, |ui| {
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-            egui::Frame::NONE.inner_margin(egui::Margin { left: 44, right: 32, top: 26, bottom: 32 }).show(ui, |ui| {
-                ui.set_max_width(CONTENT_W);
-                ui.label(RichText::new(lang.tr(bs.page.label())).font(theme::ui_bold(22.0)).color(t.text));
-                ui.add_space(18.0);
+            let (side, top) = (file_page::PAGE_X as i8, file_page::PAGE_TOP as i8);
+            egui::Frame::NONE.inner_margin(egui::Margin { left: side, right: side, top, bottom: 32 }).show(ui, |ui| {
+                let widest = if matches!(bs.page, Page::Home | Page::New | Page::Open) { TILES_W } else { CONTENT_W };
+                ui.set_max_width(ui.available_width().min(widest));
+                file_page::title(ui, &nexus_tiles::look(&t), lang.tr(bs.page.label()));
                 match bs.page {
                     Page::Home => home(app, ui, &mut bs, &mut out),
-                    Page::New => new_page(app, ui, &mut out),
+                    Page::New => nexus_tiles::all(app, ui, &mut out),
                     Page::Open => open_page(app, ui, &mut bs, &mut out),
                     Page::Info => info(app, ui, &mut bs),
                     Page::SaveAs => save_as(app, ui, &mut bs, &mut out),
@@ -252,6 +220,51 @@ pub fn show(app: &mut SheetApp, ui: &mut Ui) {
     } else if app.backstage.is_none() {
         app.backstage = Some(bs);
     }
+}
+
+/// The rows of the side bar: the pages, the actions, and Options and About at its foot. A window
+/// too short for all of them scrolls them.
+fn side_bar(app: &mut SheetApp, ui: &mut Ui, t: &Tokens, current: Page, out: &mut Outcome) {
+    let (lang, look) = (app.ui.language, nexus_tiles::look(t));
+    ui.spacing_mut().item_spacing.y = 0.0;
+    if file_page::back_row(ui, &look, lang.tr("Back")).clicked() {
+        out.close = true;
+    }
+    ui.add_space(8.0);
+    egui::ScrollArea::vertical().id_salt("backstage_nav_rows").auto_shrink([false, false]).show(ui, |ui| {
+        let room = ui.available_height();
+        let from = ui.cursor().top();
+        let row = |ui: &mut Ui, icon: Icon, label: &str, selected: bool| {
+            let row = file_page::Row { label: lang.tr(label), selected, enabled: true };
+            file_page::nav_row(ui, &look, &row, |ui, r, ink| icons::paint(ui.painter(), r, icon, ink)).clicked()
+        };
+        let page = |ui: &mut Ui, page: Page, out: &mut Outcome| {
+            if row(ui, page.icon(), page.label(), current == page) {
+                out.page = Some(page);
+            }
+        };
+        for p in [Page::Home, Page::New, Page::Open] {
+            page(ui, p, out);
+        }
+        file_page::nav_line(ui, &look);
+        page(ui, Page::Info, out);
+        if row(ui, Icon::Save, "Save", false) {
+            save(app, out);
+        }
+        for p in [Page::SaveAs, Page::Print, Page::Export] {
+            page(ui, p, out);
+        }
+        // A cell still being edited is part of the workbook; Close keeps the unsaved prompt.
+        if row(ui, Icon::Close, "Close", false) && app.commit_edit(0, 0, false, false) {
+            app.run_or_alert("file.close", json!({}));
+            out.close = true;
+        }
+        let used = ui.cursor().top() - from + 2.0 * file_page::ROW_H;
+        ui.add_space((room - used).max(8.0));
+        for p in [Page::Options, Page::Account] {
+            page(ui, p, out);
+        }
+    });
 }
 
 /// Save: saves a workbook that has a file and returns to the sheet; a new workbook goes to the
@@ -299,31 +312,6 @@ impl NavColors {
     }
 }
 
-/// Allocates and paints one Backstage navigation row: selected or hover fill, icon, label and button semantics. Returns the row's click response.
-fn nav_item(ui: &mut Ui, icon: Icon, label: &str, selected: bool, nav: &NavColors) -> egui::Response {
-    let (rect, resp) = ui.allocate_exact_size(vec2(NAV_W, 38.0), Sense::click());
-    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, selected, label));
-    let p = ui.painter();
-    // NexusOffice: a rounded row inside the bar's edges, as on the other apps' File pages.
-    let row = rect.shrink2(vec2(8.0, 2.0));
-    if selected {
-        p.rect_filled(row, 8.0, nav.selected);
-        p.rect_filled(Rect::from_min_size(pos2(row.left(), row.top() + 8.0), vec2(3.0, row.height() - 16.0)), 1.5, nav.marker);
-    } else if resp.hovered() {
-        p.rect_filled(row, 8.0, nav.hover);
-    }
-    let (ink, font) = if selected { (nav.marker, theme::ui_bold(14.0)) } else { (nav.text, theme::ui_font(14.0)) };
-    icons::paint(p, Rect::from_center_size(pos2(rect.left() + 30.0, rect.center().y), vec2(17.0, 17.0)), icon, ink);
-    p.text(pos2(rect.left() + 50.0, rect.center().y), Align2::LEFT_CENTER, label, font, ink);
-    resp
-}
-
-fn nav_separator(ui: &mut Ui, text: Color32) {
-    let (rect, _) = ui.allocate_exact_size(vec2(NAV_W, 17.0), Sense::hover());
-    let y = rect.center().y;
-    ui.painter().line_segment([pos2(rect.left() + 20.0, y), pos2(rect.right() - 20.0, y)], Stroke::new(1.0, text.gamma_multiply(0.15)));
-}
-
 // ---------------------------------------------------------------- shared pieces
 
 fn section(ui: &mut Ui, lang: Language, title: &str) {
@@ -336,74 +324,6 @@ fn section(ui: &mut Ui, lang: Language, title: &str) {
 fn dim(ui: &mut Ui, text: &str) {
     let t = Tokens::get(ui.ctx());
     ui.label(RichText::new(text).font(theme::ui_font(12.5)).color(t.text_dim));
-}
-
-/// A new-workbook tile: a small sheet drawn in code over its name.
-fn tile(ui: &mut Ui, label: &str, sample: Option<usize>) -> egui::Response {
-    let t = Tokens::get(ui.ctx());
-    let (rect, resp) = ui.allocate_exact_size(vec2(150.0, 140.0), Sense::click());
-    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label));
-    let p = ui.painter();
-    let thumb = Rect::from_min_size(rect.min, vec2(rect.width(), 104.0));
-    p.rect_filled(thumb, 4.0, t.grid_bg);
-    let edge = if resp.hovered() { Stroke::new(2.0, t.accent) } else { Stroke::new(1.0, t.ribbon_border) };
-    let inner = thumb.shrink(10.0);
-    let (rows, cols) = (7, 4);
-    let (rh, cw) = (inner.height() / rows as f32, inner.width() / cols as f32);
-    if let Some(i) = sample {
-        // A header band and a few "values" so each sample reads differently from a blank book.
-        p.rect_filled(Rect::from_min_size(inner.min, vec2(inner.width(), rh)), 0.0, t.accent_soft);
-        // Short strokes for the cells' text, the last column (the amounts) in the app's colour. Bars
-        // across several columns, as here before, read as a chart run over the grid.
-        for r in 1..rows {
-            for c in 0..cols {
-                let len = ((r * (i + 2) * 7 + c * 5 + i * 3) % 10) as f32 / 10.0;
-                let w = (cw - 8.0) * (0.35 + 0.6 * len);
-                let y = inner.top() + (r as f32 + 0.5) * rh;
-                let x = if c + 1 == cols { inner.right() - 4.0 - w } else { inner.left() + c as f32 * cw + 4.0 };
-                let ink = if c + 1 == cols { t.accent.gamma_multiply(0.7) } else { t.text_dim.gamma_multiply(0.35) };
-                p.rect_filled(Rect::from_min_size(pos2(x, y - 1.5), vec2(w, 3.0)), 1.5, ink);
-            }
-        }
-    }
-    for r in 0..=rows {
-        let y = inner.top() + r as f32 * rh;
-        p.line_segment([pos2(inner.left(), y), pos2(inner.right(), y)], Stroke::new(1.0, t.gridline));
-    }
-    for c in 0..=cols {
-        let x = inner.left() + c as f32 * cw;
-        p.line_segment([pos2(x, inner.top()), pos2(x, inner.bottom())], Stroke::new(1.0, t.gridline));
-    }
-    p.rect_stroke(thumb, 4.0, edge, StrokeKind::Inside);
-    let galley = p.layout(label.to_string(), theme::ui_font(12.5), t.text, rect.width());
-    p.galley(pos2(rect.left(), thumb.bottom() + 6.0), galley, t.text);
-    resp
-}
-
-/// Blank workbook and the built-in samples.
-fn new_tiles(app: &mut SheetApp, ui: &mut Ui, out: &mut Outcome) {
-    let lang = app.ui.language;
-    ui.horizontal_wrapped(|ui| {
-        ui.spacing_mut().item_spacing = vec2(18.0, 14.0);
-        if tile(ui, lang.tr("Blank workbook"), None).clicked() {
-            app.run_or_alert("file.new", json!({}));
-            out.close = true;
-        }
-        // NexusOffice: a Vietnamese interface offers the Vietnamese workbooks (payroll, quotation,
-        // receivables…); upstream's samples are in English, in dollars.
-        let vietnamese = lang.code() == "vi";
-        let samples: Vec<(&str, &str)> = if vietnamese {
-            gridcraft_engine::nexus_templates_vi::CATALOG.iter().map(|t| (t.id, t.name)).collect()
-        } else {
-            gridcraft_engine::sample::SAMPLES.to_vec()
-        };
-        for (i, (name, title)) in samples.iter().enumerate() {
-            if tile(ui, lang.tr(title), Some(i)).clicked() {
-                app.run_or_alert("file.new", json!({"sample": name}));
-                out.close = true;
-            }
-        }
-    });
 }
 
 /// File name and folder of a recent path, split as text.
@@ -426,7 +346,7 @@ fn recent_list(app: &mut SheetApp, ui: &mut Ui, bs: &mut Backstage, out: &mut Ou
         dim(ui, lang.tr("No recent workbooks yet."));
         return;
     }
-    let width = ui.available_width().min(CONTENT_W);
+    let width = ui.available_width().min(TILES_W);
     // What the file system has said so far; the rest arrives in later frames (see `RecentFiles`).
     let known = bs.recent.known(ui.ctx(), &app.ui.recent);
     // The web build has no files to ask about, and a narrow window leaves the names their room.
@@ -600,10 +520,11 @@ fn square_button(ui: &mut Ui, icon: Icon, label: &str) -> egui::Response {
 
 fn home(app: &mut SheetApp, ui: &mut Ui, bs: &mut Backstage, out: &mut Outcome) {
     let lang = app.ui.language;
-    section(ui, lang, "New");
-    new_tiles(app, ui, out);
-    ui.add_space(22.0);
-    section(ui, lang, "Recent");
+    if nexus_tiles::one_row(app, ui, out) {
+        out.page = Some(Page::New);
+    }
+    ui.add_space(20.0);
+    file_page::section(ui, &nexus_tiles::look(&Tokens::get(ui.ctx())), lang.tr("Recent"), None);
     recent_list(app, ui, bs, out, 8);
     if app.ui.recent.len() > 8 {
         ui.add_space(6.0);
@@ -611,10 +532,6 @@ fn home(app: &mut SheetApp, ui: &mut Ui, bs: &mut Backstage, out: &mut Outcome) 
             out.page = Some(Page::Open);
         }
     }
-}
-
-fn new_page(app: &mut SheetApp, ui: &mut Ui, out: &mut Outcome) {
-    new_tiles(app, ui, out);
 }
 
 fn open_page(app: &mut SheetApp, ui: &mut Ui, bs: &mut Backstage, out: &mut Outcome) {
