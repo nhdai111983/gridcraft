@@ -72,7 +72,15 @@ struct Home {
 fn has_reference_boxes(d: &Dialog) -> bool {
     if matches!(
         d.name.as_str(),
-        "advancedFilter" | "sparkline" | "forecastSheet" | "defineName" | "dataValidation" | "tableResize" | "textToColumns" | "editRange"
+        "advancedFilter"
+            | "sparkline"
+            | "forecastSheet"
+            | "defineName"
+            | "dataValidation"
+            | "tableResize"
+            | "textToColumns"
+            | "editRange"
+            | "consolidate"
     ) {
         return true;
     }

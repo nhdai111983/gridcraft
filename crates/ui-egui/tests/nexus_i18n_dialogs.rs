@@ -187,6 +187,7 @@ fn dialogs() -> Vec<(&'static str, Json)> {
         "unprotectSheet",
         "allowEditRanges",
         "editRange",
+        "consolidate",
         "unlockRange",
         "protectWorkbook",
         "unprotectWorkbook",

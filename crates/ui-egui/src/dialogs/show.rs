@@ -96,6 +96,7 @@ pub(crate) fn build_params(d: &Dialog) -> Json {
         }
         "diagram" | "scenarioAdd" | "fromWeb" => nexus_params(d, &mut v),
         "moveSheet" => super::nexus_lists::move_sheet_params(d, &mut v),
+        "consolidate" => super::nexus_consolidate::params(&mut v),
         "removeDuplicates" | "subtotal" => {
             if let Some(t) = d.values.get("columnsText").and_then(Json::as_str).filter(|t| !t.trim().is_empty()) {
                 v["columns"] = Json::Array(t.split(',').map(|c| json!(c.trim().to_ascii_uppercase())).collect());
@@ -595,6 +596,7 @@ fn form_dialog(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dialog, confirm: &
         // NexusOffice: these pick from the workbook's sheets, columns and settings.
         "moveSheet" => super::nexus_lists::move_sheet(app, ui, d, confirm, open),
         "removeDuplicates" => super::nexus_lists::duplicates(app, ui, d, confirm, open),
+        "consolidate" => super::nexus_consolidate::show(app, ui, d, confirm, open),
         "allowEditRanges" => super::nexus_edit_ranges::list(app, ui, d, open),
         "pageSetup" => super::nexus_page_setup::show(app, ui, d, confirm, open),
         _ => {

@@ -81,6 +81,7 @@ mod native_print;
 mod nexus_author;
 mod nexus_cell_style_names;
 mod nexus_chart_vi;
+mod nexus_consolidate;
 mod nexus_csv_cut;
 mod nexus_dialog_layout;
 mod nexus_f11_chart;

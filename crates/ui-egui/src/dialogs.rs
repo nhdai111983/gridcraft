@@ -25,6 +25,7 @@ mod insert_function;
 mod names;
 // NexusOffice: numbers typed the interface's regional way.
 mod nexus_cf;
+mod nexus_consolidate;
 mod nexus_edit_ranges;
 mod nexus_lists;
 mod nexus_locale;
@@ -444,6 +445,7 @@ impl Dialog {
                 json!({"selectLockedCells": true, "selectUnlockedCells": true}),
             ),
             "allowEditRanges" => Dialog::custom("allowEditRanges", "Allow Edit Ranges", json!({})),
+            "consolidate" => nexus_consolidate::open(app, &params),
             "editRange" => nexus_edit_ranges::edit(app, &params, &sel),
             "unlockRange" => nexus_edit_ranges::unlock(&params),
             "protectWorkbook" => Dialog::form(
