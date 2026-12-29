@@ -335,7 +335,7 @@ fn read_plain(name: &str, bytes: &[u8], cx: &OpenContext) -> Result<(Workbook, V
         cx.repair.replace(repair);
         return Ok((wb, warnings));
     }
-    if let Some(read) = read_html_table(name, kind, bytes, cx.csv_as_text) {
+    if let Some(read) = read_html_table(name, kind, bytes, cx) {
         return read;
     }
     match kind {
@@ -420,7 +420,8 @@ const HTML_SNIFF_BYTES: usize = 64 << 10;
 /// and extension don't match): the cells read like typed input (or as text with `csv_as_text`),
 /// header cells (`<th>`) are bold and centred, and the sheet takes the name the page gives it
 /// (`<x:Name>`) or the file's. `None` when the bytes aren't such a page.
-fn read_html_table(name: &str, kind: Option<FileKind>, bytes: &[u8], csv_as_text: bool) -> Option<Result<(Workbook, Vec<String>)>> {
+fn read_html_table(name: &str, kind: Option<FileKind>, bytes: &[u8], cx: &OpenContext) -> Option<Result<(Workbook, Vec<String>)>> {
+    let csv_as_text = cx.csv_as_text;
     // Every other text file (CSV, TSV, JSON) passes through here: look at the start only, and decode
     // the whole file once it is known to be a page within the size a text import takes.
     if matches!(kind, Some(FileKind::Json)) || bytes.len() > gridcraft_xlsx::MAX_CSV_BYTES {
@@ -441,7 +442,7 @@ fn read_html_table(name: &str, kind: Option<FileKind>, bytes: &[u8], csv_as_text
     }
     // Decoded as a CSV is (BOM, UTF-8, else Windows-1252/1256), so a legacy page keeps its letters.
     let text = gridcraft_xlsx::decode_text(bytes);
-    let rows = crate::clip_html::table_cells(&text, gridcraft_core::MAX_ROWS as usize, gridcraft_core::MAX_COLS as usize);
+    let crate::clip_html::PageTable { rows, cut } = crate::clip_html::page_table(&text);
     if rows.iter().all(Vec::is_empty) {
         return None;
     }
@@ -493,7 +494,8 @@ fn read_html_table(name: &str, kind: Option<FileKind>, bytes: &[u8], csv_as_text
             Some(sheet) => set_first_sheet_name(&mut wb, &sheet),
             None => rename_first_sheet(&mut wb, name),
         }
-        let mut warnings = report.warnings;
+        // NexusOffice: a table longer than the sheet says so first, as a text file does.
+        let mut warnings = text_warnings(gridcraft_xlsx::ReadReport { cut, ..report }, cx);
         if !matches!(kind, Some(FileKind::Html)) {
             warnings.insert(0, format!("'{name}' is a web page (HTML), not a workbook in the format its name says: its table was opened as a sheet. Save as .xlsx to keep your changes."));
         }
