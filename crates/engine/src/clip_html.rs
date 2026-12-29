@@ -51,7 +51,12 @@ pub(crate) struct PageTable {
 /// NexusOffice: the first table in `html`, read as far as a sheet goes. The caller limits how
 /// long `html` is.
 pub(crate) fn page_table(html: &str) -> PageTable {
-    let mut grid = Grid::new(MAX_ROW_SPAN, MAX_SPAN, MAX_PAGE_CELLS);
+    page_table_within(html, MAX_PAGE_CELLS)
+}
+
+/// [`page_table`] with no more than `cells` cells, span placeholders included.
+fn page_table_within(html: &str, cells: usize) -> PageTable {
+    let mut grid = Grid::new(MAX_ROW_SPAN, MAX_SPAN, cells);
     grid.count = Some(Count::default());
     let mut grid = read(html, grid);
     let cut = grid.count.take().and_then(|c| c.cut(&mut grid.rows));
@@ -134,14 +139,17 @@ const MAX_TABLES: usize = 500;
 
 /// NexusOffice (Data › From Web): every table in a web page, in page order, each read no further
 /// than a sheet goes. A table inside another is read on its own; the outer one stops where the
-/// inner one starts. Tables without a cell are left out.
+/// inner one starts. Tables without a cell are left out. All of them together hold no more than
+/// [`MAX_PAGE_CELLS`] cells: `colspan` makes many from a few bytes, and every table is kept until
+/// one is picked, so a table past that is cut (and says so) or, once none are left, not read.
 pub(crate) fn tables(html: &str) -> Vec<PageTable> {
     let mut out = Vec::new();
     if html.len() > MAX_HTML {
         return out;
     }
     let mut from = 0;
-    while out.len() < MAX_TABLES {
+    let mut left = MAX_PAGE_CELLS;
+    while out.len() < MAX_TABLES && left > 0 {
         let Some(rest) = html.get(from..) else { break };
         let Some(at) = find_ci(rest, "<table") else { break };
         let start = from + at;
@@ -156,7 +164,8 @@ pub(crate) fn tables(html: &str) -> Vec<PageTable> {
             .map(|e| start + 6 + e)
             .and_then(|close| html.get(close..).and_then(|t| t.find('>')).map(|gt| close + gt + 1))
             .unwrap_or(html.len());
-        let table = page_table(html.get(start..end).unwrap_or_default());
+        let table = page_table_within(html.get(start..end).unwrap_or_default(), left);
+        left = left.saturating_sub(table.rows.iter().map(Vec::len).sum());
         if table.rows.iter().any(|r| !r.is_empty()) {
             out.push(table);
         }
@@ -534,6 +543,17 @@ mod tests {
         }
         assert_eq!(table_cells("<table><td x:num='1e999'>1</td></table>", 1, 1)[0][0].num, None);
         assert!(table_cells("<table><tr><td colspan=999999999>a</td></tr></table>", 1, usize::MAX)[0].len() <= MAX_SPAN);
+    }
+
+    #[test]
+    fn a_page_of_span_bombs_stays_within_one_budget() {
+        // Every table of a page is kept until one is picked: 500 tables of wide spans must not each
+        // take a whole budget (500 × MAX_PAGE_CELLS cells is far past any memory).
+        let table = format!("<table>{}</table>", "<tr><td colspan=16384>1".repeat(200));
+        let found = tables(&table.repeat(3));
+        let cells: usize = found.iter().flat_map(|t| &t.rows).map(Vec::len).sum();
+        assert!(cells <= MAX_PAGE_CELLS, "{cells} cells in {} tables", found.len());
+        assert!(found.iter().any(|t| t.cut.is_some()), "a table cut by the budget says so");
     }
 
     #[test]
