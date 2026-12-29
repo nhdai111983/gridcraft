@@ -7,6 +7,8 @@
 //! it to keep such cells numeric (#257). Only the table structure, the cell text and these two
 //! attributes are read; everything else in the markup is ignored.
 
+use crate::nexus_web_cell::{Exact, Page};
+
 /// Largest clipboard HTML we look at; past this the paste uses the plain text alone.
 pub(crate) const MAX_HTML: usize = 16 * 1024 * 1024;
 /// Widest `colspan` honoured (the sheet's column count).
@@ -24,6 +26,8 @@ pub(crate) struct HtmlCell {
     pub text: String,
     pub num: Option<f64>,
     pub header: bool,
+    /// NexusOffice: what a cell of an opened or imported page says it holds. Paste doesn't read it.
+    pub exact: Option<Exact>,
 }
 
 /// The cells of the first table in `html`, row by row, read no further than `max_rows` rows of
@@ -35,7 +39,7 @@ pub(crate) fn table_cells(html: &str, max_rows: usize, max_cols: usize) -> Vec<V
     if html.len() > MAX_HTML {
         return Vec::new();
     }
-    read(html, Grid::new(max_rows, max_cols, MAX_HTML_CELLS)).rows
+    read(html, Grid::new(max_rows, max_cols, MAX_HTML_CELLS), None).rows
 }
 
 /// NexusOffice: most cells of a web page's tables together, opened or imported. The table is the
@@ -48,18 +52,19 @@ pub(crate) struct PageTable {
     pub cut: Option<gridcraft_xlsx::CsvCut>,
 }
 
-/// NexusOffice: the first table in `html`, read as far as a sheet goes. The caller limits how
-/// long `html` is.
-fn page_table(html: &str, cells: usize) -> PageTable {
+/// NexusOffice: the table of `page` that starts at `start`, whose text is `html`, read as far as
+/// a sheet goes. The caller limits how long `html` is.
+fn page_table(page: &Page, start: usize, html: &str, cells: usize) -> PageTable {
     let mut grid = Grid::new(MAX_ROW_SPAN, MAX_SPAN, cells);
     grid.count = Some(Count::default());
-    let mut grid = read(html, grid);
+    let mut grid = read(html, grid, Some((page, start)));
     let cut = grid.count.take().and_then(|c| c.cut(&mut grid.rows));
     PageTable { rows: grid.rows, cut }
 }
 
-/// Reads the first table in `html` into `grid`.
-fn read(html: &str, mut grid: Grid) -> Grid {
+/// Reads the first table in `html` into `grid`. For a table of a page, which starts at the place
+/// given with it, the tables inside it are passed over: each is read on its own.
+fn read(html: &str, mut grid: Grid, page: Option<(&Page, usize)>) -> Grid {
     let mut cell: Option<OpenCell> = None;
     let mut in_table = false;
     let mut rest = html;
@@ -93,6 +98,16 @@ fn read(html: &str, mut grid: Grid) -> Grid {
                 rest = find_ci(rest, &end).and_then(|i| rest.get(i..)).unwrap_or_default();
             }
             ("table", false) => {
+                // From the tag's `<`: `rest` is past its `>`.
+                let at = html.len() - rest.len() - gt - 1;
+                let nested = page.and_then(|(page, start)| page.tables.get(&(start + at))?.checked_sub(start)).filter(|_| in_table);
+                if let Some(end) = nested {
+                    rest = html.get(end..).unwrap_or_default();
+                    if let Some(c) = cell.as_mut() {
+                        c.cell.text.push(' ');
+                    }
+                    continue;
+                }
                 if in_table {
                     break; // a nested table: the outer one is the clipboard grid, stop here
                 }
@@ -114,7 +129,11 @@ fn read(html: &str, mut grid: Grid) -> Grid {
                 let num = attr(attrs, "x:num").or_else(|| attr(attrs, "sdval")).and_then(|v| v.trim().parse::<f64>().ok()).filter(|n| n.is_finite());
                 let colspan = span(attrs, "colspan", MAX_SPAN);
                 let rowspan = span(attrs, "rowspan", MAX_ROW_SPAN);
-                cell = Some(OpenCell { cell: HtmlCell { text: String::new(), num, header: name == "th" }, colspan, rowspan });
+                cell = Some(OpenCell {
+                    cell: HtmlCell { text: String::new(), num, header: name == "th", exact: page.and_then(|(page, _)| page.exact(attrs)) },
+                    colspan,
+                    rowspan,
+                });
             }
             ("td" | "th", true) | ("tr", true) => grid.finish(&mut cell),
             ("br", _) => {
@@ -145,24 +164,19 @@ pub(crate) struct PageTables {
 }
 
 /// NexusOffice: every table in a web page, in page order, each read no further than a sheet goes.
-/// A table inside another is read on its own; the outer one stops where the inner one starts.
-/// Tables without a cell are left out. The caller limits how long `html` is.
+/// A table inside another is read on its own, and the outer one goes on after it. Tables without
+/// a cell are left out. The caller limits how long `html` is.
 pub(crate) fn page_tables(html: &str) -> PageTables {
+    let spans = table_spans(html);
+    let page = Page::new(html, &spans);
     let mut out = PageTables { tables: Vec::new(), more: false };
-    let (mut from, mut cells) = (0, MAX_PAGE_CELLS);
-    while let Some(start) = next_table(html, from) {
+    let mut cells = MAX_PAGE_CELLS;
+    for (start, end) in spans {
         if out.tables.len() == MAX_TABLES {
             out.more = true;
             break;
         }
-        from = start + 6;
-        let after = html.get(from..).unwrap_or_default();
-        // Up to this table's first closing tag: an empty table never runs on into the next one.
-        let end = find_ci(after, "</table")
-            .map(|e| start + 6 + e)
-            .and_then(|close| html.get(close..).and_then(|t| t.find('>')).map(|gt| close + gt + 1))
-            .unwrap_or(html.len());
-        let table = page_table(html.get(start..end).unwrap_or_default(), cells);
+        let table = page_table(&page, start, html.get(start..end).unwrap_or_default(), cells);
         cells = cells.saturating_sub(table.rows.iter().map(Vec::len).sum());
         if table.cut.is_some() || table.rows.iter().any(|r| !r.is_empty()) {
             out.tables.push(table);
@@ -171,32 +185,51 @@ pub(crate) fn page_tables(html: &str) -> PageTables {
     out
 }
 
-/// Where the next `<table>` starts at or after `from`; none of those in comments, scripts and
-/// style sheets.
-fn next_table(html: &str, mut from: usize) -> Option<usize> {
-    loop {
-        let at = from + html.get(from..)?.find('<')?;
-        let tag = html.get(at..)?;
-        let name = |name: &str| {
-            let is = tag.get(1..=name.len()).is_some_and(|t| t.eq_ignore_ascii_case(name));
-            // `<table>` or `<table attrs>`, not `<tablefoo>`.
-            is && tag.get(name.len() + 1..).is_some_and(|t| t.starts_with(|c: char| c == '>' || c == '/' || c.is_ascii_whitespace()))
-        };
-        if name("table") {
-            return Some(at);
-        }
-        let end = if tag.starts_with("<!--") {
-            "-->"
-        } else if name("script") {
-            "</script"
-        } else if name("style") {
-            "</style"
-        } else {
-            from = at + 1;
+/// NexusOffice: where each table of a page starts and ends, in the order they start; none of
+/// those in comments, scripts and style sheets. A table that starts in a cell of another is inside
+/// it; one that starts anywhere else ends the one before, whose closing tag is missing.
+fn table_spans(html: &str) -> Vec<(usize, usize)> {
+    let mut spans: Vec<(usize, usize)> = Vec::new();
+    // The open tables: which one, and whether a cell of it is open.
+    let mut open: Vec<(usize, bool)> = Vec::new();
+    let mut from = 0;
+    while let Some(at) = html.get(from..).and_then(|rest| rest.find('<')).map(|at| from + at) {
+        let tag = html.get(at..).unwrap_or_default();
+        if tag.starts_with("<!--") {
+            let Some(end) = tag.find("-->") else { break };
+            from = at + end + 3;
             continue;
-        };
-        from = at + find_ci(tag, end)? + end.len();
+        }
+        let body = tag.get(1..).unwrap_or_default();
+        let closing = body.starts_with('/');
+        let body = body.trim_start_matches('/');
+        let name = body.split(|c: char| c == '>' || c == '/' || c.is_whitespace()).next().unwrap_or_default();
+        let is = |other: &str| name.eq_ignore_ascii_case(other);
+        if !closing && (is("script") || is("style")) {
+            let Some(end) = find_ci(tag, if is("style") { "</style" } else { "</script" }) else { break };
+            from = at + end + 2;
+            continue;
+        }
+        from = at + 1;
+        if is("td") || is("th") || is("tr") {
+            if let Some((_, cell)) = open.last_mut() {
+                *cell = !closing && !is("tr");
+            }
+        } else if is("table") {
+            let unclosed = open.last().is_some_and(|(_, cell)| !cell);
+            if (closing || unclosed)
+                && let Some(span) = open.pop().and_then(|(table, _)| spans.get_mut(table))
+            {
+                span.1 = if closing { tag_end(tag).map_or(html.len(), |gt| at + gt + 1) } else { at };
+            }
+            if closing {
+                continue;
+            }
+            open.push((spans.len(), false));
+            spans.push((at, html.len()));
+        }
     }
+    spans
 }
 
 /// A `colspan`/`rowspan` attribute: at least 1, at most `max` (the sheet's extent), so a hostile
@@ -351,7 +384,7 @@ impl Grid {
 
 /// Byte index of the `>` that closes the tag `rest` starts with; a `>` inside a quoted attribute
 /// value (an inline `mso-number-format` condition such as `[>=1000]`) doesn't end it.
-fn tag_end(rest: &str) -> Option<usize> {
+pub(crate) fn tag_end(rest: &str) -> Option<usize> {
     let mut quote: Option<char> = None;
     for (i, c) in rest.char_indices() {
         match (quote, c) {
@@ -377,11 +410,24 @@ pub(crate) fn find_ci(hay: &str, needle: &str) -> Option<usize> {
 /// The value of attribute `name` in a tag's attribute text (quoted or bare). A bare attribute
 /// without `=` has no value.
 fn attr<'a>(attrs: &'a str, name: &str) -> Option<&'a str> {
+    if let Attr::Value(value) = attribute(attrs, name) { Some(value) } else { None }
+}
+
+/// An attribute of a tag.
+pub(crate) enum Attr<'a> {
+    Missing,
+    /// Without `=`.
+    Bare,
+    Value(&'a str),
+}
+
+/// The attribute `name` in a tag's attribute text (quoted or bare).
+pub(crate) fn attribute<'a>(attrs: &'a str, name: &str) -> Attr<'a> {
     let mut s = attrs;
     loop {
         s = s.trim_start_matches(|c: char| c.is_whitespace() || c == '/');
         if s.is_empty() {
-            return None;
+            return Attr::Missing;
         }
         let key_end = s.find(|c: char| c.is_whitespace() || c == '=' || c == '/').unwrap_or(s.len());
         let key = s.get(..key_end).unwrap_or_default();
@@ -404,7 +450,7 @@ fn attr<'a>(attrs: &'a str, name: &str) -> Option<&'a str> {
             s = next;
         }
         if key.eq_ignore_ascii_case(name) {
-            return value;
+            return value.map_or(Attr::Bare, Attr::Value);
         }
         if key.is_empty() && value.is_none() {
             // Stray character (e.g. a lone '='): skip it so the loop always advances.
@@ -423,7 +469,7 @@ const ENTITY_WINDOW: usize = 12;
 
 /// HTML text to plain text: entities decoded, whitespace runs (and `<br>`) collapsed to one
 /// space, trimmed. The text only serves to match a cell with the tab-separated text.
-fn decode(raw: &str) -> String {
+pub(crate) fn decode(raw: &str) -> String {
     let mut out = String::with_capacity(raw.len());
     let mut rest = raw;
     while let Some(amp) = rest.find('&') {
