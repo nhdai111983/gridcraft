@@ -8,7 +8,7 @@
 //! attributes are read; everything else in the markup is ignored.
 
 /// Largest clipboard HTML we look at; past this the paste uses the plain text alone.
-const MAX_HTML: usize = 16 * 1024 * 1024;
+pub(crate) const MAX_HTML: usize = 16 * 1024 * 1024;
 /// Widest `colspan` honoured (the sheet's column count).
 const MAX_SPAN: usize = gridcraft_core::MAX_COLS as usize;
 /// Tallest `rowspan` honoured (the sheet's row count).
@@ -32,14 +32,38 @@ pub(crate) struct HtmlCell {
 /// from above holds an empty cell, so positions line up with the tab-separated text. Empty when
 /// there is no table.
 pub(crate) fn table_cells(html: &str, max_rows: usize, max_cols: usize) -> Vec<Vec<HtmlCell>> {
-    let mut grid = Grid::new(max_rows, max_cols);
     if html.len() > MAX_HTML {
-        return grid.rows;
+        return Vec::new();
     }
+    read(html, Grid::new(max_rows, max_cols, MAX_HTML_CELLS)).rows
+}
+
+/// NexusOffice: most cells of a table opened or imported from a web page. The table is the
+/// source then, not a helper of the pasted text, so what is past this is counted and told.
+const MAX_PAGE_CELLS: usize = 5_000_000;
+
+/// NexusOffice: a table of a web page as a sheet holds it, and what of it doesn't fit.
+pub(crate) struct PageTable {
+    pub rows: Vec<Vec<HtmlCell>>,
+    pub cut: Option<gridcraft_xlsx::CsvCut>,
+}
+
+/// NexusOffice: the first table in `html`, read as far as a sheet goes. The caller limits how
+/// long `html` is.
+pub(crate) fn page_table(html: &str) -> PageTable {
+    let mut grid = Grid::new(MAX_ROW_SPAN, MAX_SPAN, MAX_PAGE_CELLS);
+    grid.count = Some(Count::default());
+    let mut grid = read(html, grid);
+    let cut = grid.count.take().and_then(|c| c.cut(&mut grid.rows));
+    PageTable { rows: grid.rows, cut }
+}
+
+/// Reads the first table in `html` into `grid`.
+fn read(html: &str, mut grid: Grid) -> Grid {
     let mut cell: Option<OpenCell> = None;
     let mut in_table = false;
     let mut rest = html;
-    while !rest.is_empty() && !grid.full {
+    while !rest.is_empty() && !(grid.full && grid.count.is_none()) {
         let Some(lt) = rest.find('<') else {
             if let Some(c) = cell.as_mut() {
                 c.cell.text.push_str(rest);
@@ -102,16 +126,16 @@ pub(crate) fn table_cells(html: &str, max_rows: usize, max_cols: usize) -> Vec<V
         }
     }
     grid.finish(&mut cell);
-    grid.rows
+    grid
 }
 
 /// Most tables a web page import looks at.
 const MAX_TABLES: usize = 500;
 
 /// NexusOffice (Data › From Web): every table in a web page, in page order, each read no further
-/// than `max_rows` × `max_cols`. A table inside another is read on its own; the outer one stops
-/// where the inner one starts. Tables without a cell are left out.
-pub(crate) fn tables(html: &str, max_rows: usize, max_cols: usize) -> Vec<Vec<Vec<HtmlCell>>> {
+/// than a sheet goes. A table inside another is read on its own; the outer one stops where the
+/// inner one starts. Tables without a cell are left out.
+pub(crate) fn tables(html: &str) -> Vec<PageTable> {
     let mut out = Vec::new();
     if html.len() > MAX_HTML {
         return out;
@@ -132,9 +156,9 @@ pub(crate) fn tables(html: &str, max_rows: usize, max_cols: usize) -> Vec<Vec<Ve
             .map(|e| start + 6 + e)
             .and_then(|close| html.get(close..).and_then(|t| t.find('>')).map(|gt| close + gt + 1))
             .unwrap_or(html.len());
-        let rows = table_cells(html.get(start..end).unwrap_or_default(), max_rows, max_cols);
-        if rows.iter().any(|r| !r.is_empty()) {
-            out.push(rows);
+        let table = page_table(html.get(start..end).unwrap_or_default());
+        if table.rows.iter().any(|r| !r.is_empty()) {
+            out.push(table);
         }
     }
     out
@@ -164,19 +188,57 @@ struct Grid {
     covered_until: Vec<usize>,
     /// The row or cell budget ran out: nothing more is read.
     full: bool,
+    /// NexusOffice: the rest of the table is counted, not kept.
+    count: Option<Count>,
+}
+
+/// NexusOffice: a table's rows, counted past what the grid keeps.
+#[derive(Default)]
+struct Count {
+    /// Rows so far.
+    rows: u64,
+    /// Rows up to the last one with text.
+    with_text: u64,
+    /// The row the cell budget ran out in: only a part of it was read.
+    partial: Option<u64>,
+    /// The last row with text past the last column, and how many there are.
+    wide: (u64, u64),
+}
+
+impl Count {
+    /// A cell with text ended; `kept` when the grid has it, `full` when the grid takes no more.
+    fn text(&mut self, kept: bool, full: bool) {
+        self.with_text = self.rows;
+        if !kept && !full && self.wide.0 != self.rows {
+            self.wide = (self.rows, self.wide.1 + 1);
+        }
+    }
+
+    /// What was left out. A row read in part is taken off `rows`, so the sheet holds whole rows.
+    fn cut(self, rows: &mut Vec<Vec<HtmlCell>>) -> Option<gridcraft_xlsx::CsvCut> {
+        if let Some(whole) = self.partial.and_then(|r| usize::try_from(r.saturating_sub(1)).ok()) {
+            rows.truncate(whole);
+        }
+        let rows_left = self.with_text.saturating_sub(rows.len() as u64);
+        let cut = gridcraft_xlsx::CsvCut { rows: self.with_text, rows_left, rows_wide: self.wide.1 };
+        (cut.rows_left > 0 || cut.rows_wide > 0).then_some(cut)
+    }
 }
 
 impl Grid {
-    fn new(max_rows: usize, max_cols: usize) -> Self {
+    fn new(max_rows: usize, max_cols: usize, max_cells: usize) -> Self {
         let max_rows = max_rows.min(MAX_ROW_SPAN);
         let max_cols = max_cols.min(MAX_SPAN);
-        let budget = MAX_HTML_CELLS.min(max_rows.saturating_mul(max_cols));
-        Grid { rows: Vec::new(), max_rows, max_cols, budget, covered_until: Vec::new(), full: false }
+        let budget = max_cells.min(max_rows.saturating_mul(max_cols));
+        Grid { rows: Vec::new(), max_rows, max_cols, budget, covered_until: Vec::new(), full: false, count: None }
     }
 
     /// Opens a new row, or marks the grid full when the pasted text has no more rows.
     fn start_row(&mut self) {
-        if self.rows.len() >= self.max_rows {
+        if let Some(c) = &mut self.count {
+            c.rows += 1;
+        }
+        if self.full || self.rows.len() >= self.max_rows {
             self.full = true;
         } else {
             self.rows.push(Vec::new());
@@ -191,6 +253,9 @@ impl Grid {
         }
         let Some(left) = self.budget.checked_sub(1) else {
             self.full = true;
+            if let Some(c) = &mut self.count {
+                c.partial.get_or_insert(c.rows);
+            }
             return false;
         };
         self.budget = left;
@@ -201,20 +266,30 @@ impl Grid {
     /// Closes the open cell (if any) into the current row, decoding its text: first past the
     /// columns a `rowspan` above still covers, then the cell, then a placeholder per extra column.
     fn finish(&mut self, open: &mut Option<OpenCell>) {
-        let Some(OpenCell { mut cell, colspan, rowspan }) = open.take() else { return };
-        if self.rows.is_empty() {
+        let Some(open) = open.take() else { return };
+        if self.rows.is_empty() && !self.full {
             self.start_row();
         }
-        let Some(r) = self.rows.len().checked_sub(1) else { return };
+        let text = self.count.is_some() && (open.cell.num.is_some() || !decode(&open.cell.text).trim().is_empty());
+        let kept = !self.full && self.keep(open);
+        let full = self.full;
+        if let Some(c) = self.count.as_mut().filter(|_| text) {
+            c.text(kept, full);
+        }
+    }
+
+    /// Puts a closed cell in the current row; false when the cell itself doesn't fit.
+    fn keep(&mut self, OpenCell { mut cell, colspan, rowspan }: OpenCell) -> bool {
+        let Some(r) = self.rows.len().checked_sub(1) else { return false };
         while self.covered_until.get(self.col()).is_some_and(|&until| until > r) {
             if !self.push(HtmlCell::default()) {
-                return;
+                return false;
             }
         }
         let start = self.col();
         cell.text = decode(&cell.text);
         if !self.push(cell) {
-            return;
+            return false;
         }
         for _ in 1..colspan {
             if !self.push(HtmlCell::default()) {
@@ -230,6 +305,7 @@ impl Grid {
                 *u = (*u).max(until);
             }
         }
+        true
     }
 
     /// The column the next cell of the current row lands in.

@@ -69,11 +69,14 @@ pub(super) fn from_web(s: &mut Session, p: &Json) -> Result<Json> {
         s.ui_requests.push(crate::UiRequest::Dialog("fromWeb".into(), json!({})));
         return ok();
     };
-    let found = crate::clip_html::tables(&html, gridcraft_core::MAX_ROWS as usize, gridcraft_core::MAX_COLS as usize);
+    if html.len() > crate::clip_html::MAX_HTML {
+        return Err(EngineError::Other("The page is too large to import. Save it as a file and open that instead.".into()));
+    }
+    let found = crate::clip_html::tables(&html);
     if found.is_empty() {
         return Err(EngineError::Other("The page has no table to import.".into()));
     }
-    let size = |t: &Vec<Vec<crate::clip_html::HtmlCell>>| t.iter().map(Vec::len).sum::<usize>();
+    let size = |t: &crate::clip_html::PageTable| t.rows.iter().map(Vec::len).sum::<usize>();
     let pick = match p.get("table") {
         None | Some(Json::Null) => found.iter().enumerate().max_by_key(|(i, t)| (size(t), std::cmp::Reverse(*i))).map_or(0, |(i, _)| i),
         Some(v) => match v.as_u64().and_then(|n| usize::try_from(n).ok()) {
@@ -81,10 +84,10 @@ pub(super) fn from_web(s: &mut Session, p: &Json) -> Result<Json> {
             _ => return Err(bad(CMD, format!("`table` must be from 1 to {}", found.len()))),
         },
     };
-    let rows = found.get(pick).ok_or_else(|| bad(CMD, "no such table"))?;
+    let table = found.get(pick).ok_or_else(|| bad(CMD, "no such table"))?;
     // Through the CSV reader, like an opened web page: numbers, dates and text read the same way.
     let mut text = String::new();
-    for row in rows {
+    for row in &table.rows {
         let fields: Vec<String> = row
             .iter()
             .map(|cell| {
@@ -104,7 +107,18 @@ pub(super) fn from_web(s: &mut Session, p: &Json) -> Result<Json> {
     let mut r = from_csv_as(s, &args, CMD)?;
     r["table"] = json!(pick + 1);
     r["tables"] = json!(found.len());
+    say_cut(s, &mut r, table.cut);
     Ok(r)
+}
+
+/// NexusOffice: tells the person and the caller what an import left out.
+fn say_cut(s: &mut Session, out: &mut Json, cut: Option<gridcraft_xlsx::CsvCut>) {
+    let Some(cut) = cut else { return };
+    let warnings = crate::nexus_csv_cut::warnings(&cut, crate::nexus_csv_cut::IMPORTED);
+    s.ui_requests.push(crate::UiRequest::Message(warnings.join("\n\n")));
+    out["truncated"] = json!(true);
+    out["leftOut"] = crate::nexus_csv_cut::json(&cut);
+    out["warnings"] = json!(warnings);
 }
 
 fn from_csv(s: &mut Session, p: &Json) -> Result<Json> {
@@ -211,13 +225,7 @@ fn from_csv_as(s: &mut Session, p: &Json, cmd: &str) -> Result<Json> {
     let _ = s.execute("insert.table", json!({"range": range.a1(), "header": true}));
     let _ = s.execute("home.autofitColumnWidth", json!({"cols": RangeRef::cols(0, w as u32 - 1).a1()}));
     let mut out = json!({"sheet": r["name"], "rows": rows.len(), "cols": w});
-    if let Some(cut) = &cut {
-        let warnings = crate::nexus_csv_cut::warnings(cut, crate::nexus_csv_cut::IMPORTED);
-        s.ui_requests.push(crate::UiRequest::Message(warnings.join("\n\n")));
-        out["truncated"] = json!(true);
-        out["leftOut"] = crate::nexus_csv_cut::json(cut);
-        out["warnings"] = json!(warnings);
-    }
+    say_cut(s, &mut out, cut);
     Ok(out)
 }
 

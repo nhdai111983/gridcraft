@@ -1,7 +1,7 @@
-//! NexusOffice: what is said about a text file with more rows or columns than a sheet has. The
+//! NexusOffice: what is said about a text file or web page with more rows or columns than a sheet has. The
 //! part that fits opens as a new workbook, so Save can't write it over the whole file.
 
-use gridcraft_core::{Locale, MAX_COLS, MAX_ROWS, col_to_letters};
+use gridcraft_core::{Locale, MAX_COLS, col_to_letters};
 use gridcraft_xlsx::CsvCut;
 use serde_json::{Value as Json, json};
 
@@ -18,7 +18,7 @@ pub(crate) fn warnings(cut: &CsvCut, lead: &str) -> Vec<String> {
         out.push(format!(
             "It has {} rows. The first {} are in the workbook; the last {} are not.",
             grouped(cut.rows),
-            grouped(u64::from(MAX_ROWS)),
+            grouped(cut.rows - cut.rows_left.min(cut.rows)),
             grouped(cut.rows_left)
         ));
     }

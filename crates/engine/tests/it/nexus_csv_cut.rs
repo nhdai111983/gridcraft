@@ -70,3 +70,60 @@ fn text_wider_than_a_sheet_is_cut_with_a_warning_and_text_that_fits_is_not() {
         }
     }
 }
+
+/// A page whose only table is `rows` rows of `cells`, with `extra` as its last row.
+fn page(rows: usize, cells: &str, extra: &str) -> String {
+    format!("<html><body><table>{}{extra}</table></body></html>", format!("<tr>{cells}").repeat(rows))
+}
+
+/// A web page's table is a sheet too: rows past the sheet, or past the most cells read from a
+/// page, are said and the page on disk is safe from Save.
+#[test]
+fn a_web_pages_long_table_opens_apart_from_its_file_and_says_so() {
+    let past_rows = page(MAX_ROWS as usize, "<td>1", "<tr><td>7<tr><td>8");
+    let past_cells = page(600_000, &"<td>1".repeat(10), "<tr><td>7");
+    for (text, rows, names) in [(past_rows, "1,048,578", &["Bao cao.html", "Bao cao.xls"][..]), (past_cells, "600,001", &["Bao cao.htm"])] {
+        for name in names {
+            in_file(name, &text, |path| {
+                let mut s = Session::new();
+                let r = s.execute("file.open", json!({"path": path})).unwrap();
+                assert!(warnings(&r).contains(rows), "{r}");
+                assert!(boxes(&s).contains(rows), "{}", boxes(&s));
+                assert_eq!((&r["title"], &r["truncated"]), (&json!("Bao cao (part).xlsx"), &json!(true)));
+                assert!(s.doc().unwrap().path.is_none());
+                // As many rows as it says it opened, each of them whole.
+                let (all, left) = (r["leftOut"]["rows"].as_u64().unwrap(), r["leftOut"]["rowsLeftOut"].as_u64().unwrap());
+                let used = s.doc().unwrap().wb.sheet(0).unwrap().used_range().unwrap();
+                assert_eq!(u64::from(used.end.row) + 1, all - left);
+                let last = s.doc().unwrap().wb.sheet(0).unwrap().value(used.end);
+                assert_ne!(last, gridcraft_engine::core::Value::Empty);
+            });
+        }
+        let mut s = Session::new();
+        s.new_workbook();
+        match s.execute("data.fromWeb", json!({"html": text})) {
+            Ok(r) => assert!(warnings(&r).contains(rows) && boxes(&s).contains(rows), "{r}"),
+            Err(e) => assert!(text.len() > 16 << 20 && e.to_string().contains("too large"), "{e}"),
+        }
+    }
+}
+
+/// Bigger than the clipboard's limit, a page is still a page, and one that fits says nothing.
+#[test]
+fn a_web_page_that_fits_opens_whole() {
+    let wide = format!("<td>{}", "x".repeat(200));
+    for text in [page(90_000, &wide, ""), page(MAX_ROWS as usize, "<td>1", "<tr><td> <tr>")] {
+        in_file("trang.html", &text, |path| {
+            let mut s = Session::new();
+            let r = s.execute("file.open", json!({"path": path})).unwrap();
+            assert_eq!((&r["warnings"], &r["title"]), (&json!([]), &json!("trang.html")));
+            let used = s.doc().unwrap().wb.sheet(0).unwrap().used_range().unwrap();
+            assert_eq!((used.end.row as usize + 1, used.end.col), (text.matches("<tr><td>").count() - usize::from(text.contains("<td> ")), 0));
+        });
+    }
+    let past = format!("<table><tr>{}<td>x<tr><td>b</table>", "<td>".repeat(MAX_COLS as usize));
+    in_file("rong.html", &past, |path| {
+        let r = Session::new().execute("file.open", json!({"path": path})).unwrap();
+        assert!(warnings(&r).contains("XFD"), "{r}");
+    });
+}

@@ -2303,6 +2303,9 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "{path} is damaged; open it by itself first to see what can be read" => {
             "Tệp {path} bị hỏng. Hãy mở riêng tệp này trước để xem đọc được những gì."
         }
+        "The page is too large to import. Save it as a file and open that instead." => {
+            "Trang web quá lớn để nhập. Hãy lưu trang thành tệp rồi mở tệp đó."
+        }
         // A text file with more rows or columns than a sheet has.
         "{name} (part)" => "{name} (một phần)",
         "This file holds more than one sheet can. The part that fits is open as a new workbook; the rest isn't in it, and the file itself was not changed." => {
