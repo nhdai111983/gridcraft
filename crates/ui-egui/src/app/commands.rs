@@ -465,7 +465,7 @@ impl SheetApp {
         self.prune_views();
         for req in self.session.take_ui_requests() {
             match req {
-                UiRequest::Dialog(name, params) => self.open_dialog(&name, params),
+                UiRequest::Dialog(name, params) => crate::nexus_place_picture::open(self, &name, params),
                 UiRequest::Message(m) => self.message = Some((crate::nexus::APP_NAME.into(), m)),
                 UiRequest::EditCell(text) => {
                     let text = text.map(|text| {

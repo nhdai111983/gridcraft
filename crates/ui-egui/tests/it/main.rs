@@ -91,6 +91,7 @@ mod nexus_number_format;
 mod nexus_page_setup;
 mod nexus_picture;
 mod nexus_pivot_create;
+mod nexus_range_boxes;
 mod nexus_repair;
 mod nexus_ribbon_combos;
 mod nexus_ribbon_labels;
