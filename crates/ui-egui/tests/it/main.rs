@@ -83,6 +83,7 @@ mod nexus_chart_vi;
 mod nexus_csv_cut;
 mod nexus_dialog_layout;
 mod nexus_f11_chart;
+mod nexus_file_page;
 mod nexus_input_order;
 mod nexus_merge_question;
 mod nexus_picture;

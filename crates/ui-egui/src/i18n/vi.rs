@@ -745,6 +745,7 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Close" => "Đóng",
         "Options" => "Tùy chọn",
         "Blank workbook" => "Sổ làm việc trống",
+        "See all templates ›" => "Xem tất cả mẫu ›",
         "Recent" => "Gần đây",
         "No recent workbooks yet." => "Chưa có sổ làm việc gần đây.",
         "More workbooks" => "Sổ làm việc khác",

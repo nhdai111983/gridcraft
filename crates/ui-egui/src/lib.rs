@@ -52,6 +52,7 @@ mod nexus_announce;
 mod nexus_button_row;
 mod nexus_combo;
 pub mod nexus_errors;
+mod nexus_file_page;
 mod nexus_form;
 pub mod nexus_function_help;
 pub mod nexus_i18n;
