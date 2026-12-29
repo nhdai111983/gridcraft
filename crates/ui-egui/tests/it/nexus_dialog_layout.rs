@@ -101,6 +101,9 @@ fn a_link_has_three_equal_one_line_fields() {
 #[test]
 fn number_formats_are_a_list_with_the_current_one_chosen() {
     let mut h = dialog("formatCells", json!({"tab": "Number"}));
+    assert!(fields(&h, window(&h, "formatCells")).is_empty() && h.query_by_label("#.##0,00").is_none(), "codes are only under Custom");
+    h.get_by_label("Tùy chỉnh").click();
+    h.run_steps(3);
     assert_eq!(fields(&h, window(&h, "formatCells")).len(), 1, "the code being typed is the only field");
     let row = h.get_by_label("#.##0,00");
     assert!(row.rect().height() >= 24.0, "{:?}", row.rect());

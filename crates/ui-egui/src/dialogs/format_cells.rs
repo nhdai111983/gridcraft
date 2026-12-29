@@ -1,9 +1,6 @@
 use super::show::ok_cancel;
-use super::{Dialog, Json, SheetApp, json, theme};
+use super::{Dialog, SheetApp, json};
 use crate::nexus_form as form;
-
-/// Height of the list of number format codes: some nine rows, the last one cut to show there is more.
-const CODES_H: f32 = 240.0;
 
 /// Draws the six-tab Format Cells editor (number, alignment, font, border, fill, protection); the Number tab shows a sample preview, and the style draft updates.
 pub(super) fn format_cells(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dialog, confirm: &mut bool) {
@@ -30,74 +27,9 @@ pub(super) fn format_cells(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dialog
     let sample = app.session.active().and_then(|doc| doc.wb.active().map(|s| s.value(doc.selection.active))).unwrap_or_default();
     match d.tab.as_str() {
         "Number" => {
-            // NexusOffice: codes are shown and typed in the regional format (`#.##0,00`,
-            // `dd/mm/yyyy`) and stored en-US, as Excel's dialog shows the system's
-            // (`nexus_region::CodeEdit`, kept across frames in the dialog's values).
-            let region = app.ui.regional_format();
-            let mut code = crate::nexus_region::CodeEdit::new(st.num_fmt.as_str(), region);
-            if let (Some(shown), Some(stored)) = (d.values.get("codeShown").and_then(Json::as_str), d.values.get("codeStored").and_then(Json::as_str))
-                && stored == code.stored
-            {
-                code.shown = shown.to_string();
-            }
-            ui.columns(2, |cols| {
-                cols[0].label(egui::RichText::new(lang.tr("Category:")).strong());
-                // As tall as the preview, the code field, its label and the list beside it.
-                let height =
-                    CODES_H + 24.0 + form::ROW_H + cols[0].text_style_height(&egui::TextStyle::Body) + 3.0 * cols[0].spacing().item_spacing.y;
-                form::list(&mut cols[0], "categories", height, |ui| {
-                    for name in crate::nexus_region::CATEGORIES {
-                        let c = crate::nexus_region::category_code(region, name);
-                        if form::choice(ui, code.stored == c, lang.tr(name)).clicked() {
-                            code.pick(c, region);
-                        }
-                    }
-                });
-                cols[1].label(egui::RichText::new(lang.tr("Sample")).strong());
-                let preview =
-                    app.session.active().map(|doc| gridcraft_engine::display::format(&sample, &code.stored, &doc.wb).text).unwrap_or_default();
-                // As tall with nothing to show, so the list under it stays in place.
-                cols[1].allocate_ui_with_layout(
-                    egui::vec2(cols[1].available_width(), 24.0),
-                    egui::Layout::left_to_right(egui::Align::Center),
-                    |ui| {
-                        ui.set_min_height(24.0);
-                        ui.add(egui::Label::new(egui::RichText::new(preview).font(theme::ui_font(15.0))).truncate());
-                    },
-                );
-                let label = cols[1].label(lang.tr("Type (custom format code):"));
-                let typed = cols[1].add(form::line(&mut code.shown)).labelled_by(label.id);
-                if typed.changed() {
-                    code.edited(region);
-                }
-                form::list(&mut cols[1], "codes", CODES_H, |ui| {
-                    for c in [
-                        "0",
-                        "0.00",
-                        "#,##0",
-                        "#,##0.00",
-                        "#,##0;[Red]-#,##0",
-                        "0%",
-                        "0.00%",
-                        "0.00E+00",
-                        "# ?/?",
-                        "m/d/yyyy",
-                        "d-mmm-yy",
-                        "mmmm d, yyyy",
-                        "h:mm AM/PM",
-                        "h:mm:ss",
-                        "[h]:mm:ss",
-                        "@",
-                    ] {
-                        if form::choice(ui, code.stored == c, &crate::nexus_region::show(c, region)).clicked() {
-                            code.pick(c, region);
-                        }
-                    }
-                });
-            });
-            st.num_fmt = gridcraft_engine::model::NumFmt::new(&code.stored);
-            d.values.insert("codeStored".into(), json!(st.num_fmt.as_str()));
-            d.values.insert("codeShown".into(), json!(code.shown));
+            // NexusOffice: set by decimals, currency and so on; codes only under Custom.
+            let code = super::nexus_number_format::show(app, ui, d, st.num_fmt.as_str(), &sample);
+            st.num_fmt = gridcraft_engine::model::NumFmt::new(&code);
         }
         "Alignment" => {
             use gridcraft_engine::model::{HAlign, ReadingOrder, VAlign};

@@ -37,6 +37,7 @@ fn new_workbook(s: &mut Session, p: &Json) -> Result<Json> {
             let mut wb = crate::sample::build(name).ok_or_else(|| bad("file.new", format!("unknown sample `{name}`")))?;
             // NexusOffice: calculated once, in the session's regional format.
             wb.locale = s.locale;
+            crate::nexus_paper::all_on_usual_paper(&mut wb);
             let title = crate::sample::title(name);
             // NexusOffice: in the session's sorting language (`new_doc_state`).
             let d = s.new_doc_state(wb, None, title, crate::Trust::Local);

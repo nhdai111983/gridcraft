@@ -84,6 +84,46 @@ fn the_four_tabs_are_confirmed_as_one_undo_step() {
     assert_eq!(print(&h), before);
 }
 
+fn window(h: &Harness) -> egui::Rect {
+    h.ctx.memory(|m| m.area_rect(egui::Id::unique("dialog").with("pageSetup"))).expect("the window")
+}
+
+fn drag_title(h: &mut Harness, by: egui::Vec2) {
+    let from = window(h).center_top() + egui::vec2(0.0, 10.0);
+    let press = |pos, pressed| egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE };
+    let to = from + by;
+    for event in [egui::Event::PointerMoved(from), press(from, true), egui::Event::PointerMoved(to), press(to, false)] {
+        h.input_mut().events.push(event);
+        h.run_steps(2);
+    }
+}
+
+#[test]
+fn the_window_and_its_tabs_stay_in_place_from_tab_to_tab() {
+    for size in [egui::vec2(1366.0, 768.0), egui::vec2(1366.0, 500.0)] {
+        let mut h = harness();
+        h.set_size(size);
+        open(&mut h, "pageSetup", json!({}));
+        for moved in [false, true] {
+            if moved {
+                let before = window(&h);
+                drag_title(&mut h, egui::vec2(150.0, 20.0));
+                assert_ne!(window(&h).min, before.min, "dragged");
+            }
+            let place = window(&h);
+            assert!(place.top() >= 0.0 && place.bottom() <= size.y, "{place:?} in {size:?}");
+            for tab in ["Trang", "Lề", "Đầu/Chân trang", "Trang tính"] {
+                let button = h.get_by_role_and_label(Role::Button, tab).rect();
+                click(&mut h, Role::Button, tab);
+                h.run_steps(6);
+                let same = |a: egui::Rect, b: egui::Rect| (a.min - b.min).length() < 1.0 && (a.max - b.max).length() < 1.0;
+                assert!(same(window(&h), place), "{:?}, was {place:?}: {tab}, {size:?}, moved: {moved}", window(&h));
+                assert!(same(h.get_by_role_and_label(Role::Button, tab).rect(), button), "{tab}");
+            }
+        }
+    }
+}
+
 #[test]
 fn what_nobody_touched_stays_as_the_file_has_it() {
     let mut h = harness();
