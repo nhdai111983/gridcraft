@@ -52,6 +52,9 @@ pub const TEMPLATES: &[&str] = &[
     "We couldn't find what you were looking for: {what_text}",
     "All done. We made {count} replacements.",
     "{count} cell(s) found",
+    // Web pages opened as workbooks.
+    "'{name}' is a web page (HTML), not a workbook in the format its name says: its table was opened as a sheet. Save as .xlsx to keep your changes.",
+    "This page has more than {count} tables. The first {count2} are open; the rest are not in the workbook.",
     "Duplicate rows removed: {n_removed}. Rows left: {n_left}.",
     "The replacement makes the text of {cell} too long.",
     // Formulas: the wrapper, then the parser's details, specific ones first.

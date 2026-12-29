@@ -25,6 +25,7 @@ pub mod nexus_templates_vi;
 mod nexus_typed;
 pub mod nexus_vn_legacy;
 pub mod nexus_vn_reading;
+mod nexus_web_page;
 pub mod outline;
 pub mod paper;
 pub mod pivot;
