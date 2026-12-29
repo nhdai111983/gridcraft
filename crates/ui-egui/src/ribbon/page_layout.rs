@@ -68,35 +68,7 @@ pub(super) fn page_layout(app: &mut SheetApp, ui: &mut Ui) {
         let s = big_button(ui, Icon::Paper, "Size", "Paper Size", true);
         control_keytip(app, ui, &s, "pageLayout.size");
         egui::Popup::menu(&s).show(|ui| {
-            // B4/B5/B6 are the JIS sizes Japanese Excel uses; the ISO ones stay selectable by name.
-            let mut sizes = vec![
-                "Letter",
-                "Legal",
-                "Tabloid",
-                "Executive",
-                "A3",
-                "A4",
-                "A5",
-                "A6",
-                "B4",
-                "B5",
-                "B6",
-                "Japanese Postcard",
-                "Japanese Double Postcard",
-                "Japanese Envelope #3",
-                "Japanese Envelope #4",
-                "Japanese Envelope Kaku #2",
-                "Japanese Envelope Kaku #3",
-                "B4 (ISO)",
-                "B5 (ISO)",
-                "B6 (ISO)",
-            ];
-            // NexusOffice: A4 first in a Vietnamese region (A4 is the paper there).
-            if app.ui.regional_format() == gridcraft_engine::core::Locale::ViVn {
-                sizes.retain(|p| !matches!(*p, "A4" | "A5" | "A3"));
-                sizes.splice(0..0, ["A4", "A5", "A3"]);
-            }
-            for p in sizes {
+            for p in crate::dialogs::nexus_page_setup::papers(app.ui.regional_format()) {
                 if ui.button(app.ui.language.tr(p)).clicked() {
                     act(app, "pageLayout.size", json!({"paper": p}));
                 }

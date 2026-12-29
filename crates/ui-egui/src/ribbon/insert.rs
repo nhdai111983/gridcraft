@@ -259,8 +259,9 @@ pub(super) fn insert(app: &mut SheetApp, ui: &mut Ui) {
         let __k = big_button(ui, Icon::PageLayout, "Header &\nFooter", "Header & Footer", false);
         control_keytip(app, ui, &__k, "dialog:headerFooter");
         if __k.clicked() {
-            // As in Excel: Page Layout view, editing the header in place (the dialog is under Page Setup).
-            crate::paper_view::start_editing(app);
+            // NexusOffice: Page Setup on its Header/Footer tab. In Page Layout view a click on the
+            // page's margin still edits the header in place.
+            app.open_dialog("headerFooter", json!({}));
         }
         // NexusOffice ships the WPS strip, which folds groups that don't fit into its "…" panel.
         // Upstream's ribbon is already as wide as 1400 px allows (Equation must stay in view), so
