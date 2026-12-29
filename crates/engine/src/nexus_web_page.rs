@@ -28,8 +28,16 @@ pub(crate) fn read(stem: &str, text: &str, cx: &OpenContext) -> Option<Result<(W
         return None;
     }
     cx.web_page.set(true);
-    let reading = Reading { as_text: cx.csv_as_text, locale: crate::nexus_web_cell::locale(text).unwrap_or(cx.locale) };
+    let reading = Reading { as_text: cx.csv_as_text, locale: locale(text, &tables).unwrap_or(cx.locale) };
     Some(workbook(PageTables { tables, more }, &names(text), stem, reading, cx))
+}
+
+/// How the page `html` writes its numbers: as those in its `tables` that can only be read one way
+/// do, else as in the language it says it is in. `None` when neither tells.
+pub(crate) fn locale(html: &str, tables: &[PageTable]) -> Option<Locale> {
+    let cells = tables.iter().flat_map(|table| table.rows.iter().flatten());
+    let texts = cells.filter(|cell| cell.exact.is_none()).map(|cell| cell.text.as_str());
+    crate::nexus_web_numbers::convention(texts).or_else(|| crate::nexus_web_cell::locale(html))
 }
 
 /// How the cells' text is read.

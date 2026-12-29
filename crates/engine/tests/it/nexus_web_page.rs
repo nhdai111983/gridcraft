@@ -142,3 +142,20 @@ fn imported_text_is_not_read_twice() {
     let sheet = s.active().and_then(|d| d.wb.active()).expect("a sheet");
     assert_eq!([0, 1].map(|col| sheet.value(CellRef::new(1, col))), [Value::from("1,500.25"), Value::Number(1500.0)]);
 }
+
+/// A Vietnamese page whose template says `lang="en"` is read by its own numbers.
+#[test]
+fn a_pages_own_numbers_beat_the_language_it_says() {
+    let page = |cells: &str| format!("<html lang=en><table><tr>{cells}</table>");
+    let first = |cells: &str| values(&page(cells), Locale::EnUs)[0].clone();
+    assert_eq!(first("<td>1.500<td>1.234.567"), Value::Number(1500.0));
+    assert_eq!(first("<td>1.500<td>1,234.5<td>1.234.567"), Value::Number(1.5), "evidence for both: the language");
+    assert_eq!(first("<td>1.500<td x:str>1.234.567"), Value::Number(1.5), "a cell that says it is text is no evidence");
+    assert_eq!(first("<td>1.500</table><table><tr><td>1.234.567"), Value::Number(1500.0), "the whole page is one");
+    let mut s = Session::new();
+    s.new_workbook();
+    let html = "<html lang=en><table><tr><th>a<th>b<tr><td>1.500<td>1.234.567</table>";
+    s.execute("data.fromWeb", json!({"html": html})).expect("imported");
+    let sheet = s.active().and_then(|d| d.wb.active()).expect("a sheet");
+    assert_eq!(sheet.value(CellRef::new(1, 0)), Value::Number(1500.0));
+}

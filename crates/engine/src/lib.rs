@@ -26,6 +26,7 @@ mod nexus_typed;
 pub mod nexus_vn_legacy;
 pub mod nexus_vn_reading;
 mod nexus_web_cell;
+mod nexus_web_numbers;
 mod nexus_web_page;
 pub mod outline;
 pub mod paper;
