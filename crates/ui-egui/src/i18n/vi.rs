@@ -1280,6 +1280,7 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Macro name:" => "Tên macro:",
         "Trust Scripts" => "Tin cậy script",
         "Scripts in this workbook came from a file and are disabled." => "Script trong sổ làm việc này đến từ tệp nên đang bị tắt.",
+        "Nexus Sheet User" => "Người dùng Nexus Sheet",
         "This workbook also has a VBA project. Nexus Sheet keeps it when you save but does not run it." => {
             "Sổ làm việc này còn có dự án VBA. Nexus Sheet giữ nó khi lưu nhưng không chạy."
         }
