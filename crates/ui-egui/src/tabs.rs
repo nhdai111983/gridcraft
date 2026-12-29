@@ -493,14 +493,21 @@ pub fn status_bar(app: &mut SheetApp, ui: &mut Ui) {
                     ui.add_space(16.0);
                     // The layout runs right to left, so the last statistic is drawn first.
                     // Clicking a statistic copies its value (without the label) to the clipboard.
-                    for p in selection_statistics(app).into_iter().rev() {
+                    for (i, p) in selection_statistics(app).into_iter().enumerate().rev() {
                         let value = p.split_once(": ").map_or(p.as_str(), |(_, v)| v).to_owned();
                         let resp = ui.add(
-                            egui::Label::new(egui::RichText::new(p).font(theme::ui_font(12.5)).color(t.text_dim))
+                            egui::Label::new(egui::RichText::new(&p).font(theme::ui_font(12.5)).color(t.text_dim))
                                 .selectable(false)
                                 .sense(Sense::click()),
                         );
-                        let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(app.ui.language.tr("Click to copy"));
+                        // NexusOffice: a figure cut short on the bar is written in full here.
+                        let exact = resp.hovered().then(|| statistics(app, crate::nexus_statistics::exact).into_iter().nth(i)).flatten();
+                        let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_ui(|ui| {
+                            if let Some(exact) = exact.filter(|exact| *exact != p) {
+                                ui.label(exact);
+                            }
+                            ui.label(app.ui.language.tr("Click to copy"));
+                        });
                         if resp.clicked() {
                             ui.ctx().copy_text(value);
                         }
@@ -518,6 +525,11 @@ pub fn status_bar(app: &mut SheetApp, ui: &mut Ui) {
 /// Numerical Count, Minimum, Maximum, Sum. Each one shows when it is turned on (`view.statusBar`)
 /// and the selection has a value for it.
 pub(crate) fn selection_statistics(app: &SheetApp) -> Vec<String> {
+    statistics(app, crate::nexus_statistics::shown)
+}
+
+/// [`selection_statistics`] with each figure written by `write` (NexusOffice).
+fn statistics(app: &SheetApp, write: fn(&gridcraft_engine::model::Workbook, &str, f64, bool) -> String) -> Vec<String> {
     let Some(d) = app.session.active() else { return vec![] };
     let Some(sh) = d.wb.active() else { return vec![] };
     if d.selection.is_single_cell() {
@@ -529,13 +541,8 @@ pub(crate) fn selection_statistics(app: &SheetApp) -> Vec<String> {
     if st.count < 2 {
         return vec![];
     }
-    // `0.####` leaves the decimal separator after a whole number: `6,` in Vietnamese.
-    let point = gridcraft_engine::display::locale(&d.wb).decimal_separator();
-    let fmt = |v: f64| {
-        let code = d.wb.styles.get(sh.style_id(d.selection.active)).num_fmt.as_str().to_string();
-        let code = if code == "General" { "#,##0.##########".to_string() } else { code };
-        gridcraft_engine::display::format(&gridcraft_engine::core::Value::Number(v), &code, &d.wb).text.trim_end_matches(point).to_string()
-    };
+    let code = d.wb.styles.get(sh.style_id(d.selection.active)).num_fmt.as_str();
+    let fmt = |v: f64| write(&d.wb, code, v, false);
     // The label the right-click menu shows, then the value: clicking a statistic copies the part
     // after `": "`.
     // NexusOffice: the status bar has its own Vietnamese wording (QC-SHT-02: "Số lượng: 4", not
@@ -552,7 +559,7 @@ pub(crate) fn selection_statistics(app: &SheetApp) -> Vec<String> {
     if on.average
         && let Some(a) = st.average
     {
-        parts.push(part("Average", fmt(a)));
+        parts.push(part("Average", write(&d.wb, code, a, true)));
     }
     if on.count && st.count > 0 {
         parts.push(part("Count", st.count.to_string()));
@@ -654,6 +661,30 @@ mod tests {
         assert_eq!(shown(["1", "2", "3"]), ["Trung bình: 2", "Số lượng: 3", "Tổng: 6"]);
         assert_eq!(shown(["1", "2", "4.5"]), ["Trung bình: 2,5", "Số lượng: 3", "Tổng: 7,5"]);
         assert_eq!(shown(["1000", "2000", "3000"]), ["Trung bình: 2.000", "Số lượng: 3", "Tổng: 6.000"]);
+    }
+
+    /// NexusOffice: a third of a dong is no use on the bar; the tooltip has every digit.
+    #[test]
+    fn figures_follow_the_active_cells_format_and_a_plain_average_is_short() {
+        use gridcraft_engine::core::Locale;
+        let mut session = gridcraft_engine::Session::default();
+        session.new_workbook();
+        let mut app = SheetApp::new(session, Default::default());
+        app.ui.language = crate::i18n::Language::Vi;
+        for (cell, input) in [("A1", "1000"), ("A2", "2000"), ("A3", "2000.125"), ("B1", "0.001"), ("B2", "0.002")] {
+            app.run("cell.set", json!({"cell": cell, "input": input})).unwrap();
+        }
+        let vi = |app: &SheetApp| gridcraft_engine::display::with_locale(Locale::ViVn, || super::selection_statistics(app));
+        app.run("selection.set", json!({"range": "A1:A3"})).unwrap();
+        assert_eq!(vi(&app), ["Trung bình: 1.666,71", "Số lượng: 3", "Tổng: 5.000,125"]);
+        let full = gridcraft_engine::display::with_locale(Locale::ViVn, || super::statistics(&app, crate::nexus_statistics::exact));
+        assert!(full[0].starts_with("Trung bình: 1.666,7083"), "{full:?}");
+        app.run("home.numberFormat", json!({"range": "A1:A3", "format": "#,##0 \"₫\""})).unwrap();
+        assert_eq!(vi(&app), ["Trung bình: 1.667 ₫", "Số lượng: 3", "Tổng: 5.000 ₫"]);
+        let full = gridcraft_engine::display::with_locale(Locale::ViVn, || super::statistics(&app, crate::nexus_statistics::exact));
+        assert!(full[0].starts_with("Trung bình: 1.666,7083"), "{full:?}");
+        app.run("selection.set", json!({"range": "B1:B2"})).unwrap();
+        assert_eq!(vi(&app)[0], "Trung bình: 0,0015", "a small average is never shown as 0");
     }
 
     /// NexusOffice: one value is no statistic, whether the selection is one cell, one merged cell
