@@ -12,6 +12,7 @@ pub(super) const LOCALE_COMMANDS: &[&str] = &[
     "data.scenarioAdd",
     "data.getData",
     "data.fromTextCsv",
+    "data.fromWeb",
     "data.filterBy",
     "cell.set",
     "range.fill",

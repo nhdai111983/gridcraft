@@ -3,18 +3,23 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use gridcraft_core::CellRef;
-use gridcraft_model::{HAlign, Sheet, StyleId, Workbook};
+use gridcraft_core::date::DateSystem;
+use gridcraft_core::{CellRef, Locale, RangeRef, Value};
+use gridcraft_model::{Cell, HAlign, NumFmt, Sheet, StyleId, StyleTable, Workbook};
+
+use serde_json::{Value as Json, json};
 
 use crate::clip_html::{HtmlCell, MAX_TABLES, PageTable, PageTables};
 use crate::io::OpenContext;
-use crate::{EngineError, Result};
+use crate::nexus_web_cell::Exact;
+use crate::{EngineError, Result, Session};
 
 /// The workbook of the page `text`, and its warnings; `None` when the page has no table.
 /// `stem` names the sheets when the page doesn't.
 pub(crate) fn read(stem: &str, text: &str, cx: &OpenContext) -> Option<Result<(Workbook, Vec<String>)>> {
     let PageTables { mut tables, more } = crate::clip_html::page_tables(text);
-    let empty = |table: &PageTable| table.cut.is_none() && table.rows.iter().flatten().all(|cell| cell.num.is_none() && cell.text.trim().is_empty());
+    let empty =
+        |table: &PageTable| table.cut.is_none() && table.rows.iter().flatten().all(|cell| cell.exact.is_none() && cell.text.trim().is_empty());
     // Tables that only space a page's parts apart get no sheet, unless there is nothing else.
     if !tables.iter().all(empty) {
         tables.retain(|table| !empty(table));
@@ -23,17 +28,33 @@ pub(crate) fn read(stem: &str, text: &str, cx: &OpenContext) -> Option<Result<(W
         return None;
     }
     cx.web_page.set(true);
-    Some(workbook(tables, more, &names(text), stem, cx))
+    let reading = Reading { as_text: cx.csv_as_text, locale: crate::nexus_web_cell::locale(text).unwrap_or(cx.locale) };
+    Some(workbook(PageTables { tables, more }, &names(text), stem, reading, cx))
 }
 
-fn workbook(tables: Vec<PageTable>, more: bool, names: &[String], stem: &str, cx: &OpenContext) -> Result<(Workbook, Vec<String>)> {
+/// How the cells' text is read.
+#[derive(Clone, Copy)]
+pub(crate) struct Reading {
+    /// Every cell keeps the text it shows.
+    pub(crate) as_text: bool,
+    /// How numbers and dates are written.
+    pub(crate) locale: Locale,
+}
+
+fn workbook(
+    PageTables { tables, more }: PageTables,
+    names: &[String],
+    stem: &str,
+    reading: Reading,
+    cx: &OpenContext,
+) -> Result<(Workbook, Vec<String>)> {
     let mut wb = Workbook::new();
     let (mut warnings, mut others) = (Vec::new(), Vec::new());
     // The page names all of its sheets, or only the first one is sure.
     let each = names.len() == tables.len();
     let first = names.first().map_or(stem, String::as_str);
     for (i, PageTable { rows, cut }) in tables.into_iter().enumerate() {
-        let (mut sheet, said) = sheet(&mut wb, &rows, cx.csv_as_text)?;
+        let (mut sheet, said) = sheet(&mut wb, &rows, reading)?;
         let name = names.get(i).filter(|_| each).map_or(first, String::as_str);
         if i == 0 {
             if let Some(name) = free_name(&wb, name, Some(0)) {
@@ -61,21 +82,24 @@ fn workbook(tables: Vec<PageTable>, more: bool, names: &[String], stem: &str, cx
 }
 
 /// One table as a sheet, its styles added to `wb`'s.
-fn sheet(wb: &mut Workbook, rows: &[Vec<HtmlCell>], as_text: bool) -> Result<(Sheet, Vec<String>)> {
+pub(crate) fn sheet(wb: &mut Workbook, rows: &[Vec<HtmlCell>], reading: Reading) -> Result<(Sheet, Vec<String>)> {
     // The cells go through the CSV reader, so numbers, dates and text read exactly as they do there.
     let mut tsv = String::new();
     for row in rows {
-        let fields: Vec<String> = row.iter().map(|cell| field(cell, as_text)).collect();
+        let fields: Vec<String> = row.iter().map(|cell| field(cell, reading.as_text)).collect();
         tsv.push_str(&fields.join("\t"));
         tsv.push('\n');
     }
-    let opts = gridcraft_xlsx::CsvOptions { delimiter: b'\t', parse_values: !as_text, ..Default::default() };
+    let opts = gridcraft_xlsx::CsvOptions { delimiter: b'\t', parse_values: !reading.as_text, locale: reading.locale, ..Default::default() };
     let (mut read, report) = gridcraft_xlsx::read_csv_with_report(tsv.as_bytes(), &opts).map_err(|e| EngineError::Other(e.to_string()))?;
     drop(tsv);
     if read.sheets.is_empty() {
         return Ok((Sheet::new("Sheet1"), report.warnings));
     }
     let mut sheet = Arc::unwrap_or_clone(read.sheets.swap_remove(0));
+    if !reading.as_text {
+        put_exact(&mut sheet, &mut read.styles, rows, reading.locale);
+    }
     let header = |at: CellRef| {
         let cell = rows.get(at.row as usize).and_then(|row| row.get(at.col as usize));
         cell.is_some_and(|cell| cell.header && !cell.text.trim().is_empty())
@@ -101,16 +125,62 @@ fn sheet(wb: &mut Workbook, rows: &[Vec<HtmlCell>], as_text: bool) -> Result<(Sh
     Ok((sheet, report.warnings))
 }
 
+/// Data › From Web: `rows` on a new sheet called `name`, as a table.
+pub(crate) fn import(s: &mut Session, rows: &[Vec<HtmlCell>], name: Option<&str>, locale: Locale) -> Result<Json> {
+    let mut read = Workbook::new();
+    let (table, _) = sheet(&mut read, rows, Reading { as_text: false, locale })?;
+    let Some(used) = table.used_range() else { return Err(EngineError::Other("Nothing to import.".into())) };
+    let made = s.execute("home.insertSheet", json!({"name": name})).or_else(|_| s.execute("home.insertSheet", json!({})))?;
+    crate::cmd::edit(s, |cx| {
+        let at = cx.sheet_index();
+        for (cell, from) in table.cells.iter() {
+            let style = cx.wb.styles.intern(read.styles.get(from.style).clone());
+            cx.sheet_mut(at)?.set_cell(cell, Cell { style, ..from.clone() });
+            cx.changed.push((at, cell));
+        }
+        Ok(())
+    })?;
+    let range = RangeRef::new(CellRef::new(0, 0), used.end);
+    let _ = s.execute("insert.table", json!({"range": range.a1(), "header": true}));
+    let _ = s.execute("home.autofitColumnWidth", json!({"cols": RangeRef::cols(0, used.end.col).a1()}));
+    Ok(json!({"sheet": made["name"], "rows": used.end.row + 1, "cols": used.end.col + 1}))
+}
+
+/// Puts in the cells that say what they hold: the number itself, in the format its text is written
+/// in, or text that no reading turns into a number.
+fn put_exact(sheet: &mut Sheet, styles: &mut StyleTable, rows: &[Vec<HtmlCell>], locale: Locale) {
+    let cells = rows.iter().enumerate().flat_map(|(r, row)| row.iter().enumerate().map(move |(c, cell)| (CellRef::new(r as u32, c as u32), cell)));
+    for (at, cell) in cells {
+        let Some(exact) = &cell.exact else { continue };
+        let text = |text: &str| (Value::text(text), Some("@"));
+        let (value, format) = match exact {
+            Exact::Number(n) => (Value::number(*n), format_of(&cell.text, *n, locale)),
+            Exact::Bool(b) => (Value::Bool(*b), None),
+            Exact::Text(kept) => text(kept),
+            Exact::AsShown => text(&cell.text),
+        };
+        if matches!(&value, Value::Text(text) if text.is_empty()) {
+            continue;
+        }
+        let style = format.map(|code| styles.derive(StyleId::default(), |style| style.num_fmt = NumFmt::new(code))).unwrap_or_default();
+        sheet.set_cell(at, Cell { value, style, ..Default::default() });
+    }
+}
+
+/// The format `n` is shown in as `shown`: a date stays a date. `None` when the text is another
+/// number, or a plain one.
+fn format_of(shown: &str, n: f64, locale: Locale) -> Option<&'static str> {
+    let parsed = gridcraft_core::parse::parse_input_in(shown.trim(), DateSystem::default(), locale);
+    let close = matches!(parsed.value, Value::Number(m) if (m - n).abs() <= 0.5_f64.min(n.abs() * 0.05).max(f64::EPSILON));
+    parsed.format.filter(|_| close)
+}
+
 /// What a cell holds, as a field of tab-separated text.
 fn field(cell: &HtmlCell, as_text: bool) -> String {
-    // The number the page recorded (`x:num`) only when values are read; as text, the cell keeps
-    // the text it shows.
-    let text = match cell.num.filter(|_| !as_text) {
-        Some(n) => gridcraft_core::number_to_text(n),
-        // Whitespace is already collapsed; non-breaking spaces stay, as in Excel.
-        None => cell.text.clone(),
-    };
-    if text.contains(['\t', '\n', '\r', '"']) { format!("\"{}\"", text.replace('"', "\"\"")) } else { text }
+    // What the cell says it holds is put in as it is (`put_exact`), unless every cell keeps the
+    // text it shows. Whitespace is already collapsed; non-breaking spaces stay.
+    let text = if cell.exact.is_some() && !as_text { "" } else { cell.text.as_str() };
+    if text.contains(['\t', '\n', '\r', '"']) { format!("\"{}\"", text.replace('"', "\"\"")) } else { text.to_owned() }
 }
 
 /// The names the page gives its sheets (`<x:Name>`, as spreadsheet programs write them).

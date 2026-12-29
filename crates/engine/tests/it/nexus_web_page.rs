@@ -1,7 +1,7 @@
 //! NexusOffice: a web page opens with a sheet for each table, as a new workbook that Save never
 //! writes over the page.
 
-use gridcraft_engine::core::CellRef;
+use gridcraft_engine::core::{CellRef, Locale, Value};
 use gridcraft_engine::{Session, UiRequest};
 use serde_json::{Value as Json, json};
 
@@ -74,4 +74,71 @@ fn a_page_of_too_many_tables_says_so() {
     let (s, r) = open("nhieu.html", &format!("<html>{}", "<table><tr><td>1</table>".repeat(501)));
     assert_eq!(s.active().expect("a workbook").wb.sheets.len(), 500);
     assert!(r["warnings"][0].as_str().is_some_and(|w| w.contains("more than 500 tables")), "{}", r["warnings"]);
+}
+
+/// The first sheet's cells of `page`, as text or number, opened where `locale` is the region.
+fn values(page: &str, locale: Locale) -> Vec<Value> {
+    let mut s = Session::new();
+    s.set_locale(locale);
+    let bytes = gridcraft_engine::io::base64_encode(page.as_bytes());
+    s.execute("file.open", json!({"base64": bytes, "name": "trang.html"})).expect("opened");
+    first_row(&s)
+}
+
+fn first_row(s: &Session) -> Vec<Value> {
+    let sheet = s.active().and_then(|d| d.wb.active()).expect("a sheet");
+    let used = sheet.used_range().expect("cells");
+    (0..=used.end.col).map(|col| sheet.value(CellRef::new(0, col))).collect()
+}
+
+#[test]
+fn numbers_are_read_the_way_the_cell_the_page_or_the_region_says() {
+    let row = |cells: &[&str]| format!("<table><tr>{}</table>", cells.iter().map(|c| format!("<td{c}</td>")).collect::<String>());
+    let number = Value::Number;
+    let cells = row(&[">1.500", ">1.234.567,89", ">1,500.25"]);
+    assert_eq!(values(&format!("<html>{cells}"), Locale::ViVn), [number(1500.0), number(1_234_567.89), Value::from("1,500.25")]);
+    let english = values(&format!("<html lang=\"en\">{cells}"), Locale::ViVn);
+    assert_eq!(english, [number(1.5), Value::from("1.234.567,89"), number(1500.25)], "the page's language beats the region");
+    assert_eq!(values(&format!("<html lang=vi>{cells}"), Locale::EnUs)[0], number(1500.0));
+    // What the cell says beats both.
+    let exact = row(&[" x:num=\"1500.5\">1.500", " x:str>0123", " style='mso-number-format:\"\\@\"'>0123", ">0123"]);
+    let zeros = [number(1500.5), Value::from("0123"), Value::from("0123"), number(123.0)];
+    assert_eq!(values(&format!("<html>{exact}"), Locale::ViVn), zeros);
+    // Data › From Web reads them the same way, in the region its dialog names.
+    let mut s = Session::new();
+    s.new_workbook();
+    let page = "<html><table><tr><th>a<th>b<tr><td>1.500<td x:str>0123</table>";
+    s.execute("data.fromWeb", json!({"html": page, "locale": "vi-VN"})).expect("imported");
+    let sheet = s.active().and_then(|d| d.wb.active()).expect("a sheet");
+    assert_eq!([0, 1].map(|col| sheet.value(CellRef::new(1, col))), [number(1500.0), Value::from("0123")]);
+    assert_eq!(sheet.tables.len(), 1);
+}
+
+#[test]
+fn a_table_goes_on_after_one_inside_it() {
+    let page = "<html><table><tr><td>đầu<table><tr><td>trong<tr><td>nữa</table> cuối<td>b<tr><td>sau<td>c</table><table><tr><td>khác</table>";
+    let (s, _) = open("long.html", page);
+    let text: Vec<String> = sheets(&s).into_iter().map(|(_, text)| text).collect();
+    assert_eq!(text, ["đầu cuối|b/sau|c", "trong/nữa", "khác"]);
+    // Missing closing tags: the next table is not inside this one.
+    let (s, _) = open("thieu.html", "<html><table><tr><td>a</td></tr><table><tr><td>b</td></tr></table>");
+    assert_eq!(sheets(&s).len(), 2);
+}
+
+/// Deep nesting takes one pass, not one for each level.
+#[test]
+fn deep_tables_open() {
+    let (s, _) = open("sau.html", &format!("<html>{}x{}", "<table><tr><td>".repeat(20_000), "</table>".repeat(20_000)));
+    assert!(!s.active().expect("a workbook").wb.sheets.is_empty());
+}
+
+/// Get Data reads a text file once, in its region: what is text there isn't a number after all.
+#[test]
+fn imported_text_is_not_read_twice() {
+    let mut s = Session::new();
+    s.new_workbook();
+    let text = "a\tb\n1,500.25\t1.500";
+    s.execute("data.getData", json!({"text": text, "delimiter": "\t", "locale": "vi-VN"})).expect("imported");
+    let sheet = s.active().and_then(|d| d.wb.active()).expect("a sheet");
+    assert_eq!([0, 1].map(|col| sheet.value(CellRef::new(1, col))), [Value::from("1,500.25"), Value::Number(1500.0)]);
 }

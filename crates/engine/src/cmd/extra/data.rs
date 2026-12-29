@@ -85,26 +85,13 @@ pub(super) fn from_web(s: &mut Session, p: &Json) -> Result<Json> {
         },
     };
     let table = found.get(pick).ok_or_else(|| bad(CMD, "no such table"))?;
-    // Through the CSV reader, like an opened web page: numbers, dates and text read the same way.
-    let mut text = String::new();
-    for row in &table.rows {
-        let fields: Vec<String> = row
-            .iter()
-            .map(|cell| {
-                let field = cell.num.map_or_else(|| crate::clip_html::normalized(&cell.text), gridcraft_core::number_to_text);
-                if field.contains(['\t', '\n', '\r', '"']) { format!("\"{}\"", field.replace('"', "\"\"")) } else { field }
-            })
-            .collect();
-        text.push_str(&fields.join("\t"));
-        text.push('\n');
-    }
-    let mut args = json!({"text": text, "delimiter": "\t"});
-    for key in ["sheet", "locale"] {
-        if let Some(v) = p.get(key) {
-            args[key] = v.clone();
-        }
-    }
-    let mut r = from_csv_as(s, &args, CMD)?;
+    // Read like an opened web page: what a cell says it holds, then the page's language, then the
+    // `locale` the caller names.
+    let locale = match crate::nexus_web_cell::locale(&html) {
+        Some(page) => page,
+        None => crate::cmd::edit::locale_param(CMD, p)?,
+    };
+    let mut r = crate::nexus_web_page::import(s, &table.rows, str_param(p, "sheet"), locale)?;
     r["table"] = json!(pick + 1);
     r["tables"] = json!(found.len());
     say_cut(s, &mut r, table.cut);
@@ -149,7 +136,8 @@ fn from_csv_as(s: &mut Session, p: &Json, cmd: &str) -> Result<Json> {
     // NexusOffice: what a delimited text has more than a sheet holds.
     let mut cut = None;
     // JSON array of objects → rows.
-    let rows: Vec<Vec<Json>> = if text.trim_start().starts_with('[') {
+    let records = text.trim_start().starts_with('[');
+    let rows: Vec<Vec<Json>> = if records {
         let arr: Vec<Json> = serde_json::from_str(&text).map_err(|e| bad(cmd, e.to_string()))?;
         let mut keys: Vec<String> = Vec::new();
         let mut seen: std::collections::HashSet<&str> = std::collections::HashSet::new();
@@ -220,7 +208,9 @@ fn from_csv_as(s: &mut Session, p: &Json, cmd: &str) -> Result<Json> {
     });
     let r = s.execute("home.insertSheet", json!({"name": name})).or_else(|_| s.execute("home.insertSheet", json!({})))?;
     let w = rows.iter().map(Vec::len).max().unwrap_or(1).max(1);
-    s.execute("range.setValues", json!({"range": "A1", "values": rows}))?;
+    // NexusOffice: what the reader left as text in its locale is not read again as en-US
+    // (`1,500.25` in a vi-VN file became a number). A JSON record's strings are read here only.
+    s.execute("range.setValues", json!({"range": "A1", "values": rows, "parse": records}))?;
     let range = RangeRef::new(CellRef::new(0, 0), CellRef::new(rows.len() as u32 - 1, w as u32 - 1));
     let _ = s.execute("insert.table", json!({"range": range.a1(), "header": true}));
     let _ = s.execute("home.autofitColumnWidth", json!({"cols": RangeRef::cols(0, w as u32 - 1).a1()}));
