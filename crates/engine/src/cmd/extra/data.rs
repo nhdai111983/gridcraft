@@ -85,9 +85,9 @@ pub(super) fn from_web(s: &mut Session, p: &Json) -> Result<Json> {
         },
     };
     let table = found.get(pick).ok_or_else(|| bad(CMD, "no such table"))?;
-    // Read like an opened web page: what a cell says it holds, then the page's language, then the
-    // `locale` the caller names.
-    let locale = match crate::nexus_web_cell::locale(&html) {
+    // Read like an opened web page: what a cell says it holds, then the way the page's numbers
+    // are written, then its language, then the `locale` the caller names.
+    let locale = match crate::nexus_web_page::locale(&html, &found) {
         Some(page) => page,
         None => crate::cmd::edit::locale_param(CMD, p)?,
     };

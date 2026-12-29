@@ -124,12 +124,15 @@ pub(crate) fn locale(html: &str) -> Option<Locale> {
         })
     };
     let tag = page.filter(|tag| !tag.trim().is_empty()).or_else(declared)?;
-    let language = tag.trim().split(['-', '_', ',']).next()?.to_ascii_lowercase();
-    match language.as_str() {
-        // `1.234,5` and the day first, as in Vietnamese.
-        "vi" | "de" | "es" | "it" | "pt" | "nl" | "id" | "tr" | "da" | "el" => Some(Locale::ViVn),
+    let tag = tag.split(',').next()?.trim().replace('_', "-").to_ascii_lowercase();
+    match tag.as_str() {
+        // `1.234,5` and the day first, as in Vietnamese. Other regions of these languages (es-MX,
+        // de-CH…) write otherwise, or aren't known here.
+        "vi" | "vi-vn" | "de" | "de-de" | "de-at" | "es" | "es-es" | "it" | "it-it" | "pt" | "pt-pt" | "pt-br" | "nl" | "nl-nl" | "nl-be" | "id"
+        | "id-id" | "tr" | "tr-tr" | "da" | "da-dk" | "el" | "el-gr" => Some(Locale::ViVn),
         // `1,234.5`.
-        "en" | "ja" | "zh" | "ko" => Some(Locale::EnUs),
+        "en" | "en-us" | "en-gb" | "en-au" | "en-ca" | "en-nz" | "en-ie" | "en-sg" | "ja" | "ja-jp" | "ko" | "ko-kr" => Some(Locale::EnUs),
+        _ if tag.split('-').next() == Some("zh") => Some(Locale::EnUs),
         _ => None,
     }
 }
@@ -168,6 +171,10 @@ mod tests {
             (r#"<html lang="">"#, None),
             ("<html><p lang=en>", None),
             ("<html lang=fr>", None),
+            ("<html lang=pt_BR>", Some(Locale::ViVn)),
+            ("<html lang=es-MX>", None),
+            ("<html lang=es-419>", None),
+            ("<html lang=de-CH>", None),
             ("<html lang", None),
         ] {
             assert_eq!(locale(page), want, "{page}");
