@@ -85,6 +85,9 @@ fn open(s: &mut Session, p: &Json) -> Result<Json> {
         crate::nexus_repair::title(&name, str_param(p, "repairedTitle"), s.locale)
     } else if cut.is_some() {
         crate::nexus_csv_cut::title(&name, str_param(p, "partTitle"), s.locale)
+    } else if context.web_page.get() {
+        // NexusOffice: a new workbook, named after the page.
+        format!("{}.xlsx", std::path::Path::new(&name).file_stem().and_then(std::ffi::OsStr::to_str).unwrap_or("Book"))
     } else if imported {
         format!("{} (imported).xlsx", std::path::Path::new(&name).file_stem().and_then(std::ffi::OsStr::to_str).unwrap_or("Book"))
     } else {
@@ -93,8 +96,10 @@ fn open(s: &mut Session, p: &Json) -> Result<Json> {
     // An import has no save target: ordinary Save must ask for a new destination. Neither does a
     // workbook decrypted with its password, so Save never replaces the encrypted original with
     // an unprotected copy, a repaired one, so it never replaces the damaged original, and one cut
-    // at the end of the sheet, so it never replaces the whole text file.
-    let path = str_param(p, "path").filter(|_| !imported && !encrypted && repair.is_none() && cut.is_none()).map(str::to_string);
+    // at the end of the sheet, so it never replaces the whole text file, and a web page, whose
+    // text around the tables isn't in the workbook.
+    let own = !imported && !encrypted && repair.is_none() && cut.is_none() && !context.web_page.get();
+    let path = str_param(p, "path").filter(|_| own).map(str::to_string);
     // Replace an untouched blank Book1 like Excel does.
     if s.documents().len() == 1 && s.active().is_some_and(DocState::is_untouched_blank) {
         s.close_document(0);

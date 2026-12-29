@@ -893,6 +893,12 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Name:" => "Tên:",
         "Before sheet (position, 0 = first):" => "Trước trang tính (vị trí, 0 = đầu tiên):",
         "Create a copy" => "Tạo bản sao",
+        "'{name}' is a web page (HTML), not a workbook in the format its name says: its table was opened as a sheet. Save as .xlsx to keep your changes." => {
+            "'{name}' là một trang web (HTML), không phải sổ làm việc như đuôi tên tệp cho biết: các bảng trong đó đã được mở thành trang tính. Hãy lưu thành .xlsx để giữ thay đổi."
+        }
+        "This page has more than {count} tables. The first {count2} are open; the rest are not in the workbook." => {
+            "Trang web này có hơn {count} bảng. {count2} bảng đầu đã được mở; phần còn lại không có trong sổ làm việc."
+        }
         "Before sheet:" => "Đặt trước trang:",
         "(move to end)" => "(chuyển xuống cuối)",
         "Compare these columns:" => "So sánh các cột:",

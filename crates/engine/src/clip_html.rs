@@ -38,7 +38,7 @@ pub(crate) fn table_cells(html: &str, max_rows: usize, max_cols: usize) -> Vec<V
     read(html, Grid::new(max_rows, max_cols, MAX_HTML_CELLS)).rows
 }
 
-/// NexusOffice: most cells of a table opened or imported from a web page. The table is the
+/// NexusOffice: most cells of a web page's tables together, opened or imported. The table is the
 /// source then, not a helper of the pasted text, so what is past this is counted and told.
 const MAX_PAGE_CELLS: usize = 5_000_000;
 
@@ -50,8 +50,8 @@ pub(crate) struct PageTable {
 
 /// NexusOffice: the first table in `html`, read as far as a sheet goes. The caller limits how
 /// long `html` is.
-pub(crate) fn page_table(html: &str) -> PageTable {
-    let mut grid = Grid::new(MAX_ROW_SPAN, MAX_SPAN, MAX_PAGE_CELLS);
+fn page_table(html: &str, cells: usize) -> PageTable {
+    let mut grid = Grid::new(MAX_ROW_SPAN, MAX_SPAN, cells);
     grid.count = Some(Count::default());
     let mut grid = read(html, grid);
     let cut = grid.count.take().and_then(|c| c.cut(&mut grid.rows));
@@ -130,38 +130,73 @@ fn read(html: &str, mut grid: Grid) -> Grid {
 }
 
 /// Most tables a web page import looks at.
-const MAX_TABLES: usize = 500;
+pub(crate) const MAX_TABLES: usize = 500;
 
-/// NexusOffice (Data › From Web): every table in a web page, in page order, each read no further
-/// than a sheet goes. A table inside another is read on its own; the outer one stops where the
-/// inner one starts. Tables without a cell are left out.
+/// NexusOffice (Data › From Web): every table in a web page, as [`page_tables`] reads them. None
+/// of a page past the clipboard's limit.
 pub(crate) fn tables(html: &str) -> Vec<PageTable> {
-    let mut out = Vec::new();
-    if html.len() > MAX_HTML {
-        return out;
-    }
-    let mut from = 0;
-    while out.len() < MAX_TABLES {
-        let Some(rest) = html.get(from..) else { break };
-        let Some(at) = find_ci(rest, "<table") else { break };
-        let start = from + at;
-        let after = html.get(start + 6..).unwrap_or_default();
-        from = start + 6;
-        // `<table>` or `<table attrs>`, not `<tablefoo>`.
-        if !after.starts_with(|c: char| c == '>' || c == '/' || c.is_ascii_whitespace()) {
-            continue;
+    if html.len() > MAX_HTML { Vec::new() } else { page_tables(html).tables }
+}
+
+/// NexusOffice: the tables of a web page, and whether it has `more` than [`MAX_TABLES`].
+pub(crate) struct PageTables {
+    pub tables: Vec<PageTable>,
+    pub more: bool,
+}
+
+/// NexusOffice: every table in a web page, in page order, each read no further than a sheet goes.
+/// A table inside another is read on its own; the outer one stops where the inner one starts.
+/// Tables without a cell are left out. The caller limits how long `html` is.
+pub(crate) fn page_tables(html: &str) -> PageTables {
+    let mut out = PageTables { tables: Vec::new(), more: false };
+    let (mut from, mut cells) = (0, MAX_PAGE_CELLS);
+    while let Some(start) = next_table(html, from) {
+        if out.tables.len() == MAX_TABLES {
+            out.more = true;
+            break;
         }
+        from = start + 6;
+        let after = html.get(from..).unwrap_or_default();
         // Up to this table's first closing tag: an empty table never runs on into the next one.
         let end = find_ci(after, "</table")
             .map(|e| start + 6 + e)
             .and_then(|close| html.get(close..).and_then(|t| t.find('>')).map(|gt| close + gt + 1))
             .unwrap_or(html.len());
-        let table = page_table(html.get(start..end).unwrap_or_default());
-        if table.rows.iter().any(|r| !r.is_empty()) {
-            out.push(table);
+        let table = page_table(html.get(start..end).unwrap_or_default(), cells);
+        cells = cells.saturating_sub(table.rows.iter().map(Vec::len).sum());
+        if table.cut.is_some() || table.rows.iter().any(|r| !r.is_empty()) {
+            out.tables.push(table);
         }
     }
     out
+}
+
+/// Where the next `<table>` starts at or after `from`; none of those in comments, scripts and
+/// style sheets.
+fn next_table(html: &str, mut from: usize) -> Option<usize> {
+    loop {
+        let at = from + html.get(from..)?.find('<')?;
+        let tag = html.get(at..)?;
+        let name = |name: &str| {
+            let is = tag.get(1..=name.len()).is_some_and(|t| t.eq_ignore_ascii_case(name));
+            // `<table>` or `<table attrs>`, not `<tablefoo>`.
+            is && tag.get(name.len() + 1..).is_some_and(|t| t.starts_with(|c: char| c == '>' || c == '/' || c.is_ascii_whitespace()))
+        };
+        if name("table") {
+            return Some(at);
+        }
+        let end = if tag.starts_with("<!--") {
+            "-->"
+        } else if name("script") {
+            "</script"
+        } else if name("style") {
+            "</style"
+        } else {
+            from = at + 1;
+            continue;
+        };
+        from = at + find_ci(tag, end)? + end.len();
+    }
 }
 
 /// A `colspan`/`rowspan` attribute: at least 1, at most `max` (the sheet's extent), so a hostile
@@ -331,7 +366,7 @@ fn tag_end(rest: &str) -> Option<usize> {
 }
 
 /// Case-insensitive ASCII search.
-fn find_ci(hay: &str, needle: &str) -> Option<usize> {
+pub(crate) fn find_ci(hay: &str, needle: &str) -> Option<usize> {
     let (h, n) = (hay.as_bytes(), needle.as_bytes());
     if n.is_empty() || h.len() < n.len() {
         return None;

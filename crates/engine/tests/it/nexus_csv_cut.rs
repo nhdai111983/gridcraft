@@ -116,7 +116,7 @@ fn a_web_page_that_fits_opens_whole() {
         in_file("trang.html", &text, |path| {
             let mut s = Session::new();
             let r = s.execute("file.open", json!({"path": path})).unwrap();
-            assert_eq!((&r["warnings"], &r["title"]), (&json!([]), &json!("trang.html")));
+            assert_eq!((&r["warnings"], &r["title"]), (&json!([]), &json!("trang.xlsx")));
             let used = s.doc().unwrap().wb.sheet(0).unwrap().used_range().unwrap();
             assert_eq!((used.end.row as usize + 1, used.end.col), (text.matches("<tr><td>").count() - usize::from(text.contains("<td> ")), 0));
         });

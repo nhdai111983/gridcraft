@@ -90,6 +90,8 @@ pub struct OpenContext {
     pub repair: std::cell::RefCell<Option<gridcraft_xlsx::Repair>>,
     /// Filled in when a text file has more than a sheet holds: what was left out. The warnings say so too.
     pub cut: std::cell::Cell<Option<gridcraft_xlsx::CsvCut>>,
+    /// Set when the file is a web page, whose tables were opened as sheets.
+    pub web_page: std::cell::Cell<bool>,
 }
 
 /// [`open_bytes_with`] with the interface's regional format.
@@ -421,7 +423,6 @@ const HTML_SNIFF_BYTES: usize = 64 << 10;
 /// header cells (`<th>`) are bold and centred, and the sheet takes the name the page gives it
 /// (`<x:Name>`) or the file's. `None` when the bytes aren't such a page.
 fn read_html_table(name: &str, kind: Option<FileKind>, bytes: &[u8], cx: &OpenContext) -> Option<Result<(Workbook, Vec<String>)>> {
-    let csv_as_text = cx.csv_as_text;
     // Every other text file (CSV, TSV, JSON) passes through here: look at the start only, and decode
     // the whole file once it is known to be a page within the size a text import takes.
     if matches!(kind, Some(FileKind::Json)) || bytes.len() > gridcraft_xlsx::MAX_CSV_BYTES {
@@ -442,60 +443,10 @@ fn read_html_table(name: &str, kind: Option<FileKind>, bytes: &[u8], cx: &OpenCo
     }
     // Decoded as a CSV is (BOM, UTF-8, else Windows-1252/1256), so a legacy page keeps its letters.
     let text = gridcraft_xlsx::decode_text(bytes);
-    let crate::clip_html::PageTable { rows, cut } = crate::clip_html::page_table(&text);
-    if rows.iter().all(Vec::is_empty) {
-        return None;
-    }
-    // The cells go through the CSV reader, so numbers, dates and text read exactly as they do there.
-    let mut tsv = String::new();
-    for row in &rows {
-        let fields: Vec<String> = row
-            .iter()
-            .map(|cell| {
-                // The number the page recorded (`x:num`) only when values are read; as text, the
-                // cell keeps the text it shows.
-                let field = match cell.num.filter(|_| !csv_as_text) {
-                    Some(n) => gridcraft_core::number_to_text(n),
-                    // Whitespace is already collapsed; non-breaking spaces stay, as in Excel.
-                    None => cell.text.clone(),
-                };
-                if field.contains(['\t', '\n', '\r', '"']) { format!("\"{}\"", field.replace('"', "\"\"")) } else { field }
-            })
-            .collect();
-        tsv.push_str(&fields.join("\t"));
-        tsv.push('\n');
-    }
-    let opts = gridcraft_xlsx::CsvOptions { delimiter: b'\t', parse_values: !csv_as_text, ..Default::default() };
-    let read = gridcraft_xlsx::read_csv_with_report(tsv.as_bytes(), &opts).map_err(|e| EngineError::Other(e.to_string()));
-    Some(read.map(|(mut wb, report)| {
-        wb.csv_delimiter = None;
-        // Header cells are bold and centred on top of the style the CSV reader gave them, so a
-        // date in a header keeps its date format.
-        let headers: Vec<CellRef> = rows
-            .iter()
-            .enumerate()
-            .flat_map(|(r, row)| row.iter().enumerate().filter(|(_, cell)| cell.header && !cell.text.trim().is_empty()).map(move |(c, _)| CellRef::new(r as u32, c as u32)))
-            .collect();
-        let mut bold: std::collections::HashMap<gridcraft_model::StyleId, gridcraft_model::StyleId> = std::collections::HashMap::new();
-        for at in headers {
-            let Some(base) = wb.sheet(0).map(|sh| sh.style_id(at)) else { continue };
-            let id = *bold.entry(base).or_insert_with(|| {
-                wb.styles.derive(base, |st| {
-                    st.font.bold = true;
-                    st.align.h = gridcraft_model::HAlign::Center;
-                })
-            });
-            if let Some(sh) = wb.sheet_mut(0) {
-                sh.set_style(at, id);
-            }
-        }
-        let page_name = find_between(&text, "<x:Name>", "</x:Name>").map(|n| crate::clip_html::normalized(n.trim()));
-        match page_name.filter(|n| !n.is_empty()) {
-            Some(sheet) => set_first_sheet_name(&mut wb, &sheet),
-            None => rename_first_sheet(&mut wb, name),
-        }
-        // NexusOffice: a table longer than the sheet says so first, as a text file does.
-        let mut warnings = text_warnings(gridcraft_xlsx::ReadReport { cut, ..report }, cx);
+    let stem = std::path::Path::new(name).file_stem().and_then(std::ffi::OsStr::to_str).unwrap_or("Sheet1");
+    // NexusOffice: every table, each on a sheet of its own.
+    let read = crate::nexus_web_page::read(stem, &text, cx)?;
+    Some(read.map(|(wb, mut warnings)| {
         if !matches!(kind, Some(FileKind::Html)) {
             warnings.insert(0, format!("'{name}' is a web page (HTML), not a workbook in the format its name says: its table was opened as a sheet. Save as .xlsx to keep your changes."));
         }
@@ -503,12 +454,13 @@ fn read_html_table(name: &str, kind: Option<FileKind>, bytes: &[u8], cx: &OpenCo
     }))
 }
 
-/// The text between the first `open` and the `close` after it, matched case-insensitively.
-fn find_between<'a>(text: &'a str, open: &str, close: &str) -> Option<&'a str> {
-    let lower = text.to_ascii_lowercase();
-    let start = lower.find(&open.to_ascii_lowercase())?.checked_add(open.len())?;
-    let len = lower.get(start..)?.find(&close.to_ascii_lowercase())?;
-    text.get(start..start.checked_add(len)?)
+/// The text between the first `open` and the `close` after it, matched case-insensitively, and
+/// what follows them.
+pub(crate) fn find_between<'a>(text: &'a str, open: &str, close: &str) -> Option<(&'a str, &'a str)> {
+    let start = crate::clip_html::find_ci(text, open)?.checked_add(open.len())?;
+    let rest = text.get(start..)?;
+    let end = crate::clip_html::find_ci(rest, close)?;
+    Some((rest.get(..end)?, rest.get(end.checked_add(close.len())?..)?))
 }
 
 /// A CSV opens as a sheet named after the file (like Excel).
