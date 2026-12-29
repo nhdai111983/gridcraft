@@ -87,6 +87,7 @@ mod nexus_file_page;
 mod nexus_input_order;
 mod nexus_lists;
 mod nexus_merge_question;
+mod nexus_page_setup;
 mod nexus_picture;
 mod nexus_pivot_create;
 mod nexus_repair;

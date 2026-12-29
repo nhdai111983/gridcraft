@@ -139,6 +139,7 @@ pub(crate) fn build_params(d: &Dialog) -> Json {
                     v[key] = json!((value / per_inch).max(0.0));
                 }
             }
+            super::nexus_page_setup::params(&mut v);
         }
         // NexusOffice: "tự động" is the Vietnamese spelling of `auto`.
         "forecastSheet" => {
@@ -192,6 +193,7 @@ pub fn show(app: &mut SheetApp, ctx: &egui::Context) {
         "find" => 520.0,
         "assignAction" => 440.0,
         "zoom" => 220.0,
+        "pageSetup" => 540.0,
         "pasteSpecial" => 480.0,
         _ => 380.0,
     };
@@ -593,6 +595,7 @@ fn form_dialog(app: &SheetApp, ui: &mut egui::Ui, d: &mut Dialog, confirm: &mut 
         // NexusOffice: these pick from the workbook's sheets, columns and settings.
         "moveSheet" => super::nexus_lists::move_sheet(app, ui, d, confirm, open),
         "removeDuplicates" => super::nexus_lists::duplicates(app, ui, d, confirm, open),
+        "pageSetup" => super::nexus_page_setup::show(app, ui, d, confirm, open),
         _ => {
             form_fields(app, ui, d);
             ok_cancel(ui, confirm, open);

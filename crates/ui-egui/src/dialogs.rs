@@ -30,7 +30,7 @@ mod nexus_locale;
 // NexusOffice: the question before a merge that drops values.
 pub(crate) mod nexus_merge;
 mod nexus_number;
-mod nexus_print_titles;
+pub(crate) mod nexus_page_setup;
 // NexusOffice: the shared "Lưu thay đổi?" prompt when embedded.
 mod nexus_save;
 // NexusOffice: the window that asks for a new PivotTable's source and place.
@@ -707,73 +707,10 @@ impl Dialog {
                 // the first selected cell holds data, which the sparkline would sit on.
                 json!({"range": sel, "location": if sel == active { active.as_str() } else { "" }, "type": p("type")}),
             ),
-            "headerFooter" => Dialog::form(
-                "headerFooter",
-                "Header & Footer",
-                "pageLayout.headerFooter",
-                vec![
-                    Text { key: "header", label: "Header (&L left, &C center, &R right; &P page, &N pages, &D date, &A sheet):" },
-                    Text { key: "footer", label: "Footer:" },
-                ],
-                {
-                    let sheet = app.session.active().and_then(|d| d.wb.active());
-                    let (header, footer) = sheet.map(|s| (s.print.header.clone(), s.print.footer.clone())).unwrap_or_default();
-                    json!({"header": header, "footer": footer})
-                },
-            ),
-            // NexusOffice: Print Titles, as Excel's Sheet page: the rows and columns every printed
-            // page repeats. The button opened the margins, with nowhere to name them.
-            "pageSetup" if p("tab").as_str() == Some("Sheet") => nexus_print_titles::open(app),
-            "pageSetup" => {
-                // Opens on the active sheet's saved margins and page order, so OK without edits
-                // rewrites them unchanged. One `pageLayout.pageSetup` sets them all: one undo step.
-                let (margins, order) = app
-                    .session
-                    .active()
-                    .and_then(|d| d.wb.active())
-                    .map(|s| (s.print.margins, s.print.page_order))
-                    .unwrap_or(([0.7, 0.7, 0.75, 0.75, 0.3, 0.3], Default::default()));
-                // Round off f32 noise so the form shows 0.1, not 0.10000000149.
-                // NexusOffice: centimetres in a Vietnamese region (the file keeps inches).
-                let cm = app.ui.regional_format() == gridcraft_engine::core::Locale::ViVn;
-                let scale = if cm { 2.54 } else { 1.0 };
-                let [left, right, top, bottom, header, footer] = margins.map(|v| (f64::from(v) * scale * 1e4).round() / 1e4);
-                let mut fields = if cm {
-                    vec![
-                        Number { key: "left", label: "Left margin (cm):" },
-                        Number { key: "right", label: "Right margin (cm):" },
-                        Number { key: "top", label: "Top margin (cm):" },
-                        Number { key: "bottom", label: "Bottom margin (cm):" },
-                        Number { key: "header", label: "Header (cm):" },
-                        Number { key: "footer", label: "Footer (cm):" },
-                    ]
-                } else {
-                    vec![
-                        Number { key: "left", label: "Left margin (in):" },
-                        Number { key: "right", label: "Right margin (in):" },
-                        Number { key: "top", label: "Top margin (in):" },
-                        Number { key: "bottom", label: "Bottom margin (in):" },
-                        Number { key: "header", label: "Header (in):" },
-                        Number { key: "footer", label: "Footer (in):" },
-                    ]
-                };
-                fields.push(Choice {
-                    key: "pageOrder",
-                    label: "Page order",
-                    options: vec![("downThenOver", "Down, then over"), ("overThenDown", "Over, then down")],
-                });
-                let mut d = Dialog::form(
-                    "pageSetup",
-                    "Page Setup",
-                    "pageLayout.pageSetup",
-                    fields,
-                    json!({"left": left, "right": right, "top": top, "bottom": bottom, "header": header, "footer": footer, "pageOrder": order.id()}),
-                );
-                if cm {
-                    d.values.insert("unitCm".into(), json!(true));
-                }
-                d
-            }
+            // NexusOffice: the header and footer are a tab of Page Setup, with the paper, the
+            // margins and the print titles.
+            "headerFooter" => nexus_page_setup::open_header_footer(app),
+            "pageSetup" => nexus_page_setup::open(app, p("tab").as_str().unwrap_or_default()),
             "textToColumns" => Dialog::form(
                 "textToColumns",
                 "Convert Text to Columns",

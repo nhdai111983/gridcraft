@@ -67,10 +67,10 @@ struct Home {
     selection: Option<(String, String)>,
 }
 
-/// Whether the dialog has reference boxes: Goal Seek, Solver, Data Analysis, Remove Duplicates, and any form with a
+/// Whether the dialog has reference boxes: Goal Seek, Solver, Data Analysis, Remove Duplicates, Page Setup, and any form with a
 /// [`Field::Ref`].
 fn has_reference_boxes(d: &Dialog) -> bool {
-    matches!(d.name.as_str(), "goalSeek" | "solver" | "analysisToolPak" | "removeDuplicates")
+    matches!(d.name.as_str(), "goalSeek" | "solver" | "analysisToolPak" | "removeDuplicates" | "pageSetup")
         || d.fields.iter().any(|f| matches!(f, Field::Ref { .. }))
 }
 
