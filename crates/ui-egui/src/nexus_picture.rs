@@ -49,7 +49,7 @@ impl SheetApp {
     pub fn picture_of(&mut self, range: RangeRef, scale: f32) -> Result<image::RgbaImage, String> {
         // A selected chart's source outlines and handles are not part of the picture.
         let selected = self.selected_object.take();
-        let picture = paint(self, range, scale);
+        let picture = crate::nexus_fonts::apart(|| paint(self, range, scale));
         self.selected_object = selected;
         picture
     }
@@ -187,4 +187,32 @@ fn paint(app: &SheetApp, range: RangeRef, scale: f32) -> Result<image::RgbaImage
     out.textures_delta.clear();
     let primitives = ctx.tessellate(std::mem::take(&mut out.shapes), out.pixels_per_point);
     Ok(raster::draw(&primitives, &textures, out.pixels_per_point, [w as u32, h as u32]))
+}
+
+#[cfg(test)]
+mod font_tests {
+    use gridcraft_engine::Session;
+    use gridcraft_engine::core::{CellRef, RangeRef};
+
+    use crate::fonts::{TEST_LOCK, is_bound, role_key, set_bound};
+
+    /// File › Home draws other workbooks in the background: the fonts the open workbook's cells
+    /// are drawn in stay bound, and stay bound to it alone.
+    #[test]
+    fn a_picture_leaves_the_apps_bound_fonts_alone() {
+        let _guard = TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let cell = role_key("A Font Of The Open Workbook", false, false);
+        set_bound([cell.clone(), crate::theme::CELL.to_owned()]);
+        let picture = std::thread::spawn(|| {
+            let mut session = Session::new();
+            session.new_workbook();
+            let mut app = crate::SheetApp::new(session, crate::Services::default());
+            app.use_prepared_fonts();
+            app.picture_of(RangeRef::new(CellRef::new(0, 0), CellRef::new(3, 3)), 1.0).is_ok()
+        });
+        assert!(picture.join().unwrap(), "a picture was made");
+        let kept = (is_bound(&cell), is_bound(crate::theme::MONO));
+        set_bound([]);
+        assert_eq!(kept, (true, false), "the open workbook's font, and none of the picture's own");
+    }
 }
