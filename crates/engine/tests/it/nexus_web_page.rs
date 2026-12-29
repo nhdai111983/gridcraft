@@ -159,3 +159,56 @@ fn a_pages_own_numbers_beat_the_language_it_says() {
     let sheet = s.active().and_then(|d| d.wb.active()).expect("a sheet");
     assert_eq!(sheet.value(CellRef::new(1, 0)), Value::Number(1500.0));
 }
+
+fn width(s: &Session, sheet: usize, col: u32) -> f32 {
+    s.active().expect("a workbook").wb.sheets[sheet].col_width(col)
+}
+
+#[test]
+fn columns_are_as_wide_as_the_page_says_or_as_what_they_hold() {
+    let long = "chữ ".repeat(200);
+    let page = format!(
+        "<html lang=vi><table><tr><td>1<td>123.456.789.012<td>{long}<td>Nguyễn Thị Minh Khai</table>\
+         <table><col width=150><col style='width:30pt'><col width='20%'><tr><td>a<td>123.456.789.012<td>b</table>"
+    );
+    let (s, _) = open("so.xls", &page);
+    let usual = s.active().expect("a workbook").wb.sheets[0].default_col_width;
+    let first: Vec<f32> = (0..4).map(|col| width(&s, 0, col)).collect();
+    assert_eq!(first[0], usual, "never narrower");
+    assert!(first[1] > usual && first[3] > usual, "{first:?}");
+    assert!(first[2] > first[3] && first[2] < usual * 10.0, "a long text doesn't fill the screen: {first:?}");
+    assert_eq!((width(&s, 1, 0), width(&s, 1, 2)), (150.0, usual));
+    assert_eq!(width(&s, 1, 1), first[1], "a number never shows as ####, whatever the page says");
+    assert!(!s.active().expect("a workbook").is_dirty());
+}
+
+#[test]
+fn an_imported_table_has_the_same_widths() {
+    let mut s = Session::new();
+    s.new_workbook();
+    let long = "chữ ".repeat(200);
+    let html = format!("<table><col><col width=150><col><tr><th>Số<th>Tên<th>Ghi chú<tr><td>123,456,789,012<td>a<td>{long}</table>");
+    s.execute("data.fromWeb", json!({"html": html})).expect("imported");
+    let sheet = s.active().expect("a workbook").wb.active_sheet();
+    let usual = s.active().expect("a workbook").wb.sheets[sheet].default_col_width;
+    assert!(width(&s, sheet, 0) > usual);
+    assert_eq!(width(&s, sheet, 1), 150.0);
+    assert!(width(&s, sheet, 2) > usual && width(&s, sheet, 2) < usual * 10.0);
+}
+
+/// What the message box says isn't in the bar as well, and what loses nothing gets no box.
+#[test]
+fn a_warning_is_said_in_one_place() {
+    let said = |name: &str, page: &str| {
+        let (s, r) = open(name, page);
+        let boxes = s.ui_requests.iter().filter_map(|q| if let UiRequest::Message(m) = q { Some(m.clone()) } else { None }).collect::<String>();
+        let bar: Vec<String> = r["barWarnings"].as_array().expect("a list").iter().map(|w| w.as_str().expect("text").to_owned()).collect();
+        (boxes, bar)
+    };
+    let (boxes, bar) = said("so.xls", "<html><table><tr><td>1</table>");
+    assert_eq!(boxes, "");
+    assert!(bar.len() == 1 && bar[0].contains("web page"), "{bar:?}");
+    let (boxes, bar) = said("so.xls", &format!("<html>{}", "<table><tr><td>1</table>".repeat(501)));
+    assert!(boxes.contains("more than 500 tables") && !boxes.contains("web page"), "{boxes}");
+    assert!(bar.len() == 1 && bar[0].contains("web page"), "{bar:?}");
+}

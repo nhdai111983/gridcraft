@@ -28,6 +28,8 @@ pub(crate) struct HtmlCell {
     pub header: bool,
     /// NexusOffice: what a cell of an opened or imported page says it holds. Paste doesn't read it.
     pub exact: Option<Exact>,
+    /// NexusOffice: the width in pixels such a page gives a cell of one column.
+    pub width: Option<u16>,
 }
 
 /// The cells of the first table in `html`, row by row, read no further than `max_rows` rows of
@@ -50,6 +52,8 @@ const MAX_PAGE_CELLS: usize = 5_000_000;
 pub(crate) struct PageTable {
     pub rows: Vec<Vec<HtmlCell>>,
     pub cut: Option<gridcraft_xlsx::CsvCut>,
+    /// The widths the page gives its columns, in pixels.
+    pub widths: Vec<Option<u16>>,
 }
 
 /// NexusOffice: the table of `page` that starts at `start`, whose text is `html`, read as far as
@@ -59,7 +63,8 @@ fn page_table(page: &Page, start: usize, html: &str, cells: usize) -> PageTable 
     grid.count = Some(Count::default());
     let mut grid = read(html, grid, Some((page, start)));
     let cut = grid.count.take().and_then(|c| c.cut(&mut grid.rows));
-    PageTable { rows: grid.rows, cut }
+    let widths = crate::nexus_web_columns::given(html, &grid.rows);
+    PageTable { rows: grid.rows, cut, widths }
 }
 
 /// Reads the first table in `html` into `grid`. For a table of a page, which starts at the place
@@ -130,7 +135,13 @@ fn read(html: &str, mut grid: Grid, page: Option<(&Page, usize)>) -> Grid {
                 let colspan = span(attrs, "colspan", MAX_SPAN);
                 let rowspan = span(attrs, "rowspan", MAX_ROW_SPAN);
                 cell = Some(OpenCell {
-                    cell: HtmlCell { text: String::new(), num, header: name == "th", exact: page.and_then(|(page, _)| page.exact(attrs)) },
+                    cell: HtmlCell {
+                        text: String::new(),
+                        num,
+                        header: name == "th",
+                        exact: page.and_then(|(page, _)| page.exact(attrs)),
+                        width: page.filter(|_| colspan == 1).and_then(|_| crate::nexus_web_columns::width(attrs)),
+                    },
                     colspan,
                     rowspan,
                 });
@@ -409,7 +420,7 @@ pub(crate) fn find_ci(hay: &str, needle: &str) -> Option<usize> {
 
 /// The value of attribute `name` in a tag's attribute text (quoted or bare). A bare attribute
 /// without `=` has no value.
-fn attr<'a>(attrs: &'a str, name: &str) -> Option<&'a str> {
+pub(crate) fn attr<'a>(attrs: &'a str, name: &str) -> Option<&'a str> {
     if let Attr::Value(value) = attribute(attrs, name) { Some(value) } else { None }
 }
 

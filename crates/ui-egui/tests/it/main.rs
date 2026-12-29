@@ -90,6 +90,7 @@ mod nexus_input_order;
 mod nexus_lists;
 mod nexus_merge_question;
 mod nexus_number_format;
+mod nexus_open_warnings;
 mod nexus_page_setup;
 mod nexus_picture;
 mod nexus_pivot_create;

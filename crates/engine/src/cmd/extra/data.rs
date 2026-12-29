@@ -91,7 +91,7 @@ pub(super) fn from_web(s: &mut Session, p: &Json) -> Result<Json> {
         Some(page) => page,
         None => crate::cmd::edit::locale_param(CMD, p)?,
     };
-    let mut r = crate::nexus_web_page::import(s, &table.rows, str_param(p, "sheet"), locale)?;
+    let mut r = crate::nexus_web_page::import(s, table, str_param(p, "sheet"), locale)?;
     r["table"] = json!(pick + 1);
     r["tables"] = json!(found.len());
     say_cut(s, &mut r, table.cut);
