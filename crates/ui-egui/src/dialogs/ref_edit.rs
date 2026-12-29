@@ -70,8 +70,60 @@ struct Home {
 /// Whether the dialog has reference boxes: Goal Seek, Solver, Data Analysis, Remove Duplicates, Page Setup, and any form with a
 /// [`Field::Ref`].
 fn has_reference_boxes(d: &Dialog) -> bool {
+    if matches!(
+        d.name.as_str(),
+        "advancedFilter" | "sparkline" | "forecastSheet" | "defineName" | "dataValidation" | "tableResize" | "textToColumns" | "editRange"
+    ) {
+        return true;
+    }
     matches!(d.name.as_str(), "goalSeek" | "solver" | "analysisToolPak" | "removeDuplicates" | "pageSetup")
         || d.fields.iter().any(|f| matches!(f, Field::Ref { .. }))
+}
+
+/// NexusOffice: whether the text field `key` holds a range, so it is drawn as a reference box:
+/// the person selects the cells on the sheet, or types them as before.
+pub(super) fn takes_range(d: &Dialog, key: &str) -> bool {
+    let list = d.values.get("type").and_then(Json::as_str) == Some("list");
+    matches!(
+        (d.name.as_str(), key),
+        ("advancedFilter", "range" | "criteria" | "copyTo")
+            | ("sparkline", "range" | "location")
+            | ("forecastSheet", "timeline" | "values")
+            | ("defineName", "refersTo")
+            | ("tableResize" | "editRange", "range")
+            | ("textToColumns", "destination")
+    ) || (list && d.name == "dataValidation" && key == "formula1")
+}
+
+/// The field of a form that has the keyboard when the form opens.
+pub(super) fn first_field(d: &Dialog) -> Option<&'static str> {
+    d.fields.iter().find_map(|f| if let Field::Text { key, .. } | Field::Number { key, .. } = f { Some(*key) } else { None })
+}
+
+/// The reference box of a form's text field, which takes the keyboard when the form opens on it.
+pub(super) fn range_box(app: &SheetApp, ui: &mut egui::Ui, d: &mut Dialog, key: &str, label: egui::Id) {
+    let first = d.focus_first_field && first_field(d) == Some(key);
+    ref_edit(app, ui, d, key, RefLabel::By(label), ui.available_width());
+    if first && let Some(field) = ui.ctx().read_response(ref_edit_id(key)) {
+        super::show::take_first_focus(d, &field);
+        if !d.focus_first_field {
+            // It has the keyboard since the last frame, which `ref_edit` doesn't see as new.
+            begin_pick(app, d, key);
+            d.refs.target_drawn = true;
+        }
+    }
+}
+
+/// A selection as the box `key` holds it. A name and a list's source are formulas; a name also
+/// says its sheet, since it is used from every one.
+fn as_written(app: &SheetApp, d: &Dialog, key: &str, selection: &str) -> String {
+    match (d.name.as_str(), key) {
+        ("defineName", "refersTo") if !selection.contains('!') => {
+            format!("={}!{selection}", gridcraft_engine::formula::quote_sheet(&active_sheet_name(app)))
+        }
+        ("defineName", "refersTo") | ("dataValidation", "formula1") => format!("={selection}"),
+        _ => selection.to_owned(),
+    }
 }
 
 /// Records the sheet shown as the dialog's own when a dialog with reference boxes opens, from the
@@ -146,10 +198,10 @@ fn ref_edit_id(key: &str) -> egui::Id {
 }
 
 /// Whether the reference box `key` of dialog `dialog` takes several areas joined by commas.
-/// Solver's variable cells do; every other box takes one cell or range, which its command parses
+/// Solver's variable cells and a range allowed for editing do; every other box takes one cell or range, which its command parses
 /// as a single reference.
 fn takes_several_areas(dialog: &str, key: &str) -> bool {
-    dialog == "solver" && key == "variables"
+    matches!((dialog, key), ("solver", "variables") | ("editRange", "range"))
 }
 
 /// The grid selection as a reference, with the sheet name when the selection is on another sheet
@@ -376,7 +428,7 @@ pub(super) fn ref_edit(app: &SheetApp, ui: &mut egui::Ui, d: &mut Dialog, key: &
             } else if pressed || sel != d.refs.seen {
                 // The person selected on the grid, even the cell already selected: the selection
                 // becomes the reference.
-                s = sel.clone();
+                s = as_written(app, d, key, &sel);
                 d.refs.seen = sel;
                 d.refs.seen_sheet = sheet;
                 d.refs.refocus = true;
@@ -403,7 +455,10 @@ pub(super) fn ref_edit(app: &SheetApp, ui: &mut egui::Ui, d: &mut Dialog, key: &
     if d.refs.target.as_deref() == Some(key) {
         d.refs.target_drawn = true;
     }
-    d.values.insert(key.into(), json!(s));
+    // A box nobody wrote in stays unset, which its command may read otherwise than empty.
+    if !s.is_empty() || d.values.contains_key(key) {
+        d.values.insert(key.into(), json!(s));
+    }
 }
 
 /// The anchors of one part of a reference (`$A$1`, `A`, `$3`): its column letters and row digits,

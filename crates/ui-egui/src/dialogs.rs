@@ -25,6 +25,7 @@ mod insert_function;
 mod names;
 // NexusOffice: numbers typed the interface's regional way.
 mod nexus_cf;
+mod nexus_edit_ranges;
 mod nexus_lists;
 mod nexus_locale;
 // NexusOffice: the question before a merge that drops values.
@@ -125,6 +126,15 @@ struct RefPick {
     /// The selection the rule applies to, fixed when the dialog opened as Excel's "Applies to":
     /// pointing on another sheet must not move the rule there.
     applies_to: String,
+}
+
+/// NexusOffice: opens the browser's file dialog for the picture dialog just opened, as Browse… does.
+pub(crate) fn start_picture_choice(app: &mut SheetApp) {
+    if let (Some(d), Some(start)) = (&mut app.dialog, &app.services.pick_picture_async) {
+        let inbox = crate::Inbox::default();
+        start(inbox.clone());
+        d.picture_inbox = Some(inbox);
+    }
 }
 
 impl Dialog {
@@ -433,44 +443,9 @@ impl Dialog {
                 ],
                 json!({"selectLockedCells": true, "selectUnlockedCells": true}),
             ),
-            "allowEditRanges" => {
-                let list = app.session.run("review.allowEditRanges", json!({})).unwrap_or(Json::Null);
-                let rows: Vec<String> = list
-                    .as_array()
-                    .map(|a| {
-                        a.iter()
-                            .map(|r| {
-                                let lock = match (r["password"].as_bool(), r["unlocked"].as_bool()) {
-                                    (Some(true), Some(true)) => lang.tr(" (password, unlocked)"),
-                                    (Some(true), _) => lang.tr(" (password)"),
-                                    _ => "",
-                                };
-                                format!("{}: {}{lock}", r["title"].as_str().unwrap_or(""), r["range"].as_str().unwrap_or(""))
-                            })
-                            .collect()
-                    })
-                    .unwrap_or_default();
-                let summary = if rows.is_empty() { lang.tr("No ranges yet.").to_string() } else { rows.join("\n") };
-                Dialog::form(
-                    "allowEditRanges",
-                    "Allow Edit Ranges",
-                    "review.allowEditRanges",
-                    vec![
-                        Note(fill("Ranges that stay editable when the sheet is protected:\n{}", &[&summary])),
-                        Choice {
-                            key: "action",
-                            label: "Action",
-                            options: vec![("add", "New"), ("modify", "Modify"), ("delete", "Delete"), ("unlock", "Unlock with password")],
-                        },
-                        Text { key: "title", label: "Title:" },
-                        Text { key: "range", label: "Refers to cells:" },
-                        Text { key: "password", label: "Range password:" },
-                        Text { key: "newTitle", label: "New title (Modify):" },
-                        Check { key: "removePassword", label: "Remove the password (Modify)" },
-                    ],
-                    json!({"action": "add", "range": sel}),
-                )
-            }
+            "allowEditRanges" => Dialog::custom("allowEditRanges", "Allow Edit Ranges", json!({})),
+            "editRange" => nexus_edit_ranges::edit(app, &params, &sel),
+            "unlockRange" => nexus_edit_ranges::unlock(&params),
             "protectWorkbook" => Dialog::form(
                 "protectWorkbook",
                 "Protect Structure and Windows",

@@ -16,7 +16,7 @@ use crate::SheetApp;
 /// A file dialog the app asks the host to show.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum FileDialogRequest {
-    /// Pick a file to open; `purpose` says what for (`workbook`).
+    /// Pick a file to open; `purpose` says what for (`workbook`, `picture`).
     Open { purpose: String },
     /// Pick a path to save to, given a suggested file name and the types to offer (extensions,
     /// the first the default): `xlsx` to save the workbook, `pdf`, `csv` or `html` for an export.
@@ -71,6 +71,8 @@ pub(crate) enum AfterPick {
     SaveCopy { command: String, ext: String },
     /// Save the selected cells there as a picture, a PNG unless the name says JPEG.
     SavePicture,
+    /// Place the picture in or over the cells it was asked for.
+    PlacePicture(crate::nexus_place_picture::Target),
 }
 
 /// A dialog the host is showing; the answer arrives on `rx`.
@@ -152,6 +154,7 @@ impl SheetApp {
                 let path = if crate::nexus_picture::format_of(&path).is_ok() { path } else { format!("{path}.png") };
                 self.run_or_alert("ui.savePicture", json!({"path": path}));
             }
+            AfterPick::PlacePicture(target) => crate::nexus_place_picture::place(self, &path, &target),
             AfterPick::SaveCopy { command, ext } => {
                 // The dialog may keep another type's extension; the copy is written as `ext`.
                 let path = std::path::Path::new(&path).with_extension(&ext).to_string_lossy().into_owned();

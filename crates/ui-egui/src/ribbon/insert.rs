@@ -29,7 +29,7 @@ pub(super) fn insert(app: &mut SheetApp, ui: &mut Ui) {
         egui::Popup::menu(&pic).open_memory(popup_command(forced, pic.clicked())).show(|ui| {
             for (label, placement) in [("Place in Cell", "cell"), ("Place over Cells", "overCells")] {
                 if ui.button(crate::nexus_i18n::t(ui, label)).clicked() {
-                    app.open_dialog("insertPicture", json!({"placement": placement}));
+                    crate::nexus_place_picture::open(app, "insertPicture", json!({"placement": placement}));
                     ui.close();
                 }
             }

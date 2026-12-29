@@ -10,7 +10,7 @@ use super::insert_function::insert_function;
 use super::names::{name_manager, paste_name};
 use super::nexus_cf;
 use super::paste::{paste_special, paste_special_shortcuts};
-use super::ref_edit::{RefLabel, SHEET_DELETED, end_pick, home_sheet_deleted, place_window, ref_edit, window_shown};
+use super::ref_edit::{RefLabel, SHEET_DELETED, end_pick, home_sheet_deleted, place_window, range_box, ref_edit, takes_range, window_shown};
 use super::spelling::spelling;
 use super::zoom::zoom;
 use super::{Dialog, Field, Json, Key, RefPick, SheetApp, json, vec2};
@@ -101,7 +101,7 @@ pub(crate) fn build_params(d: &Dialog) -> Json {
                 v["columns"] = Json::Array(t.split(',').map(|c| json!(c.trim().to_ascii_uppercase())).collect());
             }
         }
-        "allowEditRanges" => {
+        "editRange" | "unlockRange" => {
             if let Some(m) = v.as_object_mut() {
                 // Blank fields mean "unchanged"; the check box clears a password.
                 m.retain(|_, x| x.as_str().is_none_or(|s| !s.trim().is_empty()));
@@ -590,11 +590,12 @@ pub(super) fn ok_cancel_around(ui: &mut egui::Ui, confirm: &mut bool, open: &mut
     }
 }
 
-fn form_dialog(app: &SheetApp, ui: &mut egui::Ui, d: &mut Dialog, confirm: &mut bool, open: &mut bool) {
+fn form_dialog(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dialog, confirm: &mut bool, open: &mut bool) {
     match d.name.as_str() {
         // NexusOffice: these pick from the workbook's sheets, columns and settings.
         "moveSheet" => super::nexus_lists::move_sheet(app, ui, d, confirm, open),
         "removeDuplicates" => super::nexus_lists::duplicates(app, ui, d, confirm, open),
+        "allowEditRanges" => super::nexus_edit_ranges::list(app, ui, d, open),
         "pageSetup" => super::nexus_page_setup::show(app, ui, d, confirm, open),
         _ => {
             form_fields(app, ui, d);
@@ -652,6 +653,8 @@ pub(super) fn form_fields(app: &SheetApp, ui: &mut egui::Ui, d: &mut Dialog) {
     let numbers: Vec<&str> = d.fields.iter().filter_map(|f| if let Field::Number { label, .. } = f { Some(lang.tr(label)) } else { None }).collect();
     let number_labels = form::label_width(ui, &numbers);
     let label_gap = 4.0;
+    // NexusOffice: one field asks for the keyboard; two of them took it from each other for good.
+    let first = super::ref_edit::first_field(d);
     ui.vertical(|ui| {
         for f in d.fields.clone() {
             match f {
@@ -661,6 +664,9 @@ pub(super) fn form_fields(app: &SheetApp, ui: &mut egui::Ui, d: &mut Dialog) {
                         let label = ui.label(lang.tr(label));
                         if d.name == "defineName" && key == "scope" {
                             return super::nexus_lists::scope(app, ui, d, label.id);
+                        }
+                        if takes_range(d, key) {
+                            return range_box(app, ui, d, key, label.id);
                         }
                         let mut s = d
                             .values
@@ -675,7 +681,9 @@ pub(super) fn form_fields(app: &SheetApp, ui: &mut egui::Ui, d: &mut Dialog) {
                         } else {
                             ui.add(form::line(&mut s)).labelled_by(label.id)
                         };
-                        take_first_focus(d, &r);
+                        if first == Some(key) {
+                            take_first_focus(d, &r);
+                        }
                         if r.changed() {
                             d.values.insert(key.into(), json!(s));
                         }
@@ -715,7 +723,9 @@ pub(super) fn form_fields(app: &SheetApp, ui: &mut egui::Ui, d: &mut Dialog) {
                             app.ui.regional_format(),
                         );
                         let r = ui.add(field).labelled_by(label.id);
-                        take_first_focus(d, &r);
+                        if first == Some(key) {
+                            take_first_focus(d, &r);
+                        }
                         if r.changed() {
                             d.values.insert(key.into(), json!(n));
                         }

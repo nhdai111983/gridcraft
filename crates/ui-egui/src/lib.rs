@@ -60,6 +60,7 @@ mod nexus_input_order;
 mod nexus_kept;
 pub mod nexus_object_menu;
 pub mod nexus_picture;
+mod nexus_place_picture;
 pub mod nexus_region;
 pub mod nexus_reports;
 pub mod nexus_save_prompt;
