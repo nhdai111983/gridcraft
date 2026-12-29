@@ -95,6 +95,7 @@ pub(crate) fn build_params(d: &Dialog) -> Json {
             v["delimiters"] = Json::Array(delims);
         }
         "diagram" | "scenarioAdd" | "fromWeb" => nexus_params(d, &mut v),
+        "moveSheet" => super::nexus_lists::move_sheet_params(d, &mut v),
         "removeDuplicates" | "subtotal" => {
             if let Some(t) = d.values.get("columnsText").and_then(Json::as_str).filter(|t| !t.trim().is_empty()) {
                 v["columns"] = Json::Array(t.split(',').map(|c| json!(c.trim().to_ascii_uppercase())).collect());
@@ -232,6 +233,8 @@ pub fn show(app: &mut SheetApp, ctx: &egui::Context) {
                     find(app, ui, &mut d, &mut open);
                     crate::nexus_kept::keep(&d, &mut app.ui.kept_choices);
                 }
+                "moveSheet" => super::nexus_lists::move_sheet(app, ui, &mut d, &mut confirm, &mut open),
+                "removeDuplicates" => super::nexus_lists::duplicates(app, ui, &mut d, &mut confirm, &mut open),
                 "goTo" => go_to(app, ui, &mut d, &mut confirm),
                 super::nexus_merge::NAME => super::nexus_merge::show(app, ui, &mut d, &mut open),
                 "zoom" => zoom(ui, &mut d, &mut confirm, &mut open),
@@ -483,6 +486,8 @@ pub fn show(app: &mut SheetApp, ctx: &egui::Context) {
                 open = false;
                 if d.name == "solver" {
                     app.open_dialog("solverResults", r);
+                } else if d.name == "removeDuplicates" {
+                    super::nexus_lists::say_removed(app, &d.title, &r);
                 } else if d.name == "openPassword" {
                     let path = d.values.get("path").and_then(Json::as_str).map(str::to_string);
                     app.after_open(path.as_deref(), &r);
@@ -647,6 +652,9 @@ pub(super) fn form_fields(app: &SheetApp, ui: &mut egui::Ui, d: &mut Dialog) {
                     ui.vertical(|ui| {
                         ui.spacing_mut().item_spacing.y = label_gap;
                         let label = ui.label(lang.tr(label));
+                        if d.name == "defineName" && key == "scope" {
+                            return super::nexus_lists::scope(app, ui, d, label.id);
+                        }
                         let mut s = d
                             .values
                             .get(key)

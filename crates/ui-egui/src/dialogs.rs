@@ -25,6 +25,7 @@ mod insert_function;
 mod names;
 // NexusOffice: numbers typed the interface's regional way.
 mod nexus_cf;
+mod nexus_lists;
 mod nexus_locale;
 // NexusOffice: the question before a merge that drops values.
 pub(crate) mod nexus_merge;
@@ -407,9 +408,7 @@ impl Dialog {
                     ],
                     json!({"to": 0, "copy": false}),
                 );
-                if let Some(s) = params.get("sheet") {
-                    d.values.insert("sheet".into(), s.clone());
-                }
+                d.values.insert("sheet".into(), nexus_lists::moved_sheet(app, params.get("sheet")));
                 d
             }
             "protectSheet" => Dialog::form(
@@ -955,7 +954,7 @@ impl Dialog {
                     "formulas.defineName",
                     vec![
                         Text { key: "name", label: "Name:" },
-                        Text { key: "scope", label: "Scope (Workbook or sheet name):" },
+                        Text { key: "scope", label: "Scope:" },
                         Text { key: "comment", label: "Comment:" },
                         Text { key: "refersTo", label: "Refers to:" },
                     ],

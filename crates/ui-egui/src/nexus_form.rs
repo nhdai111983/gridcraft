@@ -105,6 +105,36 @@ pub(crate) fn list<R>(ui: &mut Ui, salt: &str, height: f32, add: impl FnOnce(&mu
         .inner
 }
 
+/// What the person did in a [`pick_list`].
+pub(crate) struct Picked {
+    /// The row chosen just now.
+    pub(crate) picked: Option<usize>,
+    /// A row was double-clicked: chosen and confirmed.
+    pub(crate) confirmed: bool,
+    /// The chosen row, to give it the keyboard when the dialog opens.
+    pub(crate) current: Option<Response>,
+}
+
+/// A [`list`] of `rows` with one chosen: by the pointer, or with the up and down arrows.
+pub(crate) fn pick_list(ui: &mut Ui, salt: &str, height: f32, rows: &[String], selected: usize) -> Picked {
+    list(ui, salt, height, |ui| {
+        let drawn: Vec<Response> = rows.iter().enumerate().map(|(i, text)| choice(ui, i == selected, text)).collect();
+        let mut picked = drawn.iter().position(Response::clicked);
+        if let Some((focused, id)) = drawn.iter().enumerate().find(|(_, r)| r.has_focus()).map(|(i, r)| (i, r.id)) {
+            let arrows = egui::EventFilter { vertical_arrows: true, ..Default::default() };
+            ui.memory_mut(|m| m.set_focus_lock_filter(id, arrows));
+            let (up, down) = ui.input(|i| (i.key_pressed(egui::Key::ArrowUp), i.key_pressed(egui::Key::ArrowDown)));
+            let next = if up { focused.checked_sub(1) } else { down.then_some(focused + 1) };
+            if let Some((next, row)) = next.and_then(|next| Some((next, drawn.get(next)?))) {
+                row.request_focus();
+                row.scroll_to_me(None);
+                picked = Some(next);
+            }
+        }
+        Picked { picked, confirmed: drawn.iter().any(Response::double_clicked), current: drawn.into_iter().nth(selected) }
+    })
+}
+
 /// The dialog's button row, in the middle under its contents: `add` adds the main button first,
 /// Cancel last ([`crate::nexus_button_row`]).
 pub(crate) fn buttons<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {

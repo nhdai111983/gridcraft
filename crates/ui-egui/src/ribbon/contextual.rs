@@ -33,7 +33,8 @@ pub(super) fn table_design(app: &mut SheetApp, ui: &mut Ui) {
         let __k = big_button(ui, Icon::Duplicates, "Remove\nDuplicates", "Remove Duplicates", false);
         control_keytip(app, ui, &__k, "data.removeDuplicates");
         if __k.clicked() {
-            act(app, "data.removeDuplicates", json!({}));
+            // NexusOffice: with the columns to choose, as the Data tab's button.
+            app.open_dialog("removeDuplicates", json!({}));
         }
         let __k = big_button(ui, Icon::Table, "Convert\nto Range", "Convert to Range", false);
         control_keytip(app, ui, &__k, "table.convertToRange");
