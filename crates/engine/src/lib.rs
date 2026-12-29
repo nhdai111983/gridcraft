@@ -20,6 +20,7 @@ pub mod macros;
 pub mod nexus_csv_cut;
 pub(crate) mod nexus_marks;
 mod nexus_paper;
+mod nexus_picture_formats;
 pub mod nexus_repair;
 pub mod nexus_templates_vi;
 mod nexus_typed;

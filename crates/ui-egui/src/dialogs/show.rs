@@ -291,7 +291,7 @@ pub fn show(app: &mut SheetApp, ctx: &egui::Context) {
                     if let Some((name, bytes)) = arrived {
                         d.picture_inbox = None;
                         if bytes.len() > 16 * 1024 * 1024 {
-                            app.message = Some((d.title.clone(), "Choose a PNG or JPEG no larger than 16 MB.".into()));
+                            app.message = Some((d.title.clone(), "Choose a PNG, JPEG or BMP no larger than 16 MB.".into()));
                         } else {
                             d.values.remove("path");
                             d.values.insert("alt".into(), json!(name));
@@ -302,7 +302,7 @@ pub fn show(app: &mut SheetApp, ctx: &egui::Context) {
                         let name = d.values.get("alt").and_then(Json::as_str).unwrap_or(t(ui, "No picture selected"));
                         ui.label(name);
                     } else {
-                        ui.label(t(ui, "Picture file path (PNG or JPEG):"));
+                        ui.label(t(ui, "Picture file path (PNG, JPEG or BMP):"));
                         let mut path = d.values.get("path").and_then(Json::as_str).unwrap_or("").to_string();
                         if ui.add(form::line(&mut path)).changed() {
                             d.values.remove("base64");
