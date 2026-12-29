@@ -52,6 +52,8 @@ pub(super) fn insert_picture(s: &mut Session, p: &Json) -> Result<Json> {
         s.ui_requests.push(crate::UiRequest::Dialog("insertPicture".into(), json!({"placement": placement})));
         return ok();
     };
+    // NexusOffice: a BMP becomes a PNG; what no build can show is refused.
+    let data = crate::nexus_picture_formats::kept(data)?;
     if placement == "cell" {
         let mime = validate_cell_picture(&data)?;
         let d = s.doc()?;
@@ -77,6 +79,7 @@ pub(super) fn insert_picture(s: &mut Session, p: &Json) -> Result<Json> {
         return Err(bad("insert.picture", "image larger than 64 MB"));
     }
     let mime = str_param(p, "mime")
+        .filter(|mime| *mime != "image/bmp")
         .map(str::to_string)
         .unwrap_or_else(|| if data.starts_with(&[0x89, b'P', b'N', b'G']) { "image/png".into() } else { "image/jpeg".into() });
     let (w, h) = crate::io::image_size(&data).unwrap_or((320, 240));

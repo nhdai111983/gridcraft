@@ -1092,10 +1092,14 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Horizontal axis title:" => "Tiêu đề trục ngang:",
         "Vertical axis title:" => "Tiêu đề trục dọc:",
         "No picture selected" => "Chưa chọn ảnh",
-        "Picture file path (PNG or JPEG):" => "Đường dẫn tệp ảnh (PNG hoặc JPEG):",
+        "Picture file path (PNG, JPEG or BMP):" => "Đường dẫn tệp ảnh (PNG, JPEG hoặc BMP):",
         "Description (optional):" => "Mô tả (không bắt buộc):",
         "Fits inside the selected cell and moves with its content." => "Nằm gọn trong ô đã chọn và đi theo nội dung ô.",
-        "Choose a PNG or JPEG no larger than 16 MB." => "Chọn ảnh PNG hoặc JPEG không quá 16 MB.",
+        "Choose a PNG, JPEG or BMP no larger than 16 MB." => "Chọn ảnh PNG, JPEG hoặc BMP không quá 16 MB.",
+        "GIF and WebP pictures can't be inserted. Save the picture as PNG or JPEG first." => {
+            "Chưa chèn được ảnh GIF và WebP. Hãy lưu ảnh thành PNG hoặc JPEG rồi chèn lại."
+        }
+        "This BMP picture is damaged or too large to insert." => "Ảnh BMP này bị hỏng hoặc quá lớn nên không chèn được.",
         "About" => "Giới thiệu",
         "Contributors" => "Người đóng góp",
         "Models" => "Mô hình",
