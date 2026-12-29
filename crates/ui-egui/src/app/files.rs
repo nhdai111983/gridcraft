@@ -41,7 +41,8 @@ impl SheetApp {
         // The opened workbook's window shows them, however it was opened (a script may have run
         // `file.open` on the session directly).
         self.follow_active_window();
-        let Some(list) = r.get("warnings").and_then(Json::as_array) else {
+        // NexusOffice: what the message box says isn't said again in the bar.
+        let Some(list) = r.get("barWarnings").or_else(|| r.get("warnings")).and_then(Json::as_array) else {
             self.notice = None;
             return;
         };

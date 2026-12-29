@@ -107,6 +107,9 @@ fn open(s: &mut Session, p: &Json) -> Result<Json> {
     // NexusOffice: the workbook is calculated once, when it opens, in the session's regional
     // format — also a manual-calculation one, whose results would otherwise stay the file's.
     wb.locale = s.locale;
+    if context.web_page.get() {
+        crate::nexus_web_columns::fit_all(&mut wb, s.text_width.as_ref());
+    }
     // Someone else may have made the file: its active content asks before it runs. NexusOffice:
     // in the session's sorting language (`new_doc_state`).
     let mut doc = s.new_doc_state(wb, path, title, crate::Trust::FromFile);
@@ -114,19 +117,15 @@ fn open(s: &mut Session, p: &Json) -> Result<Json> {
         doc.content_kind = Some(crate::io::FileKind::Xlsx);
     }
     let i = s.add_document(doc);
-    // The decrypted-workbook notice is for the info bar, not a message box.
-    let shown: Vec<&str> = warnings.iter().map(String::as_str).filter(|w| *w != crate::io::DECRYPTED_NOTICE).collect();
-    if let Some(repair) = &repair {
-        s.ui_requests.push(crate::UiRequest::Message(crate::nexus_repair::message(repair)));
-    } else if !shown.is_empty() {
-        let mut message = shown.iter().take(5).copied().collect::<Vec<_>>().join("\n\n");
-        if shown.len() > 5 {
-            message.push_str(&format!("\n\n{} additional import warnings.", shown.len() - 5));
-        }
-        s.ui_requests.push(crate::UiRequest::Message(message));
-    }
+    // NexusOffice: a message box for what was lost or cut, the info bar for the rest.
+    let message = match &repair {
+        Some(repair) => Some(crate::nexus_repair::message(repair)),
+        None => crate::nexus_open_warnings::message(&warnings),
+    };
+    let bar = json!(crate::nexus_open_warnings::for_the_bar(&warnings, message.as_deref()));
+    s.ui_requests.extend(message.map(crate::UiRequest::Message));
     let d = s.doc()?;
-    let mut out = json!({"index": i, "title": d.display_title(), "sheets": d.wb.sheets.iter().map(|s| s.name.clone()).collect::<Vec<_>>(), "warnings": warnings});
+    let mut out = json!({"index": i, "title": d.display_title(), "sheets": d.wb.sheets.iter().map(|s| s.name.clone()).collect::<Vec<_>>(), "warnings": warnings, "barWarnings": bar});
     if let Some(repair) = &repair {
         out["repaired"] = json!(true);
         out["lost"] = crate::nexus_repair::lost(repair);

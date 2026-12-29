@@ -61,8 +61,9 @@ fn workbook(
     // The page names all of its sheets, or only the first one is sure.
     let each = names.len() == tables.len();
     let first = names.first().map_or(stem, String::as_str);
-    for (i, PageTable { rows, cut }) in tables.into_iter().enumerate() {
+    for (i, PageTable { rows, cut, widths }) in tables.into_iter().enumerate() {
         let (mut sheet, said) = sheet(&mut wb, &rows, reading)?;
+        crate::nexus_web_columns::set(&mut sheet, &widths);
         let name = names.get(i).filter(|_| each).map_or(first, String::as_str);
         if i == 0 {
             if let Some(name) = free_name(&wb, name, Some(0)) {
@@ -133,10 +134,10 @@ pub(crate) fn sheet(wb: &mut Workbook, rows: &[Vec<HtmlCell>], reading: Reading)
     Ok((sheet, report.warnings))
 }
 
-/// Data › From Web: `rows` on a new sheet called `name`, as a table.
-pub(crate) fn import(s: &mut Session, rows: &[Vec<HtmlCell>], name: Option<&str>, locale: Locale) -> Result<Json> {
+/// Data › From Web: `page` on a new sheet called `name`, as a table.
+pub(crate) fn import(s: &mut Session, page: &PageTable, name: Option<&str>, locale: Locale) -> Result<Json> {
     let mut read = Workbook::new();
-    let (table, _) = sheet(&mut read, rows, Reading { as_text: false, locale })?;
+    let (table, _) = sheet(&mut read, &page.rows, Reading { as_text: false, locale })?;
     let Some(used) = table.used_range() else { return Err(EngineError::Other("Nothing to import.".into())) };
     let made = s.execute("home.insertSheet", json!({"name": name})).or_else(|_| s.execute("home.insertSheet", json!({})))?;
     crate::cmd::edit(s, |cx| {
@@ -150,7 +151,13 @@ pub(crate) fn import(s: &mut Session, rows: &[Vec<HtmlCell>], name: Option<&str>
     })?;
     let range = RangeRef::new(CellRef::new(0, 0), used.end);
     let _ = s.execute("insert.table", json!({"range": range.a1(), "header": true}));
-    let _ = s.execute("home.autofitColumnWidth", json!({"cols": RangeRef::cols(0, used.end.col).a1()}));
+    let measure = s.text_width.clone();
+    crate::cmd::edit(s, |cx| {
+        let at = cx.sheet_index();
+        crate::nexus_web_columns::set(cx.sheet_mut(at)?, &page.widths);
+        crate::nexus_web_columns::fit(&mut cx.wb, at, measure.as_ref());
+        Ok(())
+    })?;
     Ok(json!({"sheet": made["name"], "rows": used.end.row + 1, "cols": used.end.col + 1}))
 }
 
