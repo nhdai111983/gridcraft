@@ -49,6 +49,7 @@ pub mod macro_editor;
 pub mod macro_ui;
 pub mod nexus;
 mod nexus_announce;
+mod nexus_author;
 mod nexus_button_row;
 mod nexus_combo;
 pub mod nexus_errors;

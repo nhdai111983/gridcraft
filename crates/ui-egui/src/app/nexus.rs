@@ -122,6 +122,7 @@ impl SheetApp {
         if self.session.sheet_name_prefix != prefix {
             self.session.sheet_name_prefix = prefix.to_string();
         }
+        crate::nexus_author::settle(self);
         // Workbooks show in the interface language's regional format (vi-VN: 1.234,5, dd/mm/yyyy);
         // cheap when nothing changed, and an undone step that comes back with another locale gets
         // this one again.
