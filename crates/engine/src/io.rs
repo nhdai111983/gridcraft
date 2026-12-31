@@ -1062,7 +1062,8 @@ pub fn write_file(path: &str, bytes: &[u8]) -> Result<()> {
         opts.mode(0o644);
     }
     // NexusOffice: a file left by a save that was cut short doesn't stop this one.
-    let (tmp, mut f) = crate::nexus_save::temporary(path, &opts).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
+    let (tmp, mut f) = crate::nexus_save::temporary(path, &opts)
+        .map_err(|e| EngineError::Other(format!("{path}: {e}{}", crate::nexus_save::refused_by_folder(&e))))?;
     // The replacement belongs to the saving user's primary group: restore the old file's group and
     // then its mode. When the group can't be restored its access is dropped rather than handed to a
     // different group; failing to read that back is a failed save.
