@@ -23,6 +23,8 @@ mod nexus_open_warnings;
 mod nexus_paper;
 mod nexus_picture_formats;
 pub mod nexus_repair;
+#[cfg(not(target_arch = "wasm32"))]
+mod nexus_save;
 pub mod nexus_templates_vi;
 mod nexus_typed;
 pub mod nexus_vn_legacy;
