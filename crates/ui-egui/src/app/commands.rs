@@ -4,6 +4,13 @@ use super::{
 };
 use crate::{FileDialogRequest, file_dialogs};
 
+/// NexusOffice: what the save command `id` says about its error `e` in Vietnamese, when it is one of
+/// the drive or the folder.
+fn save_failed(language: i18n::Language, id: &str, e: &str) -> Option<String> {
+    let save = matches!(id, "file.save" | "file.saveAs") && language == i18n::Language::Vi;
+    save.then(|| crate::nexus_errors::save_failed_vi(None, &clean_error(e))).flatten()
+}
+
 impl SheetApp {
     /// Runs an engine command (or a UI command) and handles UI requests it makes.
     pub fn run(&mut self, id: &str, params: Json) -> Result<Json, String> {
@@ -227,7 +234,14 @@ impl SheetApp {
         match self.run(id, params) {
             // A refused cell draft already shows its own message (with the rule's title).
             Err(e) if self.message.as_ref().is_some_and(|(_, m)| *m == e) => {}
-            Err(e) => self.alert(e),
+            // NexusOffice: a save that failed says that the work is still there and what to do.
+            Err(e) => match save_failed(self.ui.language, id, &e) {
+                Some(said) => {
+                    self.follow_active_window();
+                    self.message = Some((crate::nexus::APP_NAME.into(), crate::nexus_errors::verbatim(&said)));
+                }
+                None => self.alert(e),
+            },
             Ok(_) => {}
         }
     }

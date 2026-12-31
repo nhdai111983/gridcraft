@@ -194,25 +194,30 @@ mod font_tests {
     use gridcraft_engine::Session;
     use gridcraft_engine::core::{CellRef, RangeRef};
 
-    use crate::fonts::{TEST_LOCK, is_bound, role_key, set_bound};
+    use crate::fonts::role_key;
+    use crate::nexus_fonts::{apart, is_bound, set_bound};
 
     /// File › Home draws other workbooks in the background: the fonts the open workbook's cells
-    /// are drawn in stay bound, and stay bound to it alone.
+    /// are drawn in stay bound, and stay bound to it alone. The open workbook's list is one apart
+    /// here too: other tests write the app's own at any time.
     #[test]
     fn a_picture_leaves_the_apps_bound_fonts_alone() {
-        let _guard = TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let cell = role_key("A Font Of The Open Workbook", false, false);
-        set_bound([cell.clone(), crate::theme::CELL.to_owned()]);
-        let picture = std::thread::spawn(|| {
+        let kept = apart(|| {
+            set_bound(vec![cell.clone(), crate::theme::CELL.to_owned()]);
             let mut session = Session::new();
             session.new_workbook();
             let mut app = crate::SheetApp::new(session, crate::Services::default());
             app.use_prepared_fonts();
-            app.picture_of(RangeRef::new(CellRef::new(0, 0), CellRef::new(3, 3)), 1.0).is_ok()
+            let picture = app.picture_of(RangeRef::new(CellRef::new(0, 0), CellRef::new(3, 3)), 1.0);
+            assert!(picture.is_ok(), "a picture was made");
+            (is_bound(&cell), is_bound(crate::theme::MONO))
         });
-        assert!(picture.join().unwrap(), "a picture was made");
-        let kept = (is_bound(&cell), is_bound(crate::theme::MONO));
-        set_bound([]);
         assert_eq!(kept, (true, false), "the open workbook's font, and none of the picture's own");
+        let own = apart(|| {
+            let _ = crate::theme::pinned_font_definitions();
+            is_bound(crate::theme::MONO)
+        });
+        assert!(own, "what the picture's fonts bind goes to the picture's list");
     }
 }
