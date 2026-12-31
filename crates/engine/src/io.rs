@@ -1043,7 +1043,6 @@ pub fn write_file(path: &str, bytes: &[u8]) -> Result<()> {
     // path (planted by another local user) makes the save fail instead of truncating the
     // link's target; and it inherits the destination's access restrictions, so saving a
     // private workbook doesn't widen who can read it.
-    let tmp = format!("{path}.sctmp");
     let prior_meta = std::fs::metadata(path).ok();
     let prior = prior_meta.as_ref().map(std::fs::Metadata::permissions);
     let mut opts = std::fs::OpenOptions::new();
@@ -1062,10 +1061,8 @@ pub fn write_file(path: &str, bytes: &[u8]) -> Result<()> {
         use std::os::unix::fs::OpenOptionsExt;
         opts.mode(0o644);
     }
-    let mut f = opts.open(&tmp).map_err(|e| {
-        let _ = std::fs::remove_file(&tmp);
-        EngineError::Other(format!("{path}: {e}"))
-    })?;
+    // NexusOffice: a file left by a save that was cut short doesn't stop this one.
+    let (tmp, mut f) = crate::nexus_save::temporary(path, &opts).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
     // The replacement belongs to the saving user's primary group: restore the old file's group and
     // then its mode. When the group can't be restored its access is dropped rather than handed to a
     // different group; failing to read that back is a failed save.
@@ -1095,7 +1092,7 @@ pub fn write_file(path: &str, bytes: &[u8]) -> Result<()> {
         EngineError::Other(format!("{path}: {e}"))
     })?;
     drop(f);
-    std::fs::rename(&tmp, path).map_err(|e| {
+    crate::nexus_save::replace(&tmp, std::path::Path::new(path)).map_err(|e| {
         // A write or rename that fails (full disk, the workbook locked by another app) leaves
         // no temporary file beside the user's workbook.
         let _ = std::fs::remove_file(&tmp);
