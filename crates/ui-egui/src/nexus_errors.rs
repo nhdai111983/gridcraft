@@ -354,6 +354,9 @@ pub fn io_error_vi(message: &str) -> Option<String> {
     })
 }
 
+/// What the writer adds to an "access denied" from Windows when it is the folder that refuses.
+const FOLDER_REFUSES: &str = ". This folder doesn't let the app create files in it";
+
 /// Why a save can't be made, when the person can do something about it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum SaveTrouble {
@@ -361,15 +364,20 @@ enum SaveTrouble {
     Full,
     Denied,
     Busy,
+    /// Windows says "access denied" for a file another program has open, and for a folder that
+    /// lets nothing be replaced.
+    BusyOrDenied,
 }
 
 impl SaveTrouble {
     /// What the system's error `code` means for a save: other numbers on Windows than elsewhere.
-    fn of(code: i64, windows: bool) -> Option<Self> {
+    /// `folder`: the new file could not even be made beside the old one.
+    fn of(code: i64, windows: bool, folder: bool) -> Option<Self> {
         Some(match (windows, code) {
             // The folder, the drive or the network place it is on is gone.
             (true, 2 | 3 | 15 | 20 | 21 | 53 | 55 | 59 | 64 | 67 | 121 | 1167 | 1222 | 1231 | 1232) | (false, 2 | 6 | 19) => Self::NoFolder,
             (true, 39 | 112) | (false, 28) => Self::Full,
+            (true, 5) if !folder => Self::BusyOrDenied,
             (true, 5 | 19) | (false, 1 | 13 | 30) => Self::Denied,
             (true, 32 | 33 | 1224) | (false, 16 | 26) => Self::Busy,
             _ => return None,
@@ -385,6 +393,10 @@ impl SaveTrouble {
             Self::Full => ("ổ đĩa đã đầy", "xóa bớt tệp rồi bấm Lưu, hoặc dùng Lưu thành để lưu sang ổ khác"),
             Self::Denied => ("không được phép ghi vào thư mục này", "dùng Lưu thành để lưu chỗ khác"),
             Self::Busy => ("tệp đang mở ở chương trình khác", "đóng tệp ở đó rồi bấm Lưu, hoặc dùng Lưu thành để lưu chỗ khác"),
+            Self::BusyOrDenied => (
+                "tệp có thể đang mở ở chương trình khác, hoặc thư mục không cho ghi",
+                "đóng tệp ở chương trình kia rồi bấm Lưu, hoặc dùng Lưu thành để lưu chỗ khác",
+            ),
         }
     }
 }
@@ -401,10 +413,11 @@ fn said_of_save(name: Option<&str>, error: &str, windows: bool) -> Option<String
     let at = error.rfind("(os error ")?;
     let (before, rest) = (error.get(..at)?, error.get(at + "(os error ".len()..)?);
     let (code, after) = rest.split_once(')')?;
-    if !after.trim_matches(['.', ' ']).is_empty() {
+    let folder = after == FOLDER_REFUSES;
+    if !(folder || after.trim_matches(['.', ' ']).is_empty()) {
         return None;
     }
-    let (why, what_now) = SaveTrouble::of(code.trim().parse().ok()?, windows)?.words();
+    let (why, what_now) = SaveTrouble::of(code.trim().parse().ok()?, windows, folder)?.words();
     log::warn!("a save failed: {error}");
     let path = name.or_else(|| before.rfind(": ").and_then(|end| before.get(..end))).unwrap_or_default();
     // Either separator: a Windows path is written with `\` whatever system reads the message.
@@ -427,7 +440,8 @@ mod tests {
             (&[2], false, "không thấy thư mục", "cắm lại"),
             (&[39, 112], true, "đã đầy", "xóa bớt"),
             (&[28], false, "đã đầy", "xóa bớt"),
-            (&[5, 19], true, "không được phép ghi", "Lưu thành"),
+            (&[19], true, "không được phép ghi", "Lưu thành"),
+            (&[5], true, "có thể đang mở ở chương trình khác, hoặc thư mục không cho ghi", "đóng tệp"),
             (&[1, 13, 30], false, "không được phép ghi", "Lưu thành"),
             (&[32, 33], true, "chương trình khác", "đóng tệp"),
         ] {
@@ -439,6 +453,14 @@ mod tests {
             }
         }
         assert_eq!(says(9999, true), None, "said as any other error");
+        assert_eq!(says(5, false), None, "elsewhere 5 is a failing drive");
+        // The folder refuses the new file itself: nothing is open anywhere.
+        let refused = said_of_save(None, &format!("C:\\Sổ sách\\a.x: Từ chối. (os error 5){FOLDER_REFUSES}"), true).unwrap_or_default();
+        assert!(refused.contains("không được phép ghi vào thư mục") && !refused.contains("chương trình khác"), "{refused}");
+        assert!(include_str!("../../engine/src/nexus_save.rs").contains(FOLDER_REFUSES), "the writer says it otherwise");
+        // An export that is refused so says what it said.
+        let export = "/a/b.pdf: Permission denied (os error 13)";
+        assert_eq!(tr_error(VI, &format!("{export}{FOLDER_REFUSES}")), tr_error(VI, export));
         assert_eq!(said_of_save(None, "Sorting isn't allowed", false), None);
         assert!(said_of_save(Some("/a/b.xlsx"), "No such file (os error 2)", false).is_some_and(|said| said.contains("“b.xlsx”")));
     }

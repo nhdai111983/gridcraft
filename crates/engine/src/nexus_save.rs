@@ -42,6 +42,16 @@ pub(crate) fn temporary(path: &str, options: &OpenOptions) -> io::Result<(PathBu
     Err(last)
 }
 
+/// What to add to the refusal `e` of a new file beside the old one: on Windows "access denied" (5)
+/// is also what a file open in another program gives, and here it is the folder.
+pub(crate) fn refused_by_folder(e: &io::Error) -> &'static str {
+    folder_refusal(e, cfg!(windows))
+}
+
+fn folder_refusal(e: &io::Error, windows: bool) -> &'static str {
+    if windows && e.raw_os_error() == Some(5) { ". This folder doesn't let the app create files in it" } else { "" }
+}
+
 /// How often, and after how long, a file that is busy is tried again.
 const BUSY_RETRIES: u32 = 4;
 const BUSY_WAIT: Duration = Duration::from_millis(120);
@@ -89,6 +99,14 @@ mod tests {
         let mut names: Vec<String> = std::fs::read_dir(dir).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
         names.sort();
         names
+    }
+
+    /// Only Windows' "access denied" needs telling apart from a file open elsewhere.
+    #[test]
+    fn a_folder_that_refuses_is_named() {
+        let denied = io::Error::from_raw_os_error(5);
+        assert!(folder_refusal(&denied, true).contains("folder") && folder_refusal(&denied, false).is_empty());
+        assert!(folder_refusal(&io::Error::from_raw_os_error(112), true).is_empty());
     }
 
     /// The app was closed in the middle of a save: the next one works at once, and leaves that
