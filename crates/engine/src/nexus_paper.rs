@@ -24,7 +24,13 @@ pub(crate) fn on_usual_paper(mut sheet: Sheet, locale: Locale) -> Sheet {
 
 /// Every sheet of a workbook just made, on the paper used where its locale is.
 pub(crate) fn all_on_usual_paper(wb: &mut Workbook) {
-    let paper = usual(wb.locale);
+    all_on_paper_of(wb, wb.locale);
+}
+
+/// Every sheet of a workbook read from a file that has no paper to say (a CSV file, a web page), on
+/// the paper used where `locale` is.
+pub(crate) fn all_on_paper_of(wb: &mut Workbook, locale: Locale) {
+    let paper = usual(locale);
     for sheet in wb.sheets.iter_mut().filter(|sheet| sheet.print.paper != paper) {
         Arc::make_mut(sheet).print.paper = paper.to_owned();
     }

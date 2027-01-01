@@ -1052,6 +1052,11 @@ dependencies = [
 name = "craft-pdf"
 version = "0.1.0"
 source = "git+https://github.com/storytold/craft-libs?rev=a20dfd1623709b0bd9830106d3a92a1a443902e3#a20dfd1623709b0bd9830106d3a92a1a443902e3"
+dependencies = [
+ "craft-stream-codecs",
+ "flate2",
+ "thiserror 2.0.21",
+]
 
 [[package]]
 name = "craft-print"
@@ -2296,8 +2301,10 @@ version = "0.19.1"
 dependencies = [
  "craft-csv",
  "craft-gridcraft-format",
+ "craft-pdf",
  "craft-proof",
  "craft-xml",
+ "epaint_default_fonts",
  "gridcraft-calc",
  "gridcraft-chart",
  "gridcraft-core",
@@ -2313,6 +2320,7 @@ dependencies = [
  "log",
  "serde",
  "serde_json",
+ "skrifa",
  "thiserror 2.0.21",
  "unicode-segmentation",
  "web-time",

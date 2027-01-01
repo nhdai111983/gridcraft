@@ -254,7 +254,8 @@ fn raised_text_shift(st: &Style) -> f32 {
 
 /// Where the first of `n` lines, `line_h` apart, has its baseline in a cell `h` high from `y`.
 /// `extents` are the text's own ascent and descent when it needs a face beyond the standard ones.
-fn first_baseline(align: VAlign, (y, h, pad): (f32, f32, f32), size: f32, extents: Option<(f32, f32)>, line_h: f32, n: f32) -> f32 {
+/// `size` is the font's, and how much of it is above the baseline.
+fn first_baseline(align: VAlign, (y, h, pad): (f32, f32, f32), (size, top): (f32, f32), extents: Option<(f32, f32)>, line_h: f32, n: f32) -> f32 {
     if let Some((ascent, descent)) = extents {
         match align {
             VAlign::Top => y + pad + ascent,
@@ -263,7 +264,7 @@ fn first_baseline(align: VAlign, (y, h, pad): (f32, f32, f32), size: f32, extent
         }
     } else {
         match align {
-            VAlign::Top => y + pad + size * 0.8,
+            VAlign::Top => y + pad + size * top,
             VAlign::Center | VAlign::Justify | VAlign::Distributed => y + (h - n * line_h) / 2.0 + line_h * 0.5 + size * 0.33,
             VAlign::Bottom => y + h - pad - size * 0.22 - (n - 1.0) * line_h,
         }
@@ -345,7 +346,11 @@ pub(super) fn draw_text(pg: &mut Page, b: &Block, placement: TextPlacement<'_>) 
         .map(|(ascent, descent)| (ascent.max(size * 0.8), descent.max(size * 0.22)));
     let line_h = extents.map_or(size * 1.2, |(ascent, descent)| (ascent + descent + size * 0.2).max(size * 1.2));
     let n = lines.len().max(1) as f32;
-    let first_baseline = first_baseline(st.align.v, (y, h, pad), size, extents, line_h, n) + raised_text_shift(st) * line_size;
+    // NexusOffice: in an embedded face, a capital with a hat and a tone (Ấ) is taller than the
+    // letters the standard fonts have.
+    let tallest = gridcraft_pdf::nexus_faces::tallest(font);
+    let first_baseline =
+        first_baseline(st.align.v, (y, h, pad), (size, tallest.unwrap_or(0.8)), extents, line_h, n) + raised_text_shift(st) * line_size;
     // Overflow into empty neighbours (single-line text, not merged).
     // Center Across Selection spans the empty Center Across cells to its right; the text stays within that run.
     let spans = st.align.h == HAlign::CenterAcross && !wrap && !merged && rot == 0;
@@ -358,7 +363,9 @@ pub(super) fn draw_text(pg: &mut Page, b: &Block, placement: TextPlacement<'_>) 
     let clip_l = clip_l.max(limits.0);
     let clip_r = clip_r.min(limits.1);
     pg.save();
-    pg.clip_rect(b.text_x(clip_l, clip_r - clip_l), y, (clip_r - clip_l).max(0.0), h);
+    // Its tone may stand a little over the row.
+    let over = tallest.filter(|_| !merged && !wrap && !rotated).map_or(0.0, |top| ((top + 0.22) * size + pad - h).clamp(0.0, size * 0.2));
+    pg.clip_rect(b.text_x(clip_l, clip_r - clip_l), y - over, (clip_r - clip_l).max(0.0), h + over);
     if rotated {
         // Rotated text: anchored at the bottom-left (upward) or top-left (downward) of the cell.
         // Wrapped lines stack rightward for upward text and leftward for downward text, so

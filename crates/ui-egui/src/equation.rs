@@ -105,7 +105,7 @@ fn preview(ctx: &egui::Context, id: egui::Id, source: &str) -> Preview {
     if let Some(p) = ctx.data(|d| d.get_temp::<Preview>(id)).filter(|p| p.source == source) {
         return p;
     }
-    let p = Preview { source: source.to_string(), result: gridcraft_engine::math::layout(source).map(Arc::new) };
+    let p = Preview { source: source.to_string(), result: gridcraft_engine::model::layout_equation(source).map(Arc::new) };
     ctx.data_mut(|d| d.insert_temp(id, p.clone()));
     p
 }
