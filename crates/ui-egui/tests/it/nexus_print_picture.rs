@@ -16,10 +16,13 @@ type Harness = egui_kittest::Harness<'static, SheetApp>;
 const BUILDING: &str = "Đang dựng trang…";
 const SIMPLE: &str = "Bản xem trước đơn giản, bản in có đủ viền và biểu đồ.";
 
+/// The PDF, the page and the width.
+type Asked = (Arc<Vec<u8>>, usize, u32);
+
 /// A host that draws pages: what it was asked, and what it answers.
 #[derive(Clone)]
 struct Host {
-    asked: Rc<RefCell<Vec<(Arc<Vec<u8>>, usize, u32)>>>,
+    asked: Rc<RefCell<Vec<Asked>>>,
     /// How many times it says it is still drawing first.
     slow: Rc<RefCell<usize>>,
     fails: bool,
