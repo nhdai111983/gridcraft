@@ -446,7 +446,7 @@ impl Face {
     }
 
     fn measured(mut self) -> Self {
-        let top = ['Ấ', 'Ẩ', 'Ẵ', 'Ỗ'].iter().filter_map(|c| self.outline(*c).bounds()).fold(0.0_f32, |top, b| top.max(b[3]));
+        let top = ['Ấ', 'Ẩ', 'Ắ', 'Ẳ', 'Ẵ', 'Ỗ', 'Ổ'].iter().filter_map(|c| self.outline(*c).bounds()).fold(0.0_f32, |top, b| top.max(b[3]));
         self.tallest = (top / f32::from(self.units_per_em)).clamp(0.8, 1.6);
         self
     }
@@ -584,17 +584,31 @@ impl Face {
         // The horn of ơ and ư is beside the letter: the tone stands over the letter alone.
         let plain_width = self.letter(hornless(base)).bounds().map_or(right - left, |[l, _, r, _]| r - l);
         let middle = left + plain_width.min(right - left) / 2.0 - (ml + mr) / 2.0;
-        let gap = 0.055 * em;
+        // A tone in the bowl of a breve needs less room than one over a letter.
+        let gap = if matches!(base, 'ă' | 'Ă') { 0.02 } else { 0.055 } * em;
         // On a pointed hat the tone stands at its right, which keeps the letter in its line.
         let pointed = matches!(base, 'â' | 'ê' | 'ô' | 'Â' | 'Ê' | 'Ô') && matches!(tone, Tone::Grave | Tone::Acute | Tone::Hook);
         let (dx, dy) = match tone {
             // Beside the tail of a y.
             Tone::Dot if base == 'y' => (middle + 0.18 * em, -gap - mu),
-            Tone::Dot => (middle, bottom.min(0.0) - gap - mu),
+            Tone::Dot => (middle, bottom.min(0.0) - 0.055 * em - mu),
             _ if pointed => (middle + 0.21 * em, top - 0.09 * em - md),
             _ => (middle, top + gap - md),
         };
-        letter.with(mark.placed(1.0, dx, dy))
+        self.within_the_line(letter.with(mark.placed(1.0, dx, dy)))
+    }
+
+    /// A capital with two marks made no taller than a line has room for: what stands over the letter is
+    /// made lower, as faces drawn with Vietnamese in mind do.
+    fn within_the_line(&self, outline: Outline) -> Outline {
+        let Some([_, _, _, capital]) = self.letter('H').bounds() else { return outline };
+        let most = 0.98 * f32::from(self.units_per_em);
+        let top = outline.bounds().map_or(0.0, |bounds| bounds[3]);
+        if top <= most || capital >= most {
+            return outline;
+        }
+        let lower = |y: f32| if y > capital { capital + (y - capital) * (most - capital) / (top - capital) } else { y };
+        Outline::of(outline.contours.into_iter().map(|contour| contour.into_iter().map(|(x, y, on)| (x, lower(y), on)).collect()).collect())
     }
 }
 

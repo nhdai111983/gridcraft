@@ -147,3 +147,35 @@ fn a_text_file_prints_on_the_region_s_paper() {
     assert!((vietnam.0 - 595.3).abs() < 1.0 && (vietnam.1 - 841.9).abs() < 1.0, "A4: {vietnam:?}");
     assert!((america.0 - 612.0).abs() < 1.0 && (america.1 - 792.0).abs() < 1.0, "Letter: {america:?}");
 }
+
+/// On a computer with no fonts the letters are put together from the interface font's.
+#[test]
+fn without_any_font_installed_every_letter_is_whole_and_fits_its_row() {
+    use gridcraft_pdf::nexus_faces::{Embedding, embedding};
+    const LETTERS: [&str; 12] =
+        ["aàáảãạ", "ăằắẳẵặ", "âầấẩẫậ", "eèéẻẽẹ", "êềếểễệ", "iìíỉĩị", "oòóỏõọ", "ôồốổỗộ", "ơờớởỡợ", "uùúủũụ", "ưừứửữự", "yỳýỷỹỵ"];
+    let with = Embedding { fallback: epaint_default_fonts::UBUNTU_LIGHT, compose: str::to_owned, folders: Some(Vec::new()) };
+    let all = format!("{0}{1}đĐ₫", LETTERS.concat(), LETTERS.concat().to_uppercase());
+    let pdf = embedding(with, || {
+        let mut doc = gridcraft_pdf::PdfDoc::new();
+        doc.add_page(900.0, 100.0).text(10.0, 50.0, 10.0, gridcraft_pdf::Font::Helvetica, [0, 0, 0], &all);
+        doc.finish().unwrap()
+    });
+    let file = read(&pdf);
+    assert_eq!(file.texts(), [all]);
+    let font = file.fonts.values().next().unwrap();
+    let bounds = |c: char| font.glyphs[&u16::try_from(u32::from(c)).unwrap()].0.unwrap_or_else(|| panic!("{c} is blank"));
+    for group in LETTERS.iter().flat_map(|group| [(*group).to_owned(), group.to_uppercase()]) {
+        let letters: Vec<char> = group.chars().collect();
+        let plain = bounds(letters[0]);
+        for tone in &letters[1..5] {
+            let toned = bounds(*tone);
+            // An i has its dot where the tone goes.
+            assert!(toned[3] > plain[3] || letters[0] == 'i', "{tone} has its tone");
+            assert!(toned[3] <= 1000.0, "{tone} is no taller than a row: {toned:?}");
+        }
+        // A small y has it beside its tail, the others under the letter.
+        let dotted = bounds(letters[5]);
+        assert!(if letters[0] == 'y' { dotted != plain } else { dotted[1] < plain[1].min(0.0) }, "{} has its dot", letters[5]);
+    }
+}
