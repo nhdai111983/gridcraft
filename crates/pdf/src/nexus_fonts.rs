@@ -161,7 +161,7 @@ fn face_at(at: &mut impl FnMut(u32, u32) -> Option<Vec<u8>>, offset: u32, path: 
     let count = word16(&at(offset, 12)?, 4)?.min(MAX_TABLES);
     let list = at(offset.checked_add(12)?, u32::from(count) * 16)?;
     let place = |tag: &[u8; 4]| {
-        let entry = list.chunks_exact(16).find(|entry| entry.starts_with(tag))?;
+        let entry = list.as_chunks::<16>().0.iter().find(|entry| entry.starts_with(tag))?;
         Some((word32(entry, 8)?, word32(entry, 12)?)).filter(|(_, len)| *len <= MAX_TABLE)
     };
     let (start, len) = place(b"name")?;
