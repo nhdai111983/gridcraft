@@ -24,6 +24,7 @@ mod nexus_chart_text_columns;
 mod nexus_csv_cut;
 mod nexus_open_titles;
 mod nexus_paper;
+mod nexus_pdf_text;
 mod nexus_picture_formats;
 mod nexus_web_page;
 mod offset_overflow;

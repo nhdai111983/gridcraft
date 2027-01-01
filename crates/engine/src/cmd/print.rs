@@ -5,7 +5,7 @@
 //! manual breaks, repeated title rows/columns, headings, Fit To and centring, and the pages follow
 //! the sheet's page order ("down, then over" by default, or "over, then down"). Each page is
 //! drawn into a PDF with `gridcraft-pdf`: fills, gridlines, borders, formatted text (fonts mapped
-//! to the standard 14 PDF fonts), merged cells, wrapping, overflow into empty neighbours,
+//! to the standard 14 PDF fonts, or embedded where those lack a letter: `nexus_faces`), merged cells, wrapping, overflow into empty neighbours,
 //! conditional formats, table styles, charts, images, shapes and sparklines. Headers and footers
 //! support `&L`/`&C`/`&R` sections and the `&P &N &D &T &A &F &Z` codes.
 
@@ -26,6 +26,7 @@ use super::{
 mod draw;
 mod header_footer;
 mod layout;
+mod nexus_faces;
 mod objects;
 mod text;
 
@@ -164,6 +165,10 @@ const MISSING_ARABIC_FONT: &str = "Some Arabic text could not be drawn in this P
 
 /// Renders laid-out sheets to a PDF.
 pub fn render_pdf(wb: &Workbook, layouts: &[SheetLayout], file: &str, path: &str) -> Result<RenderedPdf> {
+    nexus_faces::render(wb, layouts, || draw_pdf(wb, layouts, file, path))
+}
+
+fn draw_pdf(wb: &Workbook, layouts: &[SheetLayout], file: &str, path: &str) -> Result<RenderedPdf> {
     let mut doc = PdfDoc::new();
     doc.info.title = if wb.props.title.is_empty() { file.to_string() } else { wb.props.title.clone() };
     doc.info.author = wb.props.author.clone();

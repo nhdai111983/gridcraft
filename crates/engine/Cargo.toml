@@ -30,6 +30,9 @@ gridcraft-math = { workspace = true }
 image = { workspace = true }
 icu_normalizer = { workspace = true }
 unicode-segmentation = "=1.13.3"
+# NexusOffice: the font bytes a PDF falls back on where no better font is installed (the app already
+# ships them; no UI code comes with it).
+epaint_default_fonts = { workspace = true }
 
 [dev-dependencies]
 gridcraft-xlsx = { workspace = true, features = ["test-support"] }
@@ -37,3 +40,6 @@ gridcraft-model = { workspace = true, features = ["test-support"] }
 zip = { workspace = true }
 # NexusOffice: reading back the chart parts a save writes.
 craft-xml = { workspace = true }
+# NexusOffice: reading back the fonts and the text of an exported PDF.
+craft-pdf = { workspace = true }
+skrifa = { workspace = true }

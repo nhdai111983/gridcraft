@@ -368,6 +368,7 @@ fn read_plain(name: &str, bytes: &[u8], cx: &OpenContext) -> Result<(Workbook, V
         Some(FileKind::Sylk) => {
             let (mut wb, warnings) = sylk::read(name, bytes)?;
             rename_first_sheet(&mut wb, name);
+            crate::nexus_paper::all_on_paper_of(&mut wb, cx.locale);
             Ok((wb, warnings))
         }
         Some(FileKind::Tsv) => {
@@ -376,12 +377,14 @@ fn read_plain(name: &str, bytes: &[u8], cx: &OpenContext) -> Result<(Workbook, V
             // Tab is what makes it a .tsv/.txt; saved as .csv it gets the CSV default.
             wb.csv_delimiter = None;
             rename_first_sheet(&mut wb, name);
+            crate::nexus_paper::all_on_paper_of(&mut wb, cx.locale);
             Ok((wb, text_warnings(report, cx)))
         }
         _ => {
             let opts = gridcraft_xlsx::CsvOptions { delimiter: 0, parse_values: !cx.csv_as_text, locale: cx.locale, ..Default::default() };
             let (mut wb, report) = gridcraft_xlsx::read_csv_with_report(bytes, &opts).map_err(|e| EngineError::Other(e.to_string()))?;
             rename_first_sheet(&mut wb, name);
+            crate::nexus_paper::all_on_paper_of(&mut wb, cx.locale);
             Ok((wb, text_warnings(report, cx)))
         }
     }
@@ -446,7 +449,8 @@ fn read_html_table(name: &str, kind: Option<FileKind>, bytes: &[u8], cx: &OpenCo
     let stem = std::path::Path::new(name).file_stem().and_then(std::ffi::OsStr::to_str).unwrap_or("Sheet1");
     // NexusOffice: every table, each on a sheet of its own.
     let read = crate::nexus_web_page::read(stem, &text, cx)?;
-    Some(read.map(|(wb, mut warnings)| {
+    Some(read.map(|(mut wb, mut warnings)| {
+        crate::nexus_paper::all_on_paper_of(&mut wb, cx.locale);
         if !matches!(kind, Some(FileKind::Html)) {
             warnings.insert(0, format!("'{name}' is a web page (HTML), not a workbook in the format its name says: its table was opened as a sheet. Save as .xlsx to keep your changes."));
         }

@@ -11,11 +11,22 @@
 //! - Coordinates are points with a **top-left origin** (y grows down); text `y` is the baseline.
 //!
 //! Streams are written uncompressed (images use the RunLengthDecode filter).
+//!
+//! NexusOffice: with [`nexus_faces::embedding`] on, Latin text is in embedded TrueType subsets
+//! instead, and streams of such a document are compressed.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 #![forbid(unsafe_code)]
 
 mod arabic;
 mod metrics;
+mod nexus_embed;
+pub mod nexus_faces;
+mod nexus_fonts;
+#[cfg(test)]
+mod nexus_read_back;
+#[cfg(test)]
+mod nexus_tests;
+mod nexus_truetype;
 mod symbol;
 
 pub use symbol::{symbol_code, symbol_width};
@@ -130,6 +141,8 @@ pub enum Font {
     CourierBoldOblique,
     /// Greek letters and mathematical symbols, in the font's own encoding.
     Symbol,
+    /// NexusOffice: a face of [`nexus_faces::embedding`], by its number there.
+    Embedded(u16),
 }
 
 /// How many fonts a document can use.
@@ -142,6 +155,8 @@ pub enum Family {
     Sans,
     Serif,
     Mono,
+    /// NexusOffice: a family of [`nexus_faces::embedding`], by its number there.
+    Named(u16),
 }
 
 impl Font {
@@ -164,7 +179,7 @@ impl Font {
     /// PostScript base font name.
     pub fn base_name(self) -> &'static str {
         match self {
-            Font::Helvetica => "Helvetica",
+            Font::Helvetica | Font::Embedded(_) => "Helvetica",
             Font::HelveticaBold => "Helvetica-Bold",
             Font::HelveticaOblique => "Helvetica-Oblique",
             Font::HelveticaBoldOblique => "Helvetica-BoldOblique",
@@ -186,11 +201,14 @@ impl Font {
 
     /// The face of `family` with the given weight and slant.
     pub fn styled(family: Family, bold: bool, italic: bool) -> Font {
+        if let Family::Named(number) = family {
+            return nexus_faces::styled(number, bold, italic).map_or_else(|| Font::styled(Family::Sans, bold, italic), Font::Embedded);
+        }
         match (family, bold, italic) {
-            (Family::Sans, false, false) => Font::Helvetica,
-            (Family::Sans, true, false) => Font::HelveticaBold,
-            (Family::Sans, false, true) => Font::HelveticaOblique,
-            (Family::Sans, true, true) => Font::HelveticaBoldOblique,
+            (Family::Sans | Family::Named(_), false, false) => Font::Helvetica,
+            (Family::Sans | Family::Named(_), true, false) => Font::HelveticaBold,
+            (Family::Sans | Family::Named(_), false, true) => Font::HelveticaOblique,
+            (Family::Sans | Family::Named(_), true, true) => Font::HelveticaBoldOblique,
             (Family::Serif, false, false) => Font::TimesRoman,
             (Family::Serif, true, false) => Font::TimesBold,
             (Family::Serif, false, true) => Font::TimesItalic,
@@ -204,7 +222,12 @@ impl Font {
 
     /// Picks a standard family for a font name: serif faces map to Times, monospaced ones to
     /// Courier, everything else to Helvetica.
+    /// NexusOffice: the family itself while embedding.
     pub fn family_for(name: &str) -> Family {
+        nexus_faces::family(name).map_or_else(|| Self::standard_family_for(name), Family::Named)
+    }
+
+    pub(crate) fn standard_family_for(name: &str) -> Family {
         let n = name.to_ascii_lowercase();
         const SERIF: [&str; 10] = ["times", "cambria", "georgia", "garamond", "serif", "book", "palatino", "baskerville", "tinos", "caladea"];
         const MONO: [&str; 8] = ["courier", "consolas", "mono", "menlo", "lucida console", "cousine", "code", "typewriter"];
@@ -220,6 +243,10 @@ impl Font {
     /// Whether this font can show `c` by itself (in its own encoding; for the text faces,
     /// without the CID fallback).
     pub fn can_encode(self, c: char) -> bool {
+        if let Some(has) = nexus_faces::has(self, c) {
+            return has;
+        }
+        nexus_faces::note(self, c.encode_utf8(&mut [0; 4]));
         match self {
             Font::Symbol => symbol_code(c).is_some(),
             _ => c == '?' || win_ansi(c) != b'?',
@@ -230,6 +257,9 @@ impl Font {
     pub fn char_width(self, c: char) -> u16 {
         if self == Font::Symbol {
             return symbol_code(c).and_then(symbol_width).unwrap_or(500);
+        }
+        if let Some(width) = nexus_faces::char_width(self, c) {
+            return width;
         }
         let table: Option<&[u16; 95]> = match self {
             Font::Helvetica | Font::HelveticaOblique => Some(&metrics::HELVETICA),
@@ -263,7 +293,7 @@ impl Font {
 /// not reordered right to left and holding no bidi controls. A prefix's width is then a running sum.
 pub fn width_is_char_sum(font: Font, text: &str, direction: TextDirection) -> bool {
     let direction = if direction == TextDirection::Context { direction.resolve(text) } else { direction };
-    !arabic::shaped(font, text) && arabic::is_logical_order(text, direction)
+    !nexus_faces::plainly(|| arabic::shaped(font, text)) && arabic::is_logical_order(text, direction) && nexus_faces::is_char_sum(text)
 }
 
 /// Width of `text` in points when set in `font` at `size` points.
@@ -276,11 +306,14 @@ pub fn text_width(font: Font, size: f32, text: &str) -> f32 {
 /// Width measured with the same base direction as drawing.
 pub fn text_width_with_direction(font: Font, size: f32, text: &str, direction: TextDirection) -> f32 {
     let direction = if direction == TextDirection::Context { direction.resolve(text) } else { direction };
-    if arabic::shaped(font, text) {
-        return arabic::layout(font, text, direction).map(|layout| layout.width * size / 1000.0).unwrap_or(0.0);
+    if nexus_faces::plainly(|| arabic::shaped(font, text)) {
+        return nexus_faces::plainly(|| arabic::layout(font, text, direction)).map(|layout| layout.width * size / 1000.0).unwrap_or(0.0);
     }
     // u64: a u32 sum overflows for ~8 million characters.
     let Ok(visual) = arabic::latin_visual(text, direction) else { return 0.0 };
+    if let Some(units) = nexus_faces::width(font, &visual) {
+        return units as f32 * size / 1000.0;
+    }
     let units: u64 = visual.chars().map(|c| u64::from(font.char_width(c))).sum();
     units as f32 * size / 1000.0
 }
@@ -523,6 +556,7 @@ pub struct Page {
     refused: u32,
     links: Vec<LinkAnnotation>,
     arabic: arabic::Subset,
+    embedded: nexus_embed::Used,
     error: Option<Error>,
     missing_arabic_font: bool,
 }
@@ -793,10 +827,10 @@ impl Page {
 
     /// Arabic ink extents with an explicit paragraph base direction.
     pub fn text_vertical_extents_with_direction(&mut self, font: Font, size: f32, text: &str, direction: TextDirection) -> Option<(f32, f32)> {
-        if !arabic::shaped(font, text) {
+        if !nexus_faces::plainly(|| arabic::shaped(font, text)) {
             return None;
         }
-        match arabic::vertical_extents(font, text, direction) {
+        match nexus_faces::plainly(|| arabic::vertical_extents(font, text, direction)) {
             Ok((ascent, descent)) => Some((ascent * size / 1000.0, descent * size / 1000.0)),
             Err(error) => {
                 self.error.get_or_insert(error);
@@ -832,7 +866,7 @@ impl Page {
         // Clockwise in y-down = counter-clockwise negated in PDF's y-up space.
         let matrix = format!("{} {} {} {} {} {}", n(cs), n(-sn), n(sn), n(cs), n(origin.x), n(self.y(origin.y)));
         let size = size.min(10_000.0);
-        let shaping = arabic::shaping(font, text);
+        let shaping = nexus_faces::plainly(|| arabic::shaping(font, text));
         self.missing_arabic_font |= shaping == arabic::Shaping::NoFont;
         if shaping == arabic::Shaping::Shaped {
             self.shaped_text(&matrix, size, font, color, text, direction);
@@ -845,7 +879,7 @@ impl Page {
         if self.saved.len() >= MAX_SAVE_DEPTH {
             return;
         }
-        let body = match self.arabic.text(font, text, size, direction) {
+        let body = match nexus_faces::plainly(|| self.arabic.text(font, text, size, direction)) {
             Ok(body) => body,
             Err(error) => {
                 self.error.get_or_insert(error);
@@ -873,6 +907,10 @@ impl Page {
                 return;
             }
         };
+        nexus_faces::note(font, &visual);
+        if let Some(runs) = nexus_faces::runs(font, &visual) {
+            return self.embedded_text(matrix, size, color, (visual != text).then_some(text), &runs);
+        }
         let fi = font.index();
         let size = n(size);
         let mut runs = String::new();
@@ -902,6 +940,35 @@ impl Page {
         self.set_fill(&mut s, color);
         let _ = write!(s, "BT\n{runs}ET");
         let s = if visual != text { format!("/Span << /ActualText {} >> BDC\n{s}\nEMC", arabic::unicode_string(text, true)) } else { s };
+        self.text_op(&s);
+    }
+
+    /// NexusOffice: a line in embedded faces. `source` is the text as it is read, when it is drawn
+    /// in another order.
+    fn embedded_text(&mut self, matrix: &str, size: f32, color: Rgb, source: Option<&str>, runs: &[nexus_faces::Run]) {
+        use nexus_faces::Run;
+        if runs.iter().any(|run| matches!(run, Run::Cid(_)))
+            && let Some(f) = self.fonts.get_mut(CID_FONT)
+        {
+            *f = true;
+        }
+        let (body, changes) = nexus_embed::show(runs, matrix, size, color, &mut self.embedded);
+        let mut s = String::new();
+        if changes {
+            s.push_str("q\n");
+            push_rgb(&mut s, color, false);
+            s.push('\n');
+        } else {
+            self.set_fill(&mut s, color);
+        }
+        s.push_str(&body);
+        if changes {
+            s.push_str("\nQ");
+        }
+        let s = match source {
+            Some(source) => format!("/Span << /ActualText {} >> BDC\n{s}\nEMC", arabic::unicode_string(source, true)),
+            None => s,
+        };
         self.text_op(&s);
     }
 
@@ -1030,6 +1097,7 @@ impl PdfDoc {
             saved: Vec::new(),
             refused: 0,
             arabic: arabic::Subset::default(),
+            embedded: nexus_embed::Used::default(),
             error: None,
             missing_arabic_font: false,
         });
@@ -1128,12 +1196,18 @@ impl PdfDoc {
                 out.object(*id, &format!("<< /Type /Font /Subtype /Type1 /BaseFont /{name}{enc} >>"))?;
             }
         }
+        // NexusOffice: one subset of each embedded face for the whole document.
+        let mut embedded = nexus_embed::Used::default();
+        for page in &self.pages {
+            embedded.extend(&page.embedded);
+        }
+        let embedded_fonts = embedded.write(&mut next, &mut out)?;
         // Images already written, by content hash: (page, image, object id). A hash match is
         // confirmed by comparing the pixels before an object is shared.
         let mut written: HashMap<u64, Vec<(usize, usize, u32)>> = HashMap::new();
         for (pi, ((page, content), links)) in self.pages.iter().zip(contents).zip(page_links).enumerate() {
             let arabic_fonts = page.arabic.write_objects(&mut next, &mut out)?;
-            let page_fonts = format!("{font_dict}{arabic_fonts}");
+            let page_fonts = format!("{font_dict}{embedded_fonts}{arabic_fonts}");
             let mut xobjects = String::new();
             for (k, img) in page.images.iter().enumerate() {
                 let known = written.get(&img.hash).and_then(|c| {
@@ -1175,7 +1249,7 @@ impl PdfDoc {
             let content_id = next;
             let page_id = next + 1;
             next += 2;
-            out.stream(content_id, "", content.as_bytes())?;
+            embedded.write_content(content_id, content.as_bytes(), &mut out)?;
             drop(content);
             let xo = if xobjects.is_empty() { String::new() } else { format!(" /XObject << {xobjects}>>") };
             let mut link_refs = String::new();

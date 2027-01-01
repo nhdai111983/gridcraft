@@ -1009,7 +1009,7 @@ impl EquationCache {
         if self.holds(src) {
             return false;
         }
-        self.store(src, gridcraft_math::layout(src).map(std::sync::Arc::new));
+        self.store(src, crate::layout_equation(src).map(std::sync::Arc::new));
         true
     }
 
