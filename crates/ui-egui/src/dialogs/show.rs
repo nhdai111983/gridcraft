@@ -194,7 +194,7 @@ pub fn show(app: &mut SheetApp, ctx: &egui::Context) {
         "find" => 520.0,
         "assignAction" => 440.0,
         "zoom" => 220.0,
-        "pageSetup" => 540.0,
+        "pageSetup" => super::nexus_page_setup::width(app, ctx),
         "pasteSpecial" => 480.0,
         _ => 380.0,
     };

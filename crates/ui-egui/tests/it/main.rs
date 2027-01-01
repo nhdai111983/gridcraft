@@ -94,6 +94,7 @@ mod nexus_open_warnings;
 mod nexus_page_setup;
 mod nexus_picture;
 mod nexus_pivot_create;
+mod nexus_print_picture;
 mod nexus_range_boxes;
 mod nexus_repair;
 mod nexus_ribbon_combos;

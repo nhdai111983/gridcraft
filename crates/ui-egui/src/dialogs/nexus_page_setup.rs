@@ -5,7 +5,7 @@
 //! The window sends only what the person saw or changed ([`params`]), as one
 //! `pageLayout.pageSetup`: one undo step. A page setting nobody touched stays as the file has it.
 
-use gridcraft_engine::cmd::print::{self, HfContext, PrintOptions};
+use gridcraft_engine::cmd::print::{self, HfContext, PrintJob, PrintOptions};
 use gridcraft_engine::core::{CellRef, Locale, RangeRef};
 use gridcraft_engine::model::{Orientation, PrintSettings};
 use serde_json::{Value as Json, json};
@@ -14,6 +14,7 @@ use super::show::{form_fields, ok_cancel};
 use super::{Dialog, Field, SheetApp};
 use crate::nexus_form as form;
 use crate::nexus_i18n::t;
+use crate::nexus_print_picture::Shown;
 use crate::theme::Tokens;
 
 mod codes;
@@ -178,7 +179,7 @@ pub(super) fn params(params: &mut Json) {
 }
 
 /// The window: its tabs, the shown one's fields, OK and Cancel.
-pub(super) fn show(app: &SheetApp, ui: &mut egui::Ui, d: &mut Dialog, confirm: &mut bool, open: &mut bool) {
+pub(super) fn show(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dialog, confirm: &mut bool, open: &mut bool) {
     ui.horizontal(|ui| {
         for (tab, label) in TABS {
             if ui.selectable_label(d.tab == tab, t(ui, label)).clicked() {
@@ -195,13 +196,87 @@ pub(super) fn show(app: &SheetApp, ui: &mut egui::Ui, d: &mut Dialog, confirm: &
     // pointer. What a short window has no room for is scrolled to.
     let room = ui.ctx().content_rect().height() - AROUND_TAB;
     let height = TAB_H.min(room.max(form::ROW_H));
-    egui::ScrollArea::vertical()
-        .id_salt(d.tab.clone())
-        .max_height(height)
-        .min_scrolled_height(height)
-        .auto_shrink([false, false])
-        .show(ui, |ui| tab(app, ui, d));
+    let beside = shows_page(app, ui.ctx());
+    ui.horizontal_top(|ui| {
+        let width = ui.available_width() - if beside { PAGE_W + PAGE_GAP } else { 0.0 };
+        egui::ScrollArea::vertical()
+            .id_salt(d.tab.clone())
+            .max_width(width)
+            .max_height(height)
+            .min_scrolled_height(height)
+            .auto_shrink([false, false])
+            .show(ui, |ui| ui.vertical(|ui| tab(app, ui, d)));
+        if beside {
+            ui.add_space(PAGE_GAP - ui.spacing().item_spacing.x);
+            page_beside(app, ui, d, height);
+        }
+    });
     ok_cancel(ui, confirm, open);
+}
+
+/// The room the printed page takes beside the tabs.
+pub(super) const PAGE_W: f32 = 236.0;
+const PAGE_GAP: f32 = 16.0;
+
+/// The window's width with no page beside the tabs.
+const WIDTH: f32 = 540.0;
+
+/// Whether the printed page shows beside the tabs: the host can draw it, and there is room.
+fn shows_page(app: &SheetApp, ctx: &egui::Context) -> bool {
+    app.services.page_picture.is_some() && ctx.content_rect().width() >= WIDTH + PAGE_GAP + PAGE_W + 40.0
+}
+
+/// The window's width.
+pub(super) fn width(app: &SheetApp, ctx: &egui::Context) -> f32 {
+    if shows_page(app, ctx) { WIDTH + PAGE_GAP + PAGE_W } else { WIDTH }
+}
+
+/// The first page as it prints with what the window says now.
+fn page_beside(app: &mut SheetApp, ui: &mut egui::Ui, d: &Dialog, height: f32) {
+    let print = settings(app);
+    let paper = d.values.get("paper").and_then(Json::as_str).unwrap_or(&print.paper);
+    let (short, long) = print::paper_size(paper);
+    let landscape = d.values.get("orientation").map_or(print.orientation == Orientation::Landscape, |o| o == "landscape");
+    let size = if landscape { egui::vec2(long, short) } else { egui::vec2(short, long) };
+    // Under the page is its number.
+    let scale = (PAGE_W / size.x).min((height - form::ROW_H).max(1.0) / size.y);
+    let pixels = (size.x * scale * ui.ctx().pixels_per_point()).round().clamp(1.0, 4096.0) as u32;
+    let (Some(draw), Some(doc)) = (app.services.page_picture.as_mut(), app.session.active()) else { return };
+    let job = PrintJob::new(doc, json!({"sheets": "active"})).with_setup(super::show::build_params(d));
+    let shown = app.setup_preview.show(ui.ctx(), draw, job, (0, pixels), true);
+    let tokens = Tokens::get(ui.ctx());
+    ui.allocate_ui_with_layout(egui::vec2(PAGE_W, height), egui::Layout::top_down(egui::Align::Center), |ui| {
+        ui.set_min_size(egui::vec2(PAGE_W, height));
+        let (rect, response) = ui.allocate_exact_size(size * scale, egui::Sense::hover());
+        let painter = ui.painter().clone();
+        painter.rect_filled(rect, 2.0, tokens.paper);
+        let say = |text: &str| {
+            let job = egui::text::LayoutJob::simple(text.to_owned(), crate::theme::ui_font(12.0), tokens.text_dim, rect.width() - 16.0);
+            let text = painter.layout_job(job);
+            painter.galley(rect.center() - text.size() / 2.0, text, tokens.text_dim);
+        };
+        let mut name = t(ui, "Preview").to_owned();
+        match &shown {
+            Shown::Picture { texture, pages } => {
+                let whole = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
+                painter.image(texture.id(), fit(texture.size_vec2(), rect), whole, egui::Color32::WHITE);
+                let number = t(ui, "Page {page} of {pages}").replace("{page}", "1").replace("{pages}", &pages.to_string());
+                name = format!("{name}: {number}");
+                ui.label(number);
+            }
+            Shown::Building => say(t(ui, "Building the page…")),
+            Shown::Failed => say(t(ui, "The page can't be shown.")),
+        }
+        painter.rect_stroke(rect, 2.0, egui::Stroke::new(1.0, tokens.input_border), egui::StrokeKind::Inside);
+        response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, &name));
+    });
+}
+
+/// `size` as large as `room` has place for, in its middle: the page before a turn of the paper keeps its
+/// shape until the new one is there.
+fn fit(size: egui::Vec2, room: egui::Rect) -> egui::Rect {
+    let scale = (room.width() / size.x.max(1.0)).min(room.height() / size.y.max(1.0));
+    egui::Rect::from_center_size(room.center(), size * scale)
 }
 
 /// The shown tab's own part of the window.
@@ -379,7 +454,11 @@ fn header_footer(app: &SheetApp, ui: &mut egui::Ui, d: &mut Dialog) {
         ui.label(egui::RichText::new(t(ui, "A header or footer holds at most 255 characters.")).small());
     }
     let specs = [text(d, 0), text(d, 1)];
-    preview(app, ui, &specs);
+    // The printed page beside the tabs shows them in place.
+    if !shows_page(app, ui.ctx()) || app.setup_preview.failed() {
+        preview(app, ui, &specs);
+        ui.label(egui::RichText::new(t(ui, crate::nexus_print_picture::SIMPLE)).small());
+    }
 }
 
 /// Puts the field `code` in `section` where the caret of its box is, and the caret after it.

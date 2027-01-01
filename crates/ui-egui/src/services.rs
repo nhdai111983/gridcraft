@@ -59,6 +59,9 @@ pub struct Services {
     /// NexusOffice: Data › From Web fetches the typed address here (the desktop sets
     /// [`crate::nexus_web_data::fetcher`]); without it the web app says it can't.
     pub fetch_page: Option<crate::nexus_web_data::FetchPage>,
+    /// NexusOffice: draws a page of a PDF, for the preview of File › Print and Page Setup. Without it
+    /// File › Print shows the cells' text alone, and says so.
+    pub page_picture: Option<crate::DrawPage>,
 }
 
 /// Shared queue of files read asynchronously (browser file picker, drag and drop).

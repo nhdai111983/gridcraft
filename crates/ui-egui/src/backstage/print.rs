@@ -1,6 +1,9 @@
+use gridcraft_engine::cmd::print::PrintJob;
+
 use super::{
     Align2, Backstage, Icon, Json, Outcome, Rect, Sense, SheetApp, Stroke, StrokeKind, Tokens, Ui, dim, json, pos2, square_button, theme, vec2,
 };
+use crate::nexus_print_picture::Shown;
 
 /// Builds the print scope and fit-to-page parameters, caches `file.printPreview` per document revision/options, and draws page thumbnails with navigation plus the print settings and Print action.
 pub(super) fn print(app: &mut SheetApp, ui: &mut Ui, bs: &mut Backstage, out: &mut Outcome) {
@@ -71,34 +74,60 @@ pub(super) fn print(app: &mut SheetApp, ui: &mut Ui, bs: &mut Backstage, out: &m
             let w = page.get("width").and_then(Json::as_f64).filter(|w| w.is_finite() && *w > 1.0).unwrap_or(612.0) as f32;
             let h = page.get("height").and_then(Json::as_f64).filter(|h| h.is_finite() && *h > 1.0).unwrap_or(792.0) as f32;
             let scale = (520.0 / h).min(440.0 / w);
-            let (rect, _) = ui.allocate_exact_size(vec2(w * scale, h * scale), Sense::hover());
+            let (rect, paper) = ui.allocate_exact_size(vec2(w * scale, h * scale), Sense::hover());
+            let picture = if (key.2, key.3) == (bs.print_all, bs.fit_to_page) {
+                page_picture(app, ui.ctx(), params, bs.preview_page, rect.width())
+            } else {
+                // Just changed beside the page: `params` are right in the next frame.
+                ui.ctx().request_repaint();
+                Shown::Building
+            };
             let p = ui.painter();
             p.rect_filled(rect.translate(vec2(2.0, 3.0)), 2.0, t.shadow);
             p.rect_filled(rect, 2.0, t.grid_bg);
             p.rect_stroke(rect, 2.0, Stroke::new(1.0, t.ribbon_border), StrokeKind::Inside);
-            if let Some(d) = app.session.active() {
-                paint_page(p, rect, w, page, &d.wb, &t);
+            match &picture {
+                Shown::Picture { texture, .. } => {
+                    p.image(texture.id(), rect.shrink(1.0), Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), egui::Color32::WHITE);
+                }
+                Shown::Building => {
+                    p.text(rect.center(), Align2::CENTER_CENTER, lang.tr("Building the page…"), theme::ui_font(13.0), t.text_dim);
+                }
+                Shown::Failed => {
+                    if let Some(d) = app.session.active() {
+                        paint_page(p, rect, w, page, &d.wb, &t);
+                    }
+                }
             }
+            let number =
+                lang.tr("Page {page} of {pages}").replace("{page}", &(bs.preview_page + 1).to_string()).replace("{pages}", &pages.len().to_string());
+            paper.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, format!("{}: {number}", lang.tr("Preview"))));
             let sheet = page.get("sheet").and_then(Json::as_str).unwrap_or("");
             let range = page.get("range").and_then(Json::as_str).unwrap_or("");
             ui.add_space(4.0);
             dim(ui, &format!("{sheet} · {range}"));
+            if matches!(picture, Shown::Failed) {
+                dim(ui, lang.tr(crate::nexus_print_picture::SIMPLE));
+            }
             ui.add_space(8.0);
             ui.horizontal(|ui| {
                 if ui.add_enabled(bs.preview_page > 0, egui::Button::new("◀")).on_hover_text(lang.tr("Previous page")).clicked() {
                     bs.preview_page = bs.preview_page.saturating_sub(1);
                 }
-                let text = lang
-                    .tr("Page {page} of {pages}")
-                    .replace("{page}", &(bs.preview_page + 1).to_string())
-                    .replace("{pages}", &pages.len().to_string());
-                ui.label(text);
+                ui.label(number);
                 if ui.add_enabled(bs.preview_page < last, egui::Button::new("▶")).on_hover_text(lang.tr("Next page")).clicked() {
                     bs.preview_page = (bs.preview_page + 1).min(last);
                 }
             });
         });
     });
+}
+
+/// NexusOffice: the page `page` as Print prints it with `params`, `width` points of the window wide.
+fn page_picture(app: &mut SheetApp, ctx: &egui::Context, params: Json, page: usize, width: f32) -> Shown {
+    let (Some(draw), Some(doc)) = (app.services.page_picture.as_mut(), app.session.active()) else { return Shown::Failed };
+    let pixels = (width * ctx.pixels_per_point()).round().clamp(1.0, 4096.0) as u32;
+    app.print_preview.show(ctx, draw, PrintJob::new(doc, params), (page, pixels), false)
 }
 
 /// Most rows and columns one preview page draws (a page holds far fewer at any readable scale).

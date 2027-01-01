@@ -27,6 +27,7 @@ mod draw;
 mod header_footer;
 mod layout;
 mod nexus_faces;
+mod nexus_job;
 mod objects;
 mod text;
 
@@ -104,6 +105,7 @@ use layout::bands;
 pub(crate) use layout::split_bands;
 pub use layout::{PrintOptions, SheetLayout, layout_sheet, layouts, paper_size, print_range};
 use layout::{known_paper, seg_size, segments};
+pub use nexus_job::{JobId, PrintJob};
 use objects::draw_objects;
 #[cfg(test)]
 use text::{center_across_width, wrap_lines};
@@ -262,11 +264,7 @@ fn draw_pdf(wb: &Workbook, layouts: &[SheetLayout], file: &str, path: &str) -> R
 // ---------------------------------------------------------------- commands
 
 fn build_pdf(s: &mut Session, p: &Json, cmd: &str) -> Result<(Vec<u8>, usize)> {
-    let opts = PrintOptions::from_params(p, cmd)?;
-    let d = s.doc()?;
-    let lays = layouts(&d.wb, &opts);
-    let path = d.path.clone().unwrap_or_default();
-    let pdf = render_pdf(&d.wb, &lays, &d.display_title(), &path)?;
+    let pdf = PrintJob::new(s.doc()?, p.clone()).run(cmd)?;
     if pdf.missing_arabic_font {
         s.ui_requests.push(crate::UiRequest::Message(MISSING_ARABIC_FONT.into()));
     }
