@@ -63,6 +63,7 @@ mod nexus_kept;
 pub mod nexus_object_menu;
 pub mod nexus_picture;
 mod nexus_place_picture;
+mod nexus_print_picture;
 pub mod nexus_region;
 pub mod nexus_reports;
 pub mod nexus_save_prompt;
@@ -109,6 +110,7 @@ mod services;
 mod state;
 
 pub use clock::{monotonic_ms, now_ms};
+pub use nexus_print_picture::{DrawPage, PagePicture};
 pub use services::{Chrome, Inbox, Services};
 pub use state::{NoticeKind, OpenWindow, SaveAnswer, SheetView};
 pub mod desktop_theme;
@@ -382,6 +384,9 @@ pub struct SheetApp {
     pub(crate) picture_to_copy: Option<egui::ColorImage>,
     /// Data › From Web: a page being fetched (`nexus_web_data`).
     pub(crate) web_data: Option<nexus_web_data::Pending>,
+    /// NexusOffice: the page shown by File › Print and by Page Setup (`nexus_print_picture`).
+    pub(crate) print_preview: nexus_print_picture::Preview,
+    pub(crate) setup_preview: nexus_print_picture::Preview,
     /// Every unsaved workbook has been answered for quitting (or `app.quit` asked): the next
     /// window close goes through.
     pub allow_close: bool,

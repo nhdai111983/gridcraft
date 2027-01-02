@@ -83,6 +83,8 @@ impl SheetApp {
             screen_clip: None,
             picture_to_copy: None,
             web_data: None,
+            print_preview: Default::default(),
+            setup_preview: Default::default(),
             allow_close: false,
             window_controls: false,
             viewport_commands: Vec::new(),

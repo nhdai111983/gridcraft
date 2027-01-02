@@ -118,6 +118,13 @@ impl SheetApp {
     /// New sheets are named in the interface's language (Trang tính1), and the user's accent colour
     /// (File › Options, `ui.accent`) is applied.
     pub(super) fn sync_nexus_preferences(&mut self, ctx: &egui::Context) {
+        // A PDF made for a preview goes with the page that showed it.
+        if self.backstage.is_none() {
+            self.print_preview.close();
+        }
+        if self.dialog.as_ref().is_none_or(|d| d.name != "pageSetup") {
+            self.setup_preview.close();
+        }
         let prefix = if self.ui.language == i18n::Language::Vi { "Trang tính" } else { "" };
         if self.session.sheet_name_prefix != prefix {
             self.session.sheet_name_prefix = prefix.to_string();
