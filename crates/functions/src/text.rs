@@ -433,6 +433,20 @@ fn format_fixed(x: f64, decimals: i64, commas: bool) -> String {
     out
 }
 
+/// NexusOffice: what [`format_fixed`] gives, with the separators of the evaluation's regional format.
+fn in_region(body: String, c: &dyn Ctx) -> String {
+    let (dec, group) = (c.locale().decimal_separator(), c.locale().group_separator());
+    if dec == '.' {
+        return body;
+    }
+    let sign = |ch| match ch {
+        '.' => dec,
+        ',' => group,
+        other => other,
+    };
+    body.chars().map(sign).collect()
+}
+
 fn rounded(a: &[Arg], default_dec: f64) -> R<(f64, i64)> {
     let x = num(a, 0)?;
     let d = opt_num(a, 1, default_dec)?.trunc();
@@ -447,20 +461,22 @@ fn rounded(a: &[Arg], default_dec: f64) -> R<(f64, i64)> {
     Ok((r, d))
 }
 
-fn fixed(a: &[Arg], _c: &mut dyn Ctx) -> R<Value> {
+fn fixed(a: &[Arg], c: &mut dyn Ctx) -> R<Value> {
     let (r, d) = rounded(a, 2.0)?;
     let no_commas = opt_bool(a, 2, false)?;
-    let body = format_fixed(r, d, !no_commas);
+    let body = in_region(format_fixed(r, d, !no_commas), c);
     if body.len() + if r < 0.0 { 1 } else { 0 } > 255 {
         return Err(CellError::Value);
     }
     text_val(if r < 0.0 { format!("-{body}") } else { body })
 }
 
-fn dollar(a: &[Arg], _c: &mut dyn Ctx) -> R<Value> {
+/// NexusOffice: the separators follow the regional format; the sign stays `$` in every one. Excel writes
+/// the system's currency there, but the amount is in dollars, and a file can't change what it counts.
+fn dollar(a: &[Arg], c: &mut dyn Ctx) -> R<Value> {
     let (r, d) = rounded(a, 2.0)?;
     let negative = r < 0.0 || (r == 0.0 && d >= 0 && num(a, 0)? < 0.0);
-    let body = format_fixed(r, d, true);
+    let body = in_region(format_fixed(r, d, true), c);
     let out = if negative { format!("(${body})") } else { format!("${body}") };
     if out.len() > 254 {
         return Err(CellError::Value);
@@ -1360,6 +1376,18 @@ mod tests {
                 Err(err) => is_err(ev("VALUE", vec![arg]), err),
             }
         }
+    }
+
+    /// NexusOffice: FIXED and DOLLAR write the regional format's separators; the currency stays.
+    #[test]
+    fn fixed_and_dollar_follow_the_region() {
+        let vi = |name: &str, args| ev_in(name, args, gridcraft_core::Locale::ViVn);
+        is_text(vi("FIXED", vec![n(1234567.891)]), "1.234.567,89");
+        is_text(vi("FIXED", vec![n(-1234567.891), n(1.0), b(true)]), "-1234567,9");
+        is_text(vi("FIXED", vec![n(1234567.0), n(0.0)]), "1.234.567");
+        is_text(vi("DOLLAR", vec![n(1234.567)]), "$1.234,57");
+        is_text(vi("DOLLAR", vec![n(-1234.567)]), "($1.234,57)");
+        is_text(ev("FIXED", vec![n(1234567.891)]), "1,234,567.89");
     }
 
     /// NexusOffice: VALUE reads text in the regional format, NUMBERVALUE's omitted separators are

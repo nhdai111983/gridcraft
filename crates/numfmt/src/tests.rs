@@ -963,6 +963,81 @@ fn vietnamese_text_function() {
     assert_eq!(text_function_in(&Value::Number(1234.5), "#,##0.00", S, Locale::EnUs).as_deref(), Ok("1,234.50"));
 }
 
+/// A code that only makes sense in en-US is read as en-US in vi-VN, any other the region's way; the
+/// separators shown are the region's.
+#[test]
+fn text_reads_en_us_codes_in_vietnamese() {
+    let cases: &[(&str, f64, &str)] = &[
+        // Both separators: the last is the decimal one.
+        ("#,##0.00", 1234567.5, "1.234.567,50"),
+        ("#.##0,00", 1234567.5, "1.234.567,50"),
+        ("#,##0.0,", 1234567.0, "1.234,6"),
+        ("#.##0,0.", 1234567.0, "1.234,6"),
+        ("0.0,,\"M\"", 1234567.0, "1,2M"),
+        ("#,##0.", 1234567.0, "1.234.567,"),
+        ("0,0.", 1234567.0, "1234,6"),
+        // Only commas.
+        ("#,##0", 1234567.0, "1.234.567"),
+        ("#,###", 1234567.0, "1.234.567"),
+        ("#,###,##0", 1234567.0, "1.234.567"),
+        ("0,", 1234567.0, "1235"),
+        ("#,##0,", 1234567.0, "1.235"),
+        ("#,##0,\" K\"", 1234567.0, "1.235 K"),
+        ("0,0", 12.5, "12,5"),
+        ("0,00", 12.5, "12,50"),
+        ("0,000", 12.5, "12,500"),
+        ("#,0", 12.5, "12,5"),
+        // Only dots.
+        ("0.00", 12.5, "12,50"),
+        ("0.0%", 0.125, "12,5%"),
+        ("#.#", 12.5, "12,5"),
+        ("0.0000", 12.5, "12,5000"),
+        ("#.##0", 1234567.0, "1.234.567"),
+        ("0.000", 1234567.0, "1.234.567"),
+        ("#.##0.000", 1234567.0, "1.234.567"),
+        // Nothing to decide by.
+        ("0", 12.5, "13"),
+        ("000000", 1234.0, "001234"),
+        ("# ?/?", 1234.5, "1234 1/2"),
+        // Text, escapes and brackets aren't asked.
+        ("\"1,000.5 \"0,00", 12.5, "1,000.5 12,50"),
+        ("\"1.000,5 \"0.00", 12.5, "1.000,5 12,50"),
+        ("\\,0.00", 12.5, ",12,50"),
+        ("[>=1,5]0.00;0", 12.5, "12,50"),
+        ("#,##0\" đồng\"", 1234567.0, "1.234.567 đồng"),
+        ("#,##0 [$₫-42A]", 1234567.0, "1.234.567 ₫"),
+        ("#,##0_);(#,##0)", -1234567.0, "(1.234.567)"),
+        // A clear section decides for one that could be either.
+        ("0.000;-0.00", 1.5, "1,500"),
+        ("0.00;-0.000", -1.5, "-1,500"),
+        ("0,000;-#,##0", 1234567.0, "1.234.567"),
+        ("0;-#,##0.00", -1234.5, "-1.234,50"),
+        // Two that disagree: the region's.
+        ("0,00;-0.00", 1.5, "1,50"),
+        ("0,00;-0.00", -1234567.0, "-1.234.567"),
+        // Scientific, by the part before the exponent.
+        ("0.00E+00", 12345.0, "1,23E+04"),
+        ("0,00E+00", 12345.0, "1,23E+04"),
+        // Dates and times as before.
+        ("dd.mm.yyyy", 46319.0, "24.10.2026"),
+        ("dd/mm/yyyy", 46319.0, "24/10/2026"),
+        ("mm:ss,00", 1.5 / 86400.0, "00:01,50"),
+    ];
+    for (code, n, want) in cases {
+        assert_eq!(text_function_in(&Value::Number(*n), code, S, Locale::ViVn).as_deref(), Ok(*want), "{code} {n}");
+    }
+    // Every date code is read exactly as the region's reading alone reads it.
+    for code in ["ss.00", "mm:ss.000", "ss,00", "h:mm:ss.0", "d.m.yy", "d, mmmm yyyy", "dd.mm.yyyy;#,##0"] {
+        let before = NumberFormat::parse(&delocalize_code(code, Locale::ViVn));
+        let want = format_value_in(&Value::Number(46319.123456), &before, S, Locale::ViVn).text;
+        assert_eq!(text_function_in(&Value::Number(46319.123456), code, S, Locale::ViVn), Ok(want), "{code}");
+    }
+    for (code, n, want) in [("#,##0.00", 1234567.5, "1,234,567.50"), ("0.000", 1.5, "1.500"), ("0,", 1234567.0, "1235"), ("#.##0,00", 1.5, "1.50,00")]
+    {
+        assert_eq!(text_function(&Value::Number(n), code, S).as_deref(), Ok(want), "en-US {code}");
+    }
+}
+
 const JAN_1_2001: f64 = 36892.0;
 
 #[test]

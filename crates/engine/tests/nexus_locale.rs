@@ -280,6 +280,37 @@ fn opening_in_vietnamese_recalculates_locale_dependent_formulas() {
     assert!(!s.active().unwrap().is_dirty());
 }
 
+/// Formulas written on an en-US system show numbers the Vietnamese way as soon as the file opens, and
+/// stay written as they were.
+#[test]
+fn en_us_text_codes_work_in_a_vietnamese_workbook() {
+    let cases = [
+        ("=TEXT(1234567,\"#,##0\")", "1.234.567"),
+        ("=\"Tổng: \"&TEXT(1234567,\"#,##0\")&\" đồng\"", "Tổng: 1.234.567 đồng"),
+        ("=TEXT(1234567.5,\"#,##0.00\")", "1.234.567,50"),
+        ("=TEXT(12.5,\"0.00\")", "12,50"),
+        ("=TEXT(0.125,\"0.0%\")", "12,5%"),
+        ("=SUBSTITUTE(TEXT(1234567,\"#,##0\"),\",\",\".\")", "1.234.567"),
+        ("=FIXED(1234567.891)", "1.234.567,89"),
+    ];
+    let mut en = session();
+    for (i, (formula, _)) in cases.iter().enumerate() {
+        set(&mut en, &format!("A{}", i + 1), formula, None);
+    }
+    assert_eq!(value(&en, "A1"), Value::text("1,234,567"));
+    let saved = en.execute("file.saveBytes", json!({"format": "xlsx"})).unwrap();
+    let mut s = Session::new();
+    s.set_locale(Locale::ViVn);
+    s.execute("file.open", json!({"name": "en.xlsx", "base64": saved["base64"]})).unwrap();
+    for (i, (formula, want)) in cases.iter().enumerate() {
+        let a1 = format!("A{}", i + 1);
+        assert_eq!(value(&s, &a1), Value::text(*want), "{formula}");
+        let sheet = s.active().unwrap().wb.active().unwrap().clone();
+        let kept = sheet.cells.get(at(&a1)).and_then(|cell| cell.formula.as_ref()).map(|f| f.text.to_string()).unwrap();
+        assert_eq!(kept.trim_start_matches('='), formula.trim_start_matches('='));
+    }
+}
+
 /// The API's display can be en-US while the workbook shows vi-VN (the control channel's default).
 #[test]
 fn display_locale_can_be_overridden_for_the_api() {
