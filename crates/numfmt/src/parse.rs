@@ -157,7 +157,7 @@ pub(crate) struct Section {
 /// inside it are not special), exactly as `tokenize` reads it. An unclosed `[` is a literal in both
 /// passes, so a later `;` still separates sections. Linear: each `[` either jumps over its bracket
 /// or, with no `]` left in the code, is a literal at once.
-fn split_sections(code: &str) -> Vec<String> {
+pub(crate) fn split_sections(code: &str) -> Vec<String> {
     let cs: Vec<char> = code.chars().collect();
     let last_close = cs.iter().rposition(|&c| c == ']');
     let mut out = vec![String::new()];
@@ -760,6 +760,11 @@ pub fn localize_code_separators(code: &str, loc: gridcraft_core::Locale) -> Stri
     respell_code(code, loc, true)
 }
 
+/// Whether a section shows a date or a time.
+pub(crate) fn is_date_section(section: &str) -> bool {
+    analyze(tokenize(section)).kind == SecKind::Date
+}
+
 fn respell_code(code: &str, loc: gridcraft_core::Locale, to_local: bool) -> String {
     let (dec, group) = (loc.decimal_separator(), loc.group_separator());
     if dec == '.' {
@@ -783,7 +788,7 @@ fn respell_code(code: &str, loc: gridcraft_core::Locale, to_local: bool) -> Stri
         if k > 0 {
             out.push(';');
         }
-        let date = analyze(tokenize(sec)).kind == SecKind::Date;
+        let date = is_date_section(sec);
         let cs: Vec<char> = sec.chars().collect();
         let mut quoted = false;
         let mut i = 0usize;
