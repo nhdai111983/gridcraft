@@ -193,7 +193,8 @@ fn csv_round_trips_in_vietnamese() {
     let saved = s.execute("file.saveBytes", json!({"format": "csv"})).unwrap();
     let bytes = gridcraft_engine::io::base64_decode(saved["base64"].as_str().unwrap()).unwrap();
     let csv = String::from_utf8(bytes).unwrap();
-    assert_eq!(csv, format!("1.234,50;24/10/2026;1.234.567 ₫;0,000123456789;\"a;b\";{VI_NFC}\r\n"));
+    // Past ASCII it starts with a byte order mark (`it/nexus_csv_mark.rs`).
+    assert_eq!(csv, format!("\u{feff}1.234,50;24/10/2026;1.234.567 ₫;0,000123456789;\"a;b\";{VI_NFC}\r\n"));
     s.execute("file.open", json!({"name": "vi.csv", "base64": saved["base64"]})).unwrap();
     assert_eq!(value(&s, "A1"), Value::Number(1234.5));
     assert_eq!(value(&s, "B1"), Value::Number(46319.0));

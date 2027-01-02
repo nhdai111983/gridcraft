@@ -22,6 +22,7 @@ mod long_operator_chains;
 mod merged_selection_keys;
 mod nexus_chart_text_columns;
 mod nexus_csv_cut;
+mod nexus_csv_mark;
 mod nexus_open_titles;
 mod nexus_paper;
 mod nexus_pdf_text;

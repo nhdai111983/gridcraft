@@ -376,6 +376,7 @@ fn read_plain(name: &str, bytes: &[u8], cx: &OpenContext) -> Result<(Workbook, V
             let (mut wb, report) = gridcraft_xlsx::read_csv_with_report(bytes, &opts).map_err(|e| EngineError::Other(e.to_string()))?;
             // Tab is what makes it a .tsv/.txt; saved as .csv it gets the CSV default.
             wb.csv_delimiter = None;
+            wb.csv_mark = crate::nexus_csv_mark::starts(bytes);
             rename_first_sheet(&mut wb, name);
             crate::nexus_paper::all_on_paper_of(&mut wb, cx.locale);
             Ok((wb, text_warnings(report, cx)))
@@ -383,6 +384,7 @@ fn read_plain(name: &str, bytes: &[u8], cx: &OpenContext) -> Result<(Workbook, V
         _ => {
             let opts = gridcraft_xlsx::CsvOptions { delimiter: 0, parse_values: !cx.csv_as_text, locale: cx.locale, ..Default::default() };
             let (mut wb, report) = gridcraft_xlsx::read_csv_with_report(bytes, &opts).map_err(|e| EngineError::Other(e.to_string()))?;
+            wb.csv_mark = crate::nexus_csv_mark::starts(bytes);
             rename_first_sheet(&mut wb, name);
             crate::nexus_paper::all_on_paper_of(&mut wb, cx.locale);
             Ok((wb, text_warnings(report, cx)))
@@ -569,7 +571,8 @@ pub fn source_path(path: &str) -> Option<std::path::PathBuf> {
 /// integer below 1e16 exactly, so long identifiers survive); small numbers that `&` writes in
 /// scientific notation as their 15 digits in full.
 fn csv(wb: &Workbook, sh: &Sheet, delimiter: u8) -> Result<Vec<u8>> {
-    gridcraft_xlsx::write_csv(sh, delimiter, |c| crate::display::value_text(wb, sh, c)).map_err(|e| EngineError::Other(e.to_string()))
+    let text = gridcraft_xlsx::write_csv(sh, delimiter, |c| crate::display::value_text(wb, sh, c)).map_err(|e| EngineError::Other(e.to_string()))?;
+    Ok(crate::nexus_csv_mark::marked(wb, text))
 }
 
 /// The active sheet as CSV of raw cell values, for automation: numbers at full precision, dates and
@@ -577,7 +580,7 @@ fn csv(wb: &Workbook, sh: &Sheet, delimiter: u8) -> Result<Vec<u8>> {
 /// writes displayed text instead ([`save_bytes`]) and stays the default.
 pub fn csv_values_bytes(wb: &Workbook) -> Result<Vec<u8>> {
     let Some(sh) = wb.sheet(wb.active_sheet()) else { return Ok(Vec::new()) };
-    gridcraft_xlsx::write_csv(sh, wb.csv_delimiter.unwrap_or(b','), |c| match sh.value(c) {
+    let text = gridcraft_xlsx::write_csv(sh, wb.csv_delimiter.unwrap_or(b','), |c| match sh.value(c) {
         gridcraft_core::Value::Number(n) if n.is_finite() => {
             let shape = crate::display::parsed(wb.styles.get(sh.style_id(c)).num_fmt.as_str()).date_shape(n);
             match shape.zip(gridcraft_core::date::datetime_from_serial(wb.date_system, n)) {
@@ -588,7 +591,8 @@ pub fn csv_values_bytes(wb: &Workbook) -> Result<Vec<u8>> {
         gridcraft_core::Value::Text(t) => t.to_string(),
         v => crate::display::value_text_as(wb, &v, "General"),
     })
-    .map_err(|e| EngineError::Other(e.to_string()))
+    .map_err(|e| EngineError::Other(e.to_string()))?;
+    Ok(crate::nexus_csv_mark::marked(wb, text))
 }
 
 /// `date` and `time` say which parts the cell's format shows; a format with neither is not a date.
