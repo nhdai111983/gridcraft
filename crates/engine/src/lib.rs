@@ -18,6 +18,7 @@ pub mod io;
 pub mod links;
 pub mod macros;
 pub mod nexus_csv_cut;
+mod nexus_csv_mark;
 pub(crate) mod nexus_marks;
 mod nexus_open_warnings;
 mod nexus_paper;
