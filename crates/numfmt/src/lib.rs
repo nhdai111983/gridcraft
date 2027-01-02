@@ -599,8 +599,9 @@ pub fn text_function(v: &Value, code: &str, sys: DateSystem) -> Result<String, C
 }
 
 /// `TEXT()` in a regional format: the format text is written the locale's way (`"#.##0,00"` in
-/// Vietnamese, see [`delocalize_code`]) unless it only makes sense in en-US (`nexus_text_code`), numeric text is read the locale's way, and the result is
-/// shown in the locale, as Excel's TEXT depends on the regional settings.
+/// Vietnamese, see [`delocalize_code`]) unless it only makes sense in en-US (`nexus_text_code`),
+/// numeric text is read the locale's way, and the result is shown in the locale, as Excel's TEXT
+/// depends on the regional settings.
 pub fn text_function_in(v: &Value, code: &str, sys: DateSystem, loc: Locale) -> Result<String, CellError> {
     if code.is_empty() {
         return Ok(String::new());
